@@ -11,5 +11,6 @@
     "skipLibCheck": true,
     "noEmitOnError": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["src/web/ui/chat/ui/**", "src/web/ui/chat/huddle/**"]
 }

@@ -21,19 +21,26 @@
     "test:herdr": "npm run build && node dist/tests/herdr-live.js",
     "test:plugin": "npm run build && node dist/tests/plugin-live.js",
     "test:web": "npm run build && node --test dist/tests/web.test.js",
-    "format:check": "prettier --check \"src/**/*.ts\" \"src/web/ui/*.tsx\" \"src/web/public/*\" \"tests/**/*.ts\" \"scripts/*.mjs\" vite.config.mjs"
+    "format:check": "prettier --check \"src/**/*.ts\" \"src/web/ui/*.tsx\" \"src/web/ui/chat/*.tsx\" \"src/web/ui/chat/huddle/*.tsx\" \"src/web/ui/chat/ui/*.{tsx,css}\" \"src/web/public/*\" \"tests/**/*.ts\" \"scripts/*.mjs\" vite.config.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.0.0",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "lucide-react": "1.55.0",
     "prettier": "3.6.2",
+    "radix-ui": "1.8.1",
     "react": "19.2.9",
     "react-dom": "19.2.9",
+    "tailwind-merge": "3.7.0",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.4.0",
     "typescript": "5.8.3",
     "vite": "7.3.7"
   },

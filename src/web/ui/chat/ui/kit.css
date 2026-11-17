@@ -1,0 +1,203 @@
+/* 채팅 위젯 kit(shadcn/ui: Tailwind v4 + Radix + cva)의 Tailwind 입력 파일.
+   vite build(@tailwindcss/vite)가 dist/src/web/public/ui/chat-kit.css로 만들고, 서버는
+   고정 라우트 /ui/chat-kit.css로 준다(dashboard.html만 chat.css 다음에 불러옴, 랜딩은 안 부름).
+   사용 규칙: docs/chat-widget-shadcn.md.
+   - 위젯 밖을 바꾸지 않는다: Tailwind preflight를 넣지 않고, 유틸리티는 모두
+     :where(.cw-kit) 아래(.cw-kit의 자손)에서만 먹는다. 테마 값은 @theme inline이라
+     :root에 남는 변수는 --spacing 하나뿐이다.
+   - 대시보드의 레이어 없는 요소 규칙(bundle.css·app.css)은 레이어가 있는 유틸리티보다
+     늘 이기므로, .cw-kit 안에서만 revert-layer로 되돌린다(파일 끝). */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(inline);
+@import "tw-animate-css";
+@import "./theme.css";
+
+/* dark: 변형은 <html data-theme="dark">를 따른다(theme.js). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* 위젯 표면·상태색(designer-2 theme.css, 값은 theme.css) */
+  --color-panel: var(--panel);
+  --color-panel-card: var(--panel-card);
+  --color-bubble: var(--bubble);
+  --color-bubble-foreground: var(--bubble-foreground);
+  --color-composer: var(--composer);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-live: var(--live);
+  --color-overlay: var(--overlay);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-lift: var(--lift);
+  --shadow-composer: var(--composer-shadow);
+}
+
+/* 클래스를 읽는 파일: kit 자신과 채팅 위젯(src/web/ui/chat/, 토론 장면 포함).
+   클래스를 쓰는 파일을 이 밖에 더하면 여기에도 더한다. */
+@source "./*.tsx";
+@source "../*.tsx";
+@source "../huddle/*.tsx";
+
+/* Tailwind preflight 가운데 kit에 필요한 것만, .cw-kit 안으로 한정했다
+   (tailwindcss 4.3.5 preflight.css, MIT). html·body 규칙은 없다. */
+@layer base {
+  :where(.cw-kit, .cw-kit *),
+  :where(.cw-kit, .cw-kit *)::before,
+  :where(.cw-kit, .cw-kit *)::after,
+  :where(.cw-kit *)::backdrop,
+  :where(.cw-kit *)::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  :where(.cw-kit) {
+    color: var(--foreground);
+    font-family: var(--font-ui);
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(.cw-kit) :is(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :where(.cw-kit) :is(ol, ul, menu) {
+    list-style: none;
+  }
+  :where(.cw-kit) :is(img, svg, video, canvas, audio, iframe, embed, object) {
+    display: block;
+    vertical-align: middle;
+  }
+  :where(.cw-kit) :is(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+  :where(.cw-kit) :is(button, input, select, optgroup, textarea),
+  :where(.cw-kit) ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  :where(.cw-kit)
+    :is(button, input:where([type="button"], [type="reset"], [type="submit"])),
+  :where(.cw-kit) ::file-selector-button {
+    appearance: button;
+  }
+  :where(.cw-kit) ::placeholder {
+    opacity: 1;
+    color: var(--muted-foreground);
+  }
+  /* 시안(designer-2)의 한정 preflight에서: 누르는 것의 손가락 모양 */
+  :where(.cw-kit) :is(button, [role="button"]) {
+    cursor: pointer;
+  }
+  :where(.cw-kit) :disabled {
+    cursor: default;
+  }
+  :where(.cw-kit) textarea {
+    resize: none;
+  }
+  :where(.cw-kit) a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  :where(.cw-kit) :is(b, strong) {
+    font-weight: bolder;
+  }
+  :where(.cw-kit) small {
+    font-size: 80%;
+  }
+  :where(.cw-kit) hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  :where(.cw-kit) [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
+
+/* 포털 컨테이너는 상자를 만들지 않는다(body의 flex 줄·쌓임 맥락에 끼지 않음). */
+.cw-kit-portal {
+  display: contents;
+}
+
+@layer utilities {
+  :where(.cw-kit) {
+    @tailwind utilities source(none);
+  }
+}
+
+/* 대시보드의 레이어 없는 요소 규칙을 .cw-kit 안에서 되돌린다. 같은 구체성으로 뒤에 두고
+   revert-layer로 위 층(base·utilities)의 값으로 돌려보낸다. 대상은 bundle.css의
+   button·:focus-visible과 app.css의 a·a:hover·h1~p·dialog 규칙이다(그 밖의 요소 규칙은
+   body·html·*의 box-sizing·[hidden]·동작 줄이기뿐이라 kit과 부딪히지 않는다). */
+:where(.cw-kit) button {
+  font: revert-layer;
+  color: revert-layer;
+  cursor: revert-layer;
+}
+:where(.cw-kit) :focus-visible {
+  outline: revert-layer;
+  outline-offset: revert-layer;
+}
+:where(.cw-kit) a {
+  color: revert-layer;
+  text-decoration: revert-layer;
+}
+:where(.cw-kit) a:hover {
+  text-decoration: revert-layer;
+}
+:where(.cw-kit) :is(h1, h2, h3, p) {
+  margin: revert-layer;
+}
+/* kit 안의 <dialog>는 DS 시트 모양(app.css)을 받지 않고 유틸리티로 모양을 정한다. */
+:where(.cw-kit) dialog {
+  width: revert-layer;
+  max-height: revert-layer;
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  background: revert-layer;
+  color: revert-layer;
+  box-shadow: revert-layer;
+}
+:where(.cw-kit) dialog[open] {
+  display: revert-layer;
+  flex-direction: revert-layer;
+}
+:where(.cw-kit) dialog::backdrop {
+  background: revert-layer;
+}

@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/bundle.css" />
     <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/chat.css" />
+    <link rel="stylesheet" href="/ui/chat-kit.css" />
     <script src="/icons.js" defer></script>
     <script src="/ui/components.js" defer></script>
     <script src="/app.js" defer></script>
@@ -136,6 +138,122 @@
             <p class="muted">브로커에서 현재 상태를 가져옵니다.</p>
           </div>
         </div>
+        <section
+          id="request-page"
+          class="request-page"
+          aria-label="홈페이지 제작 요청"
+        >
+          <div class="content-head request-head">
+            <div class="content-title"><h1>홈페이지 제작 요청</h1></div>
+            <span class="request-head-rule" aria-hidden="true"></span>
+            <div
+              class="request-tabs"
+              role="tablist"
+              aria-label="요청 작성 방식"
+            >
+              <button
+                id="request-tab-chat"
+                class="request-tab"
+                role="tab"
+                data-request-tab="chat"
+                data-icon="chat"
+                aria-controls="request-chat"
+                aria-selected="true"
+              >
+                대화로 만들기</button
+              ><button
+                id="request-tab-docs"
+                class="request-tab"
+                role="tab"
+                data-request-tab="docs"
+                data-icon="doc"
+                aria-controls="request-docs"
+                aria-selected="false"
+              >
+                문서 직접 작성
+              </button>
+            </div>
+            <span class="toolbar-spacer"></span>
+            <span class="content-meta request-keep"
+              >대화는 이 컴퓨터에 14일 동안 남아요</span
+            >
+          </div>
+          <div
+            id="request-chat"
+            class="request-chat"
+            role="tabpanel"
+            aria-labelledby="request-tab-chat"
+          >
+            <p id="request-chat-missing" class="help" hidden>
+              화면 구성 요소(ui/components.js)를 불러오지 못했습니다. 문서 직접
+              작성을 사용하세요.
+            </p>
+          </div>
+          <div
+            id="request-docs"
+            class="request-docs"
+            role="tabpanel"
+            aria-labelledby="request-tab-docs"
+            hidden
+          >
+            <div id="request-agent-note" class="note" role="status" hidden>
+              <span
+                >에이전트가 만든 문서입니다. 확인하고 고친 뒤 전송하세요.</span
+              >
+            </div>
+            <p class="help">
+              문서를 준비하고 프로젝트를 초기화한 뒤 homepage 큐에 접수합니다.
+              같은 요청을 다시 보내도 프로젝트를 중복으로 만들지 않습니다.
+            </p>
+            <div class="button-row">
+              <button id="sample-fill" class="btn btn-sm">
+                샘플 요청 채우기</button
+              ><button id="request-reset" class="btn btn-sm">
+                새 요청 작성
+              </button>
+            </div>
+            <label class="field"
+              ><span>프로젝트 ID</span
+              ><input
+                id="request-project"
+                placeholder="company-homepage"
+                pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}"
+                maxlength="64"
+                autocomplete="off"
+            /></label>
+            <label class="field"
+              ><span>생성할 프로젝트 디렉터리</span
+              ><input id="request-directory" class="mono" readonly /><small
+                >기본 상위 경로 + 프로젝트 ID로 자동 생성합니다. 저장 위치는
+                도움말의 projectsRoot 설정으로 바꿉니다.</small
+              ></label
+            >
+            <label class="field"
+              ><span>prd.md · 요구사항</span
+              ><textarea id="request-prd" rows="7" maxlength="60000"></textarea>
+            </label>
+            <label class="field"
+              ><span>design.md · 디자인 지침</span
+              ><textarea
+                id="request-design"
+                rows="6"
+                maxlength="60000"
+              ></textarea>
+            </label>
+            <div id="request-result" class="note" role="status" hidden></div>
+            <p class="help">
+              초기화는 새 디렉터리·문서·요청 JSON을 준비합니다. 기존 프로젝트를
+              지우거나 되돌리지 않습니다. 실행 구성은 자동으로 준비하며, 제작
+              시작 버튼을 누르면 진행합니다.
+            </p>
+          </div>
+          <div id="request-foot" class="request-foot" hidden>
+            <button id="request-init" class="btn">프로젝트 초기화만</button
+            ><button id="request-send" class="btn btn-primary">
+              초기화 후 homepage로 전송
+            </button>
+          </div>
+        </section>
       </main>
       <aside id="inspector" class="app-inspector" aria-label="인스펙터">
         <div class="inspector-tabs">
@@ -161,110 +279,6 @@
       </aside>
     </div>
     <div id="toast" class="toast" role="status" hidden></div>
-    <dialog id="request-dialog" aria-labelledby="request-title" data-tab="chat">
-      <div class="dialog-head">
-        <h2 id="request-title" class="title">홈페이지 제작 요청</h2>
-        <button
-          class="icon-btn"
-          data-icon="close"
-          data-close="request-dialog"
-          aria-label="제작 요청 닫기"
-        ></button>
-      </div>
-      <div class="request-tabs">
-        <div
-          class="segments segments-fit"
-          role="tablist"
-          aria-label="요청 작성 방식"
-        >
-          <button
-            id="request-tab-chat"
-            class="segment"
-            role="tab"
-            data-request-tab="chat"
-            aria-controls="request-chat"
-            aria-selected="true"
-          >
-            대화로 만들기</button
-          ><button
-            id="request-tab-docs"
-            class="segment"
-            role="tab"
-            data-request-tab="docs"
-            aria-controls="request-docs"
-            aria-selected="false"
-          >
-            문서 직접 작성
-          </button>
-        </div>
-      </div>
-      <div
-        id="request-chat"
-        class="request-chat"
-        role="tabpanel"
-        aria-labelledby="request-tab-chat"
-      >
-        <p class="help">
-          화면 구성 요소(ui/components.js)를 불러오지 못했습니다. 문서 직접
-          작성을 사용하세요.
-        </p>
-      </div>
-      <div
-        id="request-docs"
-        class="dialog-body"
-        role="tabpanel"
-        aria-labelledby="request-tab-docs"
-        hidden
-      >
-        <div id="request-agent-note" class="note" role="status" hidden>
-          <span>에이전트가 만든 문서입니다. 확인하고 고친 뒤 전송하세요.</span>
-        </div>
-        <p class="help">
-          문서를 준비하고 프로젝트를 초기화한 뒤 homepage 큐에 접수합니다. 같은
-          요청을 다시 보내도 프로젝트를 중복으로 만들지 않습니다.
-        </p>
-        <div class="button-row">
-          <button id="sample-fill" class="btn btn-sm">샘플 요청 채우기</button
-          ><button id="request-reset" class="btn btn-sm">새 요청 작성</button>
-        </div>
-        <label class="field"
-          ><span>프로젝트 ID</span
-          ><input
-            id="request-project"
-            placeholder="company-homepage"
-            pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}"
-            maxlength="64"
-            autocomplete="off"
-        /></label>
-        <label class="field"
-          ><span>생성할 프로젝트 디렉터리</span
-          ><input id="request-directory" class="mono" readonly /><small
-            >기본 상위 경로 + 프로젝트 ID로 자동 생성합니다. 저장 위치는
-            도움말의 projectsRoot 설정으로 바꿉니다.</small
-          ></label
-        >
-        <label class="field"
-          ><span>prd.md · 요구사항</span
-          ><textarea id="request-prd" rows="7" maxlength="60000"></textarea>
-        </label>
-        <label class="field"
-          ><span>design.md · 디자인 지침</span
-          ><textarea id="request-design" rows="6" maxlength="60000"></textarea>
-        </label>
-        <div id="request-result" class="note" role="status" hidden></div>
-        <p class="help">
-          초기화는 새 디렉터리·문서·요청 JSON을 준비합니다. 기존 프로젝트를
-          지우거나 되돌리지 않습니다. 실행 구성은 자동으로 준비하며, 제작 시작
-          버튼을 누르면 진행합니다.
-        </p>
-      </div>
-      <div id="request-foot" class="dialog-foot" hidden>
-        <button id="request-init" class="btn">프로젝트 초기화만</button
-        ><button id="request-send" class="btn btn-primary">
-          초기화 후 homepage로 전송
-        </button>
-      </div>
-    </dialog>
     <dialog id="execution-dialog" aria-labelledby="execution-title">
       <div class="dialog-head">
         <h2 id="execution-title" class="title">실행 준비</h2>

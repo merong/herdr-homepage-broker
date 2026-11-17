@@ -8,6 +8,9 @@ import { Structure } from "./Structure";
 import { Landing } from "./Landing";
 import { Concept } from "./Concept";
 import { Questions } from "./Questions";
+// Built by @tailwindcss/vite into ui/chat-kit.css (only dashboard.html links
+// it); in this IIFE build the CSS is extracted, never injected at runtime.
+import "./chat/ui/kit.css";
 
 const components: Record<string, ComponentType<any>> = {
   TerminalThumb,
@@ -28,7 +31,7 @@ const components: Record<string, ComponentType<any>> = {
 // the root (and component state, fetched pages) survives. Dialogs render into
 // <body> through portals because re-insertion would drop a modal's top layer.
 // begin()/end() bracket one shell render; roots not used in it are unmounted.
-// `keep` slots live in static markup (the request dialog) outside that render
+// `keep` slots live in static markup (the request page) outside that render
 // and stay mounted.
 interface Slot {
   el: HTMLElement;

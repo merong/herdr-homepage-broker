@@ -90,7 +90,7 @@ const crew: { id: CastId; role: string; body: string; meta: string }[] = [
   {
     id: "concept",
     role: "질문과 문서",
-    body: "대화로 만들기 창에서 질문을 하나씩 던져 컨셉 카드를 채우고, 정리되면 prd.md와 design.md 초안을 씁니다. 도구 없이 대답만 하고, 제작 요청은 직접 보내지 않습니다.",
+    body: "대화로 만들기 페이지에서 질문을 하나씩 던져 컨셉 카드를 채우고, 정리되면 prd.md와 design.md 초안을 씁니다. 도구 없이 대답만 하고, 제작 요청은 직접 보내지 않습니다.",
     meta: "claude -p · 도구 없음",
   },
   {
@@ -307,7 +307,7 @@ function Ask(props: {
       sessionStorage.setItem(SEED, value);
     } catch {
       setNote(
-        "브라우저 저장소를 쓸 수 없어 문장을 넘기지 못했습니다. 대시보드의 제작 요청 창에 직접 입력해 주세요.",
+        "브라우저 저장소를 쓸 수 없어 문장을 넘기지 못했습니다. 대시보드의 제작 요청 페이지에 직접 입력해 주세요.",
       );
       return;
     }
@@ -363,7 +363,7 @@ function Ask(props: {
         {note ??
           (props.readOnly
             ? "이 브로커는 읽기 전용 모드라 제작 요청을 받지 않습니다. 제작 현황은 대시보드에서 볼 수 있습니다."
-            : "Enter로 대화로 만들기 입력칸에 옮겨 적고, 보내기는 그 창에서 직접 누릅니다. 줄바꿈은 Shift+Enter.")}
+            : "Enter로 대화로 만들기 입력칸에 옮겨 적고, 보내기는 그 페이지에서 직접 누릅니다. 줄바꿈은 Shift+Enter.")}
       </p>
     </form>
   );

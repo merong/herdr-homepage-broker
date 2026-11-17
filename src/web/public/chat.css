@@ -1,0 +1,1574 @@
+/* 채팅 위젯 v2(대화로 만들기)의 손 CSS. dashboard.html이 app.css 다음, /ui/chat-kit.css
+   앞에 불러온다(정적 라우트 /chat.css). 위젯의 레이아웃·색은 kit 유틸리티와
+   theme.css(.cw-kit 범위)가 맡고, 이 파일에는 두 가지만 있다.
+   1. 여섯 배역 캐릭터와 토론 장면(hud-): motion-1b docs/design/chat-widget-2-huddle/
+      huddle.css를 그대로 옮겼다(값·선택자·순서 그대로, 주석 한 줄만 고침).
+   2. 위젯(cwv-): designer-2 docs/design/chat-widget-2/src/styles/widget.css를 접두사만
+      cw2- → cwv-로 바꿔 옮기고, 배역 톤 선택자를 :where(.cw-kit) 안으로 한정했다.
+   CSP(style-src 'self') 때문에 실행 중에 <style>을 넣지 않는다. 위치·각도처럼 그때그때
+   다른 값만 React style prop(CSSOM)의 CSS 변수로 받는다. */
+
+/* 여섯 배역(Character.tsx)과 토론 장면(Huddle.tsx)의 스타일. 제품으로 그대로
+   옮길 수 있게 이 파일 하나에 둔다. 클래스 접두사는 hud-, 글꼴은 물려받는다.
+   CSP(style-src 'self')에서 되도록 실행 중에 <style>을 넣지 않고, 위치·각도처럼
+   그때그때 다른 값만 React style prop(CSSOM)의 CSS 변수로 받는다.
+   움직임은 transform·opacity의 transition·keyframes뿐이고, .hud-live 안에서만
+   돈다. .hud-still(동작 줄이기)에서는 모든 transition·animation이 꺼진다. */
+
+/* ================================================================ 캐릭터 */
+/* 머리 자르기(crop="head")를 넣는 원 아바타의 바탕. roles.ts의 WASH[role]가
+   var(--hud-wash-<role>)다. 라이트는 TONES의 wash 그대로이고, 다크는 배역 톤 22%를
+   다크 면(#2c2c30)에 섞어 둘레보다 뜨지 않게 했다(v1 위젯 아바타 바탕과
+   같은 비율). 캐릭터 본체 색은 테마와 무관하다. 바탕 면이 다르면 이 변수만 덮어쓴다. */
+:root,
+[data-theme="light"] {
+  --hud-wash-concept: #f1ebf8;
+  --hud-wash-pm: #eaf3ec;
+  --hud-wash-designer: #fdeee9;
+  --hud-wash-developer: #fbf3dc;
+  --hud-wash-seo: #e6f4fd;
+  --hud-wash-security: #e5edf8;
+}
+[data-theme="dark"] {
+  --hud-wash-concept: #4e4957;
+  --hud-wash-pm: #3e4a44;
+  --hud-wash-designer: #5a403e;
+  --hud-wash-developer: #564b2c;
+  --hud-wash-seo: #40505d;
+  --hud-wash-security: #324256;
+}
+.hud-char {
+  display: block;
+  overflow: visible;
+}
+.hud-char[data-crop="head"] {
+  overflow: hidden;
+}
+.hud-char .hud-mouth-talk {
+  opacity: 0;
+}
+.hud-char .hud-check {
+  transition: stroke-dashoffset 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud-char .hud-turn {
+    transition:
+      transform 0.34s cubic-bezier(0.3, 0.9, 0.3, 1),
+      opacity 0.34s ease;
+  }
+  .hud-char .hud-arm {
+    transition: transform 0.36s cubic-bezier(0.34, 1.45, 0.62, 1);
+  }
+  .hud-char .hud-lean {
+    transition: transform 0.4s cubic-bezier(0.34, 1.3, 0.62, 1);
+  }
+
+  .hud-live .hud-eyes {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: hud-blink var(--hud-blink, 3.7s) var(--hud-blink-at, 0s) infinite;
+  }
+  .hud-live .hud-breath {
+    animation: hud-breath 2.6s ease-in-out var(--hud-breath-at, 0s) infinite
+      alternate;
+  }
+  .hud-live .hud-char[data-talk] .hud-mouth {
+    animation: hud-flap-a 0.32s steps(1) infinite;
+  }
+  .hud-live .hud-char[data-talk] .hud-mouth-talk {
+    animation: hud-flap-b 0.32s steps(1) infinite;
+  }
+  .hud-live .hud-emote {
+    animation: hud-emote 0.42s cubic-bezier(0.34, 1.7, 0.6, 1) both;
+  }
+}
+
+.hud-still,
+.hud-still * {
+  transition: none !important;
+  animation: none !important;
+}
+
+@keyframes hud-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes hud-breath {
+  from {
+    transform: scale(1, 1);
+  }
+  to {
+    transform: scale(0.993, 1.017);
+  }
+}
+@keyframes hud-flap-a {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes hud-flap-b {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes hud-emote {
+  from {
+    transform: scale(0) rotate(-20deg);
+  }
+  to {
+    transform: scale(1) rotate(0);
+  }
+}
+
+/* ================================================================ 토론 장면 */
+/* 무대 색. designer가 바꾸는 곳이다. 캐릭터 색은 여기에 없다(테마와 무관). */
+.hud {
+  --hud-bg: #f6f2ec;
+  --hud-floor: #ece4d8;
+  --hud-floor-edge: rgba(120, 88, 50, 0.1);
+  --hud-paper: #ffffff;
+  --hud-paper-edge: rgba(60, 40, 20, 0.14);
+  --hud-track: #efebe5;
+  --hud-ink: #c9c1b6;
+  --hud-bubble-bg: #ffffff;
+  --hud-bubble-fg: #2a2622;
+  --hud-bubble-sub: #6b6258;
+  --hud-cast-shadow: #1a1a1d;
+  --hud-cast-shadow-o: 0.14;
+  --hud-ok: #2fae55;
+  --hud-radius: 12px;
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+[data-theme="dark"] .hud {
+  --hud-bg: #242428;
+  --hud-floor: #2d2d32;
+  --hud-floor-edge: rgba(255, 255, 255, 0.06);
+  --hud-paper: #f1eee9;
+  --hud-paper-edge: rgba(0, 0, 0, 0.4);
+  --hud-track: #e2ddd5;
+  --hud-ink: #b5ada1;
+  --hud-bubble-bg: #34343a;
+  --hud-bubble-fg: #f2f2f4;
+  --hud-bubble-sub: #c8c8ce;
+  --hud-cast-shadow: #000000;
+  --hud-cast-shadow-o: 0.32;
+  --hud-ok: #30d158;
+}
+
+/* 크기: 폭은 부모를 따르고(320~680), 높이는 폭에 따라 240·210·180으로 고정. */
+.hud-stage {
+  --h: 240px;
+  --floor: calc(var(--h) * 0.12);
+  --fit: 26;
+  --cap: 0.52;
+  --cs: min(calc(var(--h) * var(--cap)), calc(var(--fit) * 1cqw));
+  --dw: min(calc(var(--h) * 0.32), 19cqw);
+  --dh: calc(var(--dw) * 1.3);
+  --db: calc(var(--floor) + var(--h) * 0.05);
+  position: relative;
+  height: var(--h);
+  overflow: hidden;
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  user-select: none;
+  pointer-events: none;
+}
+@container (max-width: 559px) {
+  .hud-stage {
+    --h: 210px;
+  }
+}
+@container (max-width: 419px) {
+  .hud-stage {
+    --h: 180px;
+  }
+}
+.hud-stage[data-n="1"] {
+  --fit: 34;
+  --cap: 0.6;
+}
+.hud-stage[data-n="2"] {
+  --fit: 32;
+  --cap: 0.6;
+}
+.hud-stage[data-n="3"] {
+  --fit: 27;
+  --cap: 0.56;
+}
+.hud-stage[data-n="4"] {
+  --fit: 24;
+}
+.hud-stage[data-n="5"] {
+  --fit: 21.5;
+}
+.hud-stage[data-n="6"] {
+  --fit: 19.5;
+}
+
+.hud-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--floor) + var(--h) * 0.17);
+  background: var(--hud-floor);
+  box-shadow: inset 0 1px 0 var(--hud-floor-edge);
+}
+.hud .hud-shadow {
+  fill: var(--hud-cast-shadow);
+  opacity: var(--hud-cast-shadow-o);
+}
+
+/* ---- 사람 ---- */
+/* 자리는 transform으로만 잡는다(합류해 자리가 바뀌어도 transform 전환).
+   상자는 모두 --cs 크기로 가운데 바닥에 두고, 발(120 상자의 60,107)을 축으로
+   깊이만큼 줄인 뒤 자리로 옮긴다. */
+.hud-member {
+  position: absolute;
+  width: var(--cs);
+  height: var(--cs);
+  left: calc(50% - var(--cs) / 2);
+  bottom: calc(var(--floor) - var(--cs) * 13 / 120);
+  transform-origin: 50% 89.1667%;
+  transform: translate(var(--x), calc(var(--raise) * var(--h) * -1))
+    scale(var(--k));
+}
+.hud-step {
+  width: 100%;
+  height: 100%;
+  transform: translateX(calc(var(--step) * var(--cs) * 0.08));
+}
+.hud-step .hud-char {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- 문서 ---- */
+.hud-doc {
+  position: absolute;
+  left: calc(50% - var(--dw) / 2);
+  bottom: var(--db);
+  width: var(--dw);
+  height: var(--dh);
+  z-index: 2;
+  perspective: 400px;
+}
+.hud-doc-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: calc(var(--h) * -0.035);
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hud-cast-shadow);
+  opacity: calc(var(--hud-cast-shadow-o) * 0.8);
+}
+.hud-page {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--hud-paper);
+  box-shadow:
+    0 0 0 1px var(--hud-paper-edge),
+    0 6px 14px -6px var(--hud-paper-edge);
+  transform-origin: 50% 0;
+  overflow: hidden;
+}
+.hud-doc-title {
+  position: absolute;
+  left: 12%;
+  top: 8%;
+  width: 52%;
+  height: 6%;
+  border-radius: 3px;
+  background: var(--hud-ink);
+  transform-origin: 0 50%;
+}
+.hud-item {
+  position: absolute;
+  left: 12%;
+  right: 10%;
+  top: calc(var(--y) * 100% - 3.5%);
+  height: 7%;
+  display: flex;
+  align-items: center;
+  gap: 6%;
+}
+.hud-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: var(--w);
+  height: 46%;
+  border-radius: 3px;
+  background: var(--hud-track);
+}
+.hud-item-dot {
+  position: relative;
+  flex: none;
+  height: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tone);
+  transform: scale(0);
+}
+.hud-item-bar {
+  position: relative;
+  display: block;
+  width: calc(var(--w) - 16%);
+  height: 46%;
+  border-radius: 3px;
+  background: var(--hud-ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.hud-item[data-on] .hud-item-dot {
+  transform: scale(1);
+}
+.hud-item[data-on] .hud-item-bar {
+  transform: scaleX(1);
+}
+/* 디자인 지침 쪽 표시: 큰 그림 칸, 색 견본, 서체, 붓질 */
+.hud-page[data-kind="design"] .hud-item[data-row="0"] {
+  top: 17.5%;
+  height: 15%;
+}
+.hud-page[data-kind="design"] .hud-item[data-row="0"]::before,
+.hud-page[data-kind="design"] .hud-item[data-row="1"]::before,
+.hud-page[data-kind="design"] .hud-item[data-row="3"]::before {
+  height: 100%;
+  width: 100%;
+  border-radius: 4px;
+  opacity: 0.6;
+}
+/* 왼쪽에서 오른쪽으로 닦아 내듯 나타나기: 바깥은 오른쪽으로, 안쪽은 같은 만큼
+   왼쪽으로 움직여 그림은 제자리에 있고 보이는 창만 넓어진다(transform만 씀). */
+.hud-wipe {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transform: translateX(-100%);
+}
+.hud-wipe-in {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: translateX(100%);
+}
+.hud-item[data-on] .hud-wipe,
+.hud-item[data-on] .hud-wipe-in {
+  transform: none;
+}
+.hud-item-hero {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--tone-lt), var(--tone));
+}
+.hud-item-swatches {
+  position: relative;
+  display: flex;
+  gap: 8%;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+}
+.hud-item-swatches i {
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: scale(0);
+}
+.hud-item-swatches i:nth-child(1) {
+  background: #ff8971;
+}
+.hud-item-swatches i:nth-child(2) {
+  background: #ecba1c;
+  transition-delay: 0.08s;
+}
+.hud-item-swatches i:nth-child(3) {
+  background: #80b58b;
+  transition-delay: 0.16s;
+}
+.hud-item[data-on] .hud-item-swatches i {
+  transform: scale(1);
+}
+.hud-item-type {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8%;
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--dh) * 0.085);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tone);
+  opacity: 0;
+}
+.hud-item-type .hud-item-bar {
+  width: 50%;
+}
+.hud-item[data-on] .hud-item-type {
+  opacity: 1;
+}
+.hud-item-stroke {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-item-stroke path {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.hud-stamp {
+  position: absolute;
+  right: 7%;
+  bottom: 5%;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: var(--hud-ok);
+  box-shadow: 0 0 0 3px var(--hud-paper);
+  transform: scale(0);
+}
+.hud-stamp svg {
+  width: 62%;
+  height: 62%;
+  stroke-width: 3.2;
+}
+.hud-stamp[data-on] {
+  transform: scale(1) rotate(-8deg);
+}
+
+/* ---- 말풍선 ----
+   모든 말풍선은 같은 높이(--band: 가장 높은 머리와 문서 위, Huddle이 인원에 맞춰
+   계산)에 뜨고, 꼬리가 말하는 사람의 머리까지 내려온다. 그래서 말풍선이 문서나
+   다른 사람의 얼굴을 가리지 않는다. */
+.hud-bubble {
+  --head-x: calc(50cqw + var(--x));
+  --top: calc(
+    var(--floor) + var(--raise) * var(--h) + var(--ha) * var(--cs) * var(--k)
+  );
+  --tail: max(8px, calc(var(--band) - var(--top) - 4px));
+  --edge: calc(var(--cs) * var(--k) * 0.3);
+  position: absolute;
+  z-index: 20;
+  bottom: var(--band);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: min(66cqw, var(--room));
+  padding: 5px 10px;
+  border: 2px solid var(--tone);
+  border-radius: 13px;
+  background: var(--hud-bubble-bg);
+  color: var(--hud-bubble-fg);
+  font-size: 12.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(40, 30, 20, 0.07);
+}
+.hud-bubble[data-side="L"] {
+  --at: max(6px, calc(var(--head-x) - var(--edge)));
+  --room: calc(100cqw - var(--at) - 6px);
+  left: var(--at);
+  transform-origin: calc(var(--head-x) - var(--at)) calc(100% + var(--tail));
+}
+.hud-bubble[data-side="R"] {
+  --at: max(6px, calc(100cqw - var(--head-x) - var(--edge)));
+  --room: calc(100cqw - var(--at) - 6px);
+  right: var(--at);
+  transform-origin: calc(100% - (100cqw - var(--head-x) - var(--at)))
+    calc(100% + var(--tail));
+}
+.hud-bubble b {
+  flex: none;
+  font-weight: 700;
+}
+.hud-bubble span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--hud-bubble-sub);
+}
+.hud-bubble-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--tone-dk);
+}
+[data-theme="dark"] .hud-bubble-icon {
+  color: var(--tone-lt);
+}
+.hud-bubble[data-kind="idea"] {
+  padding: 4px 8px;
+}
+.hud-idea {
+  width: 17px;
+  height: 17px;
+  color: #e8a400;
+  fill: #ffe08a;
+}
+.hud-tail {
+  position: absolute;
+  top: calc(100% - 2px);
+  width: 14px;
+  height: calc(var(--tail) + 2px);
+  margin-left: -7px;
+  overflow: visible;
+}
+.hud-tail-fill {
+  fill: var(--hud-bubble-bg);
+}
+.hud-tail-line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.hud-bubble[data-side="L"] .hud-tail {
+  left: clamp(12px, calc(var(--head-x) - var(--at)), calc(100% - 12px));
+}
+.hud-bubble[data-side="R"] .hud-tail {
+  left: clamp(
+    12px,
+    calc(100% - (100cqw - var(--head-x) - var(--at))),
+    calc(100% - 12px)
+  );
+}
+.hud-dots {
+  display: flex;
+  gap: 4px;
+  padding: 3px 2px;
+}
+.hud-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+@container (max-width: 419px) {
+  .hud-bubble {
+    font-size: 11.5px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .hud-bubble-icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* ---- 날아가는 종이 조각 ----
+   말풍선 꼬리 끝(말하는 사람 머리 바로 위)에서 나와 문서 줄로 간다. 출발점과
+   포물선의 꼭대기가 모두 말풍선 아래 가장자리(--band)보다 낮아 글을 가리지
+   않는다: 출발은 band - 18px 아래, 포물선은 4px만 솟고, 조각은 돌고 커져도
+   중심에서 12px 안이다. */
+.hud-token {
+  --top: calc(
+    var(--floor) + var(--raise) * var(--h) + var(--ha) * var(--cs) * var(--k)
+  );
+  --start: min(calc(var(--top) + 6px), calc(var(--band) - 18px));
+  --dy: calc((var(--db) + var(--dh) * (1 - var(--f))) - var(--start));
+  position: absolute;
+  z-index: 25;
+  left: calc(50% - var(--dw) * 0.2);
+  bottom: calc(var(--db) + var(--dh) * (1 - var(--f)));
+  width: 0;
+  height: 0;
+}
+.hud-token i {
+  opacity: 0;
+  position: absolute;
+  left: -7px;
+  top: -5px;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--tone);
+  box-shadow: 0 0 0 2px var(--hud-paper);
+}
+
+/* ---- 합의 ---- */
+.hud-burst {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 0;
+  height: 0;
+  z-index: 30;
+}
+.hud-burst i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--c);
+  border-radius: 2px;
+  opacity: 0;
+}
+.hud-burst i[data-shape="1"] {
+  border-radius: 50%;
+}
+.hud-burst i[data-shape="2"] {
+  width: 5px;
+  height: 11px;
+}
+
+/* ================================================================ 움직임 */
+@media (prefers-reduced-motion: no-preference) {
+  .hud-live .hud-member {
+    transition: transform 0.5s ease;
+  }
+  .hud-live .hud-member[data-enter] .hud-step > .hud-char {
+    transform-origin: 50% 89.1667%;
+    animation: hud-enter 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)
+      calc(var(--i) * 70ms) both;
+  }
+  .hud-live .hud-step {
+    transition: transform 0.42s cubic-bezier(0.34, 1.35, 0.64, 1);
+  }
+
+  /* 말하는 사람: 통통 튀고, 팔을 흔들고, 입이 움직인다 */
+  .hud-live .hud-member[data-act="hop"][data-beat="0"] .hud-bob {
+    animation: hud-hop-a 0.56s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+  .hud-live .hud-member[data-act="hop"][data-beat="1"] .hud-bob {
+    animation: hud-hop-b 0.56s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+  .hud-live .hud-member[data-act="hop"][data-beat="0"] .hud-squash {
+    animation: hud-squash-a 0.56s ease-out both;
+  }
+  .hud-live .hud-member[data-act="hop"][data-beat="1"] .hud-squash {
+    animation: hud-squash-b 0.56s ease-out both;
+  }
+  .hud-live .hud-member[data-talk] .hud-arm-wave {
+    animation: hud-gesture 0.34s ease-in-out infinite alternate;
+  }
+  .hud-live .hud-member[data-talk] .hud-arm-b .hud-arm-wave {
+    animation-delay: -0.17s;
+  }
+
+  /* 듣던 사람: 두 번 끄덕인다 */
+  .hud-live .hud-member[data-act="nod"][data-beat="0"] .hud-nod {
+    animation: hud-nod-a 0.64s ease-in-out both;
+  }
+  .hud-live .hud-member[data-act="nod"][data-beat="1"] .hud-nod {
+    animation: hud-nod-b 0.64s ease-in-out both;
+  }
+  .hud-live .hud-member[data-act="nod"] .hud-squash {
+    animation: hud-dip 0.64s ease-in-out both;
+  }
+
+  /* 생각하는 사람: 좌우로 흔들린다 */
+  .hud-live .hud-member[data-act="think"] .hud-squash {
+    animation: hud-sway 0.55s ease-in-out infinite alternate;
+  }
+
+  /* 합의: 다 같이 뛰고, 팔을 흔든다 */
+  .hud-live .hud-member[data-act="jump"] .hud-bob {
+    animation: hud-jump 0.78s cubic-bezier(0.3, 0.7, 0.4, 1)
+      calc(var(--i) * 60ms) both;
+  }
+  .hud-live .hud-member[data-act="jump"] .hud-squash {
+    animation: hud-squash-a 0.78s ease-out calc(var(--i) * 60ms) both;
+  }
+  .hud-live .hud-member[data-act="wave"] .hud-arm-wave {
+    animation: hud-wave 0.24s ease-in-out infinite alternate;
+  }
+  .hud-live .hud-member[data-act="wave"] .hud-arm-b .hud-arm-wave {
+    animation-delay: -0.12s;
+  }
+  .hud-live .hud-member[data-act="wave"] .hud-bob {
+    animation: hud-bounce 0.48s ease-in-out infinite;
+  }
+
+  /* 말풍선 */
+  .hud-live .hud-bubble {
+    animation: hud-pop 0.4s cubic-bezier(0.34, 1.6, 0.6, 1) 0.08s both;
+  }
+  .hud-live .hud-dots i {
+    animation: hud-dot 0.84s ease-in-out infinite;
+  }
+  .hud-live .hud-dots i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .hud-live .hud-dots i:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  .hud-live .hud-idea {
+    animation: hud-glow 0.5s ease-out both;
+  }
+
+  /* 문서 */
+  .hud-live .hud-page[data-draw] .hud-doc-title {
+    animation: hud-draw 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+  }
+  .hud-live .hud-item-bar {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .hud-live .hud-wipe,
+  .hud-live .hud-wipe-in {
+    transition: transform 0.6s cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+  .hud-live .hud-item-dot,
+  .hud-live .hud-item-swatches i {
+    transition: transform 0.36s cubic-bezier(0.34, 1.7, 0.6, 1);
+  }
+  .hud-live .hud-item-type {
+    transition: opacity 0.3s ease;
+  }
+  .hud-live .hud-item[data-new]::after {
+    content: "";
+    position: absolute;
+    inset: -40% -6%;
+    border-radius: 6px;
+    background: var(--tone);
+    opacity: 0;
+    animation: hud-flash 0.7s ease-out both;
+  }
+  .hud-live .hud-token {
+    animation: hud-fly-x 0.56s linear 0.86s both;
+  }
+  .hud-live .hud-token i {
+    animation: hud-fly-y 0.56s linear 0.86s both;
+  }
+  .hud-live .hud-stamp {
+    transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1) 0.12s;
+  }
+  .hud-live .hud-page[data-flip] {
+    animation: hud-flip 0.9s cubic-bezier(0.5, 0, 0.75, 0) 0.3s both;
+  }
+  .hud-live .hud-burst i {
+    animation: hud-burst 0.95s cubic-bezier(0.2, 0.7, 0.3, 1)
+      calc(var(--n) * 25ms) both;
+  }
+}
+
+/* 화면 밖이거나 탭이 숨겨지면 멈춘다(Huddle이 data-paused를 단다). */
+.hud[data-paused] *,
+.hud[data-paused] *::before,
+.hud[data-paused] *::after {
+  animation-play-state: paused !important;
+}
+/* 입장(튀어나오기·제목 긋기)은 첫 프레임이 투명하거나 비어 있어서, 멈춘 동안에는
+   아예 쓰지 않고 끝난 모습을 보인다. Huddle도 멈추면 data-enter·data-draw를 뗀다. */
+.hud[data-paused] .hud-member[data-enter] .hud-step > .hud-char,
+.hud[data-paused] .hud-page[data-draw] .hud-doc-title {
+  animation: none;
+}
+
+@keyframes hud-enter {
+  from {
+    transform: scale(0.2) translateY(20%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes hud-hop-a {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  36% {
+    transform: translateY(-17px);
+  }
+  62% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hud-hop-b {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  36% {
+    transform: translateY(-17px);
+  }
+  62% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hud-squash-a {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  10% {
+    transform: scale(1.08, 0.9);
+  }
+  36% {
+    transform: scale(0.94, 1.08);
+  }
+  64% {
+    transform: scale(1.1, 0.88);
+  }
+  82% {
+    transform: scale(0.97, 1.03);
+  }
+}
+@keyframes hud-squash-b {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  10% {
+    transform: scale(1.08, 0.9);
+  }
+  36% {
+    transform: scale(0.94, 1.08);
+  }
+  64% {
+    transform: scale(1.1, 0.88);
+  }
+  82% {
+    transform: scale(0.97, 1.03);
+  }
+}
+@keyframes hud-jump {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-28px);
+  }
+  68% {
+    transform: translateY(0);
+  }
+  84% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes hud-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes hud-gesture {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+@keyframes hud-wave {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+@keyframes hud-nod-a {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  25%,
+  75% {
+    transform: translateY(6px);
+  }
+}
+@keyframes hud-nod-b {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  25%,
+  75% {
+    transform: translateY(6px);
+  }
+}
+@keyframes hud-dip {
+  0%,
+  50%,
+  100% {
+    transform: scale(1, 1);
+  }
+  25%,
+  75% {
+    transform: scale(1.03, 0.95);
+  }
+}
+@keyframes hud-sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes hud-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes hud-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+@keyframes hud-glow {
+  0% {
+    transform: scale(0.3) rotate(-30deg);
+  }
+  60% {
+    transform: scale(1.3) rotate(10deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes hud-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes hud-flash {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+@keyframes hud-fly-x {
+  from {
+    transform: translateX(calc(var(--x) + var(--dw) * 0.2));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes hud-fly-y {
+  0% {
+    transform: translateY(var(--dy)) scale(0.4) rotate(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(calc(var(--dy) * 0.62 - 4px)) scale(1.15)
+      rotate(140deg);
+  }
+  100% {
+    transform: translateY(0) scale(0.7) rotate(360deg);
+    opacity: 1;
+  }
+}
+@keyframes hud-flip {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-34%) rotateX(78deg) rotate(-10deg);
+    opacity: 0;
+  }
+}
+@keyframes hud-burst {
+  0% {
+    transform: rotate(var(--a)) translateY(0) scale(0.3);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(calc(var(--d) * var(--h) * -0.42))
+      rotate(220deg) scale(1);
+    opacity: 0;
+  }
+}
+
+/* ================================================================ 위젯(v2) */
+/* 레이아웃과 색은 컴포넌트의 kit 유틸리티가 맡고, 여기에는 클래스로 쓰기 어려운 것
+   (배역별 변수, 여러 부분이 함께 움직이는 모션)만 둔다. 움직임은 위젯 루트
+   [data-motion="full"] 안에서만 돈다(동작 줄이기 = reduce면 정지). */
+
+/* 슬롯 컨테이너(actions.js, 테마 범위 .cw-kit): 요청 페이지의 대화 탭을 채운다.
+   .cw-kit 요소 자신에는 kit 유틸리티가 먹지 않아 여기서 정한다. */
+.cwv-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- 배역 톤: data-role이 있는 요소 안에서 --tone·--tone-dark·--tone-soft ---- */
+:where(.cw-kit) [data-role="concept"] {
+  --tone: var(--role-concept);
+  --tone-dark: var(--role-concept-dark);
+}
+:where(.cw-kit) [data-role="pm"] {
+  --tone: var(--role-pm);
+  --tone-dark: var(--role-pm-dark);
+}
+:where(.cw-kit) [data-role="designer"] {
+  --tone: var(--role-designer);
+  --tone-dark: var(--role-designer-dark);
+}
+:where(.cw-kit) [data-role="developer"] {
+  --tone: var(--role-developer);
+  --tone-dark: var(--role-developer-dark);
+}
+:where(.cw-kit) [data-role="seo"] {
+  --tone: var(--role-seo);
+  --tone-dark: var(--role-seo-dark);
+}
+:where(.cw-kit) [data-role="security"] {
+  --tone: var(--role-security);
+  --tone-dark: var(--role-security-dark);
+}
+:where(.cw-kit) [data-role="unknown"] {
+  --tone: var(--muted-foreground);
+  --tone-dark: var(--muted-foreground);
+}
+:where(.cw-kit) [data-role] {
+  --tone-soft: color-mix(
+    in oklab,
+    var(--tone) var(--role-disc-mix),
+    var(--card)
+  );
+}
+
+/* ---- 아바타 ---- */
+.cwv-av {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--av);
+  height: var(--av);
+}
+.cwv-av[data-size="20"] {
+  --av: 20px;
+}
+.cwv-av[data-size="24"] {
+  --av: 24px;
+}
+.cwv-av[data-size="28"] {
+  --av: 28px;
+}
+.cwv-av[data-size="32"] {
+  --av: 32px;
+}
+.cwv-av[data-size="40"] {
+  --av: 40px;
+}
+.cwv-av-disc {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent);
+}
+.cwv-av-disc > .cwv-av-body {
+  transform-origin: 50% 100%;
+}
+.cwv-av[data-role="unknown"] .cwv-av-disc {
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.cwv-av-pending {
+  fill: var(--muted-foreground);
+}
+.cwv-av-pending circle,
+.cwv-av-dots circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cwv-av-face {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cwv-av-bubble {
+  position: absolute;
+  top: -10px;
+  right: -7px;
+  width: 20px;
+  height: 15px;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 10% 100%;
+  pointer-events: none;
+}
+.cwv-av-paper {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.cwv-av-dots {
+  fill: var(--muted-foreground);
+}
+.cwv-av[data-state="thinking"] .cwv-av-bubble {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- 첫 등장 인사(designer-2c, spec 3.6·7절) ----
+   원 위에 같은 배역을 한 번 더 그리되 머리 자르기의 overflow를 풀어(같은 viewBox라 얼굴
+   자리가 원과 꼭 맞음) 팔과 몸이 원 밖까지 그려지게 하고, 그것을 담은 원(.cwv-av-hello)을
+   넓혔다 줄인다. 아래 기본값은 가장 넓은 순간 = 동작 줄이기의 정지 그림. */
+.cwv-av {
+  --hello: calc(var(--av) * 1.6); /* 32 → 51px */
+}
+.cwv-av-hello {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: var(--hello);
+  height: var(--hello);
+  translate: -50% -50%;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent),
+    var(--lift);
+  pointer-events: none;
+}
+.cwv-av-hello-fig {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--av);
+  height: var(--av);
+  translate: -50% -50%;
+}
+.cwv-av-hello .hud-char[data-crop] {
+  overflow: visible;
+}
+.cwv-av[data-hello] .cwv-av-bubble {
+  visibility: hidden;
+}
+
+/* ---- 흘러오는 글: 끝 여섯 자가 옅게 시작해 진해진다 + 커서 ---- */
+.cwv-ink[data-step="6"] {
+  opacity: 0.2;
+}
+.cwv-ink[data-step="5"] {
+  opacity: 0.34;
+}
+.cwv-ink[data-step="4"] {
+  opacity: 0.48;
+}
+.cwv-ink[data-step="3"] {
+  opacity: 0.62;
+}
+.cwv-ink[data-step="2"] {
+  opacity: 0.76;
+}
+.cwv-ink[data-step="1"] {
+  opacity: 0.9;
+}
+.cwv-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  border-radius: 1px;
+  background: var(--tone-dark, var(--foreground));
+}
+
+/* ---- 합류 ---- */
+.cwv-join-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--tone);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- 끌어 놓기 ---- */
+.cwv-drop {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' rx='16' fill='none' stroke='%23888' stroke-width='1.5' stroke-dasharray='6 6'/%3e%3c/svg%3e");
+}
+
+/* ---- 문서 쓰는 중: 단계 막대의 흐르는 빗금 ---- */
+.cwv-stripe {
+  background-image: linear-gradient(
+    110deg,
+    transparent 0 35%,
+    color-mix(in oklab, var(--primary-foreground) 35%, transparent) 50%,
+    transparent 65% 100%
+  );
+  background-size: 220% 100%;
+  background-position: 100% 0;
+}
+
+/* =================== 움직임(동작 줄이기면 아래 전부 꺼짐) =================== */
+[data-motion="full"] .cwv-av[data-state="thinking"] .cwv-av-body {
+  animation: cwv-float 2.4s ease-in-out infinite;
+}
+[data-motion="full"] .cwv-av[data-state="thinking"] .cwv-av-dots circle {
+  animation: cwv-dot 1.2s ease-in-out infinite;
+}
+[data-motion="full"] .cwv-av-dots circle:nth-child(2) {
+  animation-delay: 0.15s;
+}
+[data-motion="full"] .cwv-av-dots circle:nth-child(3) {
+  animation-delay: 0.3s;
+}
+[data-motion="full"] .cwv-av-bubble {
+  transition:
+    opacity 160ms ease-out,
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-motion="full"] .cwv-av-pending circle {
+  animation: cwv-dot 1.2s ease-in-out infinite;
+}
+[data-motion="full"] .cwv-av-pending circle:nth-child(2) {
+  animation-delay: 0.15s;
+}
+[data-motion="full"] .cwv-av-pending circle:nth-child(3) {
+  animation-delay: 0.3s;
+}
+/* 화자가 정해지는 순간: 새 얼굴이 앞으로 나온다 */
+[data-motion="full"] .cwv-av[data-enter] .cwv-av-disc {
+  animation: cwv-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+[data-motion="full"] .cwv-name[data-enter] {
+  animation: cwv-rise 260ms ease-out both;
+}
+/* 첫 등장: 얼굴이 나온 뒤(0.3초) 원이 넓어지고, 앞팔을 네 번 흔들고, 1.5초부터 원으로
+   돌아와 1.9초에 사라진다. 소개 문단은 얼굴과 함께 올라온다. */
+[data-motion="full"] .cwv-av-hello {
+  animation: cwv-hello 1.9s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+[data-motion="full"] .cwv-av-hello .hud-bob {
+  animation: cwv-hop 520ms ease-out 300ms both;
+}
+[data-motion="full"] .cwv-av-hello .hud-arm-f .hud-arm-wave {
+  animation: cwv-wave 260ms ease-in-out 600ms 4 alternate both;
+}
+[data-motion="full"] .cwv-intro[data-fresh] {
+  animation: cwv-rise 320ms ease-out 120ms both;
+}
+[data-motion="full"] .cwv-caret[data-idle] {
+  animation: cwv-caret 1s ease-in-out infinite;
+}
+[data-motion="full"] .cwv-shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--muted-foreground) 0 38%,
+      var(--foreground) 50%,
+      var(--muted-foreground) 62% 100%
+    )
+    0 0 / 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cwv-shimmer 1.8s linear infinite;
+}
+[data-motion="full"] .cwv-in {
+  animation: cwv-rise 260ms ease-out both;
+}
+/* 합류: 그룹에 얼굴이 튀어 들어오고 톤 고리가 한 번 퍼진다 */
+[data-motion="full"] .cwv-member[data-join] .cwv-av {
+  animation: cwv-join 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+[data-motion="full"] .cwv-member[data-join] .cwv-join-ring {
+  animation: cwv-ring 1.2s ease-out 0.25s both;
+}
+[data-motion="full"] .cwv-joinline[data-fresh] {
+  animation: cwv-rise 320ms ease-out both;
+}
+[data-motion="full"] .cwv-joinline[data-fresh] .cwv-av {
+  animation: cwv-join 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms both;
+}
+[data-motion="full"] .cwv-member {
+  transition: transform 220ms ease-out;
+}
+[data-motion="full"] .cwv-speak-ring {
+  transition:
+    opacity 200ms ease-out,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* 카드 항목이 바뀜: 톤 바탕이 2.4초 동안 옅어진다 */
+[data-motion="full"] .cwv-row[data-changed] {
+  animation: cwv-flash 2.4s ease-out backwards;
+}
+[data-motion="full"] .cwv-pulse {
+  animation: cwv-dot 1.2s ease-in-out infinite;
+}
+[data-motion="full"] .cwv-spin {
+  animation: cwv-spin 0.9s linear infinite;
+}
+[data-motion="full"] .cwv-stripe {
+  animation: cwv-stripe 1.6s linear infinite;
+}
+[data-motion="full"] .cwv-copied {
+  animation: cwv-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes cwv-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes cwv-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes cwv-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes cwv-talk {
+  0% {
+    transform: scaleY(0.35);
+  }
+  18% {
+    transform: scaleY(1);
+  }
+  34% {
+    transform: scaleY(0.5);
+  }
+  52% {
+    transform: scaleY(0.9);
+  }
+  70% {
+    transform: scaleY(0.3);
+  }
+  86% {
+    transform: scaleY(0.8);
+  }
+  100% {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes cwv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes cwv-hello {
+  0%,
+  15.5% {
+    width: var(--av);
+    height: var(--av);
+    opacity: 0;
+  }
+  16% {
+    width: var(--av);
+    height: var(--av);
+    opacity: 1;
+  }
+  31% {
+    width: calc(var(--av) * 1.72);
+    height: calc(var(--av) * 1.72);
+  }
+  38%,
+  78% {
+    width: var(--hello);
+    height: var(--hello);
+  }
+  92% {
+    width: var(--av);
+    height: var(--av);
+    opacity: 1;
+  }
+  100% {
+    width: var(--av);
+    height: var(--av);
+    opacity: 0;
+  }
+}
+@keyframes cwv-hop {
+  0% {
+    transform: translateY(6px);
+  }
+  45% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes cwv-wave {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+@keyframes cwv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes cwv-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes cwv-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes cwv-join {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cwv-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+@keyframes cwv-flash {
+  0%,
+  55% {
+    background-color: var(--tone-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes cwv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cwv-stripe {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* 좁은 대화 열(520px 미만): 팀 얼굴을 24px로 줄이고 더 겹쳐 상태 글자 자리를 남긴다 */
+@container chat (max-width: 519px) {
+  .cwv-member .cwv-av {
+    --av: 24px;
+  }
+  .cwv-member + .cwv-member {
+    margin-left: -8px;
+  }
+}
+
+/* 토론 장면(motion-1 Huddle) 무대 색: 문서 카드 안에서 위젯 바탕과 어울리게 한 단계
+   따뜻한 회색으로. 캐릭터·말풍선 테두리·문서 표시 색은 배역 색이라 그대로 둔다. */
+.cwv .cwv-hud {
+  --hud-bg: #f5f4f1;
+  --hud-floor: #ebe8e2;
+  --hud-floor-edge: rgba(80, 70, 50, 0.08);
+  --hud-radius: 12px;
+}
+[data-theme="dark"] .cwv .cwv-hud {
+  --hud-bg: #2b2b2f;
+  --hud-floor: #333338;
+  --hud-floor-edge: rgba(255, 255, 255, 0.05);
+  --hud-bubble-bg: #3a3a40;
+}

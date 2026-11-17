@@ -144,9 +144,12 @@
         $(id).disabled = false;
     }
   }
-  // 대화로 만들기 (React Concept) and 문서 직접 작성 share the dialog. The chat
-  // only fills the document fields; sending stays on the buttons below them.
-  let requestTab = "chat";
+  // The request page (#/request, shown by app.js): 대화로 만들기 (React
+  // Concept) and 문서 직접 작성 share it. The chat only fills the document
+  // fields; sending stays on the buttons below them.
+  const onRequestPage = () => location.hash === "#/request";
+  let requestTab = "chat",
+    requestShown = false;
   const concept = {
     onUseDraft(d) {
       newDraft(false);
@@ -169,9 +172,9 @@
       {
         ...concept,
         csrf: boot?.csrf ?? null,
-        active: $("request-dialog").open && requestTab === "chat",
+        active: onRequestPage() && requestTab === "chat",
       },
-      "concept-slot",
+      "cw-kit cwv-slot",
       true,
     );
     if (el.parentNode !== $("request-chat"))
@@ -179,22 +182,43 @@
   }
   function showRequestTab(tab) {
     requestTab = window.BrokerUI ? tab : "docs";
-    $("request-dialog").dataset.tab = requestTab;
     document.querySelectorAll("[data-request-tab]").forEach((b) => {
-      b.setAttribute(
-        "aria-selected",
-        String(b.dataset.requestTab === requestTab),
-      );
+      const on = b.dataset.requestTab === requestTab;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
     });
     $("request-chat").hidden = requestTab !== "chat";
     $("request-docs").hidden = requestTab !== "docs";
     $("request-foot").hidden = requestTab !== "docs";
     renderConcept();
   }
-  function openRequest() {
-    if (!$("request-dialog").open) $("request-dialog").showModal();
-    // A kept init/submit request opens where its retry buttons are.
+  // Coming onto the page (toolbar button, landing link or hero, back/forward,
+  // reload): a kept init/submit request opens where its retry buttons are.
+  // The focus goes to the chat input (Concept focuses it when it becomes
+  // active) or, on the document tab, to that tab.
+  function enterRequest() {
     showRequestTab(draft ? "docs" : requestTab);
+    if (requestTab === "docs")
+      $("request-tab-docs").focus({ preventScroll: true });
+    // Already on the page (the toolbar button again): active doesn't change,
+    // so Concept doesn't refocus.
+    else if (requestShown)
+      $("request-chat")
+        .querySelector("[data-chat-input]")
+        ?.focus({ preventScroll: true });
+  }
+  // Runs on every hash change and once the bootstrap answers. Read-only goes
+  // back to the overview, as the toolbar button is off.
+  function requestRoute() {
+    if (boot && onRequestPage() && !boot.can_submit) {
+      history.replaceState(null, "", "#/");
+      window.homepageRender?.();
+    }
+    const shown = onRequestPage();
+    $("request-open").setAttribute("aria-current", String(shown && "page"));
+    if (boot && shown && !requestShown) enterRequest();
+    else renderConcept();
+    requestShown = !!boot && shown;
   }
   async function inspect(title, url, note) {
     $("inspect-title").textContent = title;
@@ -391,11 +415,35 @@
   document
     .querySelectorAll("[data-close]")
     .forEach((b) => (b.onclick = () => $(b.dataset.close).close()));
-  $("request-open").onclick = openRequest;
+  $("request-open").onclick = () => {
+    if (onRequestPage()) enterRequest();
+    else location.hash = "#/request";
+  };
   document
     .querySelectorAll("[data-request-tab]")
     .forEach((b) => (b.onclick = () => showRequestTab(b.dataset.requestTab)));
-  $("request-dialog").addEventListener("close", renderConcept);
+  // Tabs pattern (chat widget v2 spec 9.2): one tab stop, ←→ and Home/End
+  // move and select at once.
+  document.querySelector(".request-tabs").onkeydown = (e) => {
+    const tabs = [...document.querySelectorAll("[data-request-tab]")];
+    const i = tabs.indexOf(document.activeElement);
+    const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: -1 }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    showRequestTab(tabs.at(to % tabs.length).dataset.requestTab);
+    document.querySelector(`[data-request-tab="${requestTab}"]`).focus();
+  };
+  window.addEventListener("hashchange", requestRoute);
+  // The page is drawn at once so a reload on #/request shows it before the
+  // bootstrap answers: the widget mounts (it starts once the action token is
+  // known) and a kept init/submit request (restored below) opens its tab.
+  let kept = false;
+  try {
+    kept = !!JSON.parse(sessionStorage.getItem(key))?.request_id;
+  } catch {}
+  $("request-chat-missing").hidden = !!window.BrokerUI;
+  showRequestTab(kept ? "docs" : "chat");
+  requestRoute();
   $("sample-fill").onclick = () => newDraft(true);
   $("request-reset").onclick = () => newDraft(false);
   $("request-project").oninput = directory;
@@ -487,20 +535,12 @@
     a.rel = "noopener noreferrer";
     target.append(a);
   }
-  // The landing's "새 제작 요청" links here as /dashboard#/request.
-  function requestFromHash() {
-    if (location.hash !== "#/request") return;
-    history.replaceState(null, "", "#/");
-    if (boot?.can_submit) openRequest();
-  }
   api("/api/bootstrap")
     .then((data) => {
       boot = data;
       window.homepageBoot = data;
       window.homepageRender?.();
       $("request-open").disabled = !data.can_submit;
-      requestFromHash();
-      window.addEventListener("hashchange", requestFromHash);
       directory();
       help();
       try {
@@ -518,6 +558,7 @@
         }
       } catch {}
       showRequestTab(draft ? "docs" : "chat");
+      requestRoute();
     })
     .catch(() => {
       $("help-content").textContent =

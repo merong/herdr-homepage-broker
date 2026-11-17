@@ -69,6 +69,7 @@ test("W01 HTTP assets, empty queue, IPC updates and sanitized status without wri
       ["/legacy.js", "/dashboard"],
       ["/app.js", "textContent"],
       ["/app.css", ".live-card"],
+      ["/chat.css", ".cwv-slot"],
       ["/tokens.css", "--accent"],
       ["/bundle.css", ".term-body"],
       ["/icons.js", "BrokerIcons"],
@@ -1231,6 +1232,179 @@ test("W20 answer route: action token, Korean schema errors, receipt dedupe, stal
     assert.deepEqual(shown[1].response_schema, { type: "string" });
     assert.ok(shown.every((q: any) => !("response" in q)));
     assert.ok(!JSON.stringify(status).includes(r.agents[0].token));
+  } finally {
+    await f.close();
+  }
+});
+
+test("W21 chat widget: chat.css served after app.css, the v2 widget in the bundle (no v1 rules, no kit check screen), the old concept rules and the prompts nowhere, the request page in the dashboard body, the chat kit CSS scoped and dashboard-only under the same CSP", async () => {
+  const f = await setup();
+  try {
+    const dashboard = await (await fetch(f.url + "/dashboard")).text();
+    assert.ok(
+      dashboard.indexOf('href="/app.css"') <
+        dashboard.indexOf('href="/chat.css"'),
+      "chat.css comes after app.css",
+    );
+    const css = await fetch(f.url + "/chat.css");
+    assert.match(css.headers.get("content-type")!, /^text\/css/);
+    const chat = await css.text();
+    // v2 (frontend-9): the six characters and the huddle (hud-), the
+    // widget's own motion and tones (cwv-); the v1 widget rules are gone and
+    // the kit's keyframe names stay the kit's.
+    for (const rule of [
+      ".cwv .cwv-hud",
+      '[data-motion="full"] .cwv-row[data-changed]',
+      "@container chat (max-width: 519px)",
+      ":where(.cw-kit) [data-role=",
+      ".hud-live",
+      // The first-appearance greeting (designer-2c): the lens and its motion.
+      ".cwv-av-hello .hud-char[data-crop]",
+      '[data-motion="full"] .cwv-intro[data-fresh]',
+      "@keyframes cwv-hello",
+    ])
+      assert.ok(chat.includes(rule), rule);
+    assert.equal(/\.cw-(?!kit)[a-z]/.test(chat), false, "no v1 widget rules");
+    for (const [, name] of chat.matchAll(/@keyframes\s+([\w-]+)/g))
+      assert.match(name!, /^(cwv|hud)-/);
+    const app = await (await fetch(f.url + "/app.css")).text();
+    const bundle = await (await fetch(f.url + "/ui/components.js")).text();
+    // The shell mounts the widget in a kit container that fills the page
+    // and focuses the input by its data attribute.
+    const actions = await (await fetch(f.url + "/actions.js")).text();
+    assert.ok(actions.includes('"cw-kit cwv-slot"'));
+    assert.ok(actions.includes("[data-chat-input]"));
+    assert.equal(actions.includes('"cw-root"'), false);
+    // The request is a page in the dashboard body (#/request) between the
+    // list and the inspector, not a dialog; the inspector hides by one class.
+    const shell = await (await fetch(f.url + "/app.js")).text();
+    for (const [name, text] of [
+      ["dashboard.html", dashboard],
+      ["actions.js", actions],
+      ["app.css", app],
+      ["chat.css", chat],
+    ])
+      assert.equal(text.includes("request-dialog"), false, name);
+    for (const id of [
+      "request-page",
+      "request-tab-chat",
+      "request-tab-docs",
+      "request-chat",
+      "request-docs",
+      "request-foot",
+    ])
+      assert.ok(dashboard.includes(`id="${id}"`), id);
+    assert.ok(
+      dashboard.indexOf('id="view"') < dashboard.indexOf('id="request-page"') &&
+        dashboard.indexOf('id="request-page"') <
+          dashboard.indexOf('id="inspector"'),
+      "the page sits in <main> after #view",
+    );
+    assert.ok(shell.includes('hash === "#/request"'));
+    assert.ok(shell.includes('"request-wide"'));
+    assert.ok(app.includes("body.request-wide .app-inspector"));
+    // Decision D2: under 1100 the request page hides the project list.
+    assert.match(
+      app,
+      /@media \(max-width: 1099px\) \{\s*body\[data-view="request"\] \.app-sidebar/,
+    );
+    for (const marker of [
+      "cwv-av",
+      "cwv-member",
+      "cwv-caret",
+      "cwv-row",
+      "cwv-hud",
+      "hud-page",
+      "data-chat-input",
+      "이 컨셉으로 문서 만들기",
+      "메뉴 아래 큰 사진",
+      "좋아요, 계속해요",
+      "업종 기본값",
+      "cwv-av-hello",
+      "cwv-intro",
+      "여쭤볼 보안 담당이에요",
+      "max-w-[1900px]",
+    ])
+      assert.ok(bundle.includes(marker), marker);
+    // The v1 widget and the kit's check screen are out of the bundle.
+    for (const gone of ["cw-thread", "cw-card-row", "cw-avatar", "ChatKit"])
+      assert.equal(bundle.includes(gone), false, gone);
+    // The drawings are inline text from the bundle, never fetched.
+    assert.ok(bundle.includes("<svg"));
+    assert.equal((await httpRequest(f.url + "/art/layout-a.svg")).status, 404);
+    for (const [name, text] of [
+      ["app.css", app],
+      ["chat.css", chat],
+      ["dashboard.html", dashboard],
+      ["components.js", bundle],
+    ]) {
+      assert.equal(text.includes("concept-foot"), false, name);
+      assert.equal(/\.concept-(slot|chat|log|card)\b/.test(text), false, name);
+    }
+    // prompt.ts and ask.ts stay on the server.
+    const { CHAT_PROMPT, COMPOSE_PROMPT } = await import(
+      "../src/concept/prompt.js"
+    );
+    for (const prompt of [CHAT_PROMPT, COMPOSE_PROMPT])
+      assert.equal(bundle.includes(prompt.slice(0, 60)), false);
+    assert.equal(bundle.includes("바꿀 내용을 입력하세요."), false);
+
+    // The chat kit (shadcn/ui, frontend-7): Tailwind output as a static file
+    // on a fixed route, linked after chat.css by the dashboard only, served
+    // under the unchanged CSP.
+    const CSP =
+      "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    const kitRes = await fetch(f.url + "/ui/chat-kit.css");
+    assert.equal(kitRes.status, 200);
+    assert.match(kitRes.headers.get("content-type")!, /^text\/css/);
+    for (const res of [kitRes, await fetch(f.url + "/dashboard")])
+      assert.equal(res.headers.get("content-security-policy"), CSP);
+    assert.ok(
+      dashboard.indexOf('href="/chat.css"') <
+        dashboard.indexOf('href="/ui/chat-kit.css"'),
+      "chat-kit.css comes after chat.css",
+    );
+    const landing = await (await fetch(f.url + "/")).text();
+    assert.equal(landing.includes("chat-kit"), false);
+    // No preflight and no utility outside the kit: every rule is under .cw-kit
+    // except --spacing on :root and Tailwind's --tw-* property fallbacks.
+    const kit = (await kitRes.text()).replace(/\/\*[\s\S]*?\*\//g, "");
+    const split = (s: string) => {
+      const out = [""];
+      let depth = 0;
+      for (const ch of s) {
+        if (ch === "(" || ch === "[") depth++;
+        else if (ch === ")" || ch === "]") depth--;
+        if (ch === "," && depth === 0) out.push("");
+        else out[out.length - 1] += ch;
+      }
+      return out.map((x) => x.trim());
+    };
+    let rules = 0;
+    for (const [, sel, body] of kit.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      rules++;
+      const s = sel!.trim();
+      if (/^(from|to|[\d.]+%)(\s*,\s*(from|to|[\d.]+%))*$/.test(s)) continue;
+      if (/^@property --tw-/.test(s)) continue;
+      if (split(s).every((x) => x.includes(".cw-kit"))) continue;
+      if (/^:root,\s*:host$/.test(s) && /^\s*--spacing:[^;]+;?\s*$/.test(body!))
+        continue;
+      if (
+        /^\*,\s*:before,\s*:after,\s*::backdrop$/.test(s) &&
+        body!
+          .split(";")
+          .filter((d) => d.trim())
+          .every((d) => d.trim().startsWith("--tw-"))
+      )
+        continue;
+      assert.fail(`unscoped rule in chat-kit.css: ${s.slice(0, 120)}`);
+    }
+    assert.ok(rules > 100, `chat-kit.css has rules (${rules})`);
+    // Its keyframes don't take a name the dashboard already uses.
+    const ds = [app, chat, await (await fetch(f.url + "/bundle.css")).text()];
+    for (const [, name] of kit.matchAll(/@keyframes\s+([\w-]+)/g))
+      for (const text of ds)
+        assert.equal(text.includes(`@keyframes ${name}`), false, name);
   } finally {
     await f.close();
   }

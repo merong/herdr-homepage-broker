@@ -1,10 +1,14 @@
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 // Interactive dashboard components only. The plain-JS shell in src/web/public
 // owns layout, SSE and dialogs, and mounts these through window.BrokerUI.
+// The chat kit's Tailwind CSS (src/web/ui/chat/ui/kit.css) comes out as a
+// static ui/chat-kit.css next to the bundle.
 export default defineConfig({
   publicDir: false,
+  plugins: [tailwindcss()],
   logLevel: "warn",
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   esbuild: { jsx: "automatic", legalComments: "none" },
@@ -27,6 +31,7 @@ export default defineConfig({
       name: "BrokerUIBundle",
       formats: ["iife"],
       fileName: () => "components.js",
+      cssFileName: "chat-kit",
     },
   },
 });

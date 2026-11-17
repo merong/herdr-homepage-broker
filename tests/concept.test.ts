@@ -15,6 +15,43 @@ import {
   LAYOUTS,
 } from "../src/concept/prompt.js";
 import { validAsk, validOutput } from "../src/concept/schema.js";
+import {
+  ConceptChat,
+  Pacer,
+  SseParser,
+  fileUrl,
+  filesUsed,
+  openAsk,
+  sendable,
+} from "../src/web/ui/chat/controller.js";
+import {
+  TEXT_LIMIT,
+  announce,
+  askAnswer,
+  askState,
+  blockOf,
+  cardLock,
+  changedFields,
+  chatItems,
+  docPlace,
+  docState,
+  HELLO_MS,
+  huddleLines,
+  industryDefaults,
+  introAt,
+  liveIntro,
+  livePhase,
+  pickOf,
+  placeholder,
+  showChips,
+  statusText,
+  turnsShown,
+} from "../src/web/ui/chat/model.js";
+import {
+  FONT_ART,
+  LAYOUT_ART,
+  LAYOUT_SHORT,
+} from "../src/web/ui/chat/names.js";
 import { MAX_TEXT } from "../src/concept/store.js";
 import {
   EDIT_FIELDS,
@@ -2165,6 +2202,1353 @@ test("C20 documents as a stream: stage events for prd then design, never the doc
   }
 });
 
+test("C21 the headless chat layer: phases, paced reply, answers, edits, stop, resend under the same ID, rejoin after a reload, documents", async () => {
+  // Server-sent events split anywhere, CRLF, pings skipped.
+  const parser = new SseParser();
+  assert.deepEqual(parser.push(": ping\n\nevent: delta\nda"), []);
+  assert.deepEqual(
+    parser.push('ta: {"text":"안녕"}\n\nevent: view\r\ndata: {"a":1}\r\n\r\n'),
+    [
+      { event: "delta", data: { text: "안녕" } },
+      { event: "view", data: { a: 1 } },
+    ],
+  );
+  // The pacer lets text out evenly (C25 has its values): it starts within a
+  // couple of frames, speeds up with a backlog, never goes back, keeps the
+  // order and never splits a surrogate pair.
+  const pacer = new Pacer();
+  pacer.push("가".repeat(10));
+  let frames = 0;
+  while (!pacer.shown && frames < 10) {
+    pacer.step(16);
+    frames++;
+  }
+  assert.equal(pacer.shown, "가");
+  assert.equal(frames, 2);
+  pacer.push("나".repeat(400));
+  frames = 0;
+  while (pacer.waiting && frames < 1000) {
+    const before = pacer.shown;
+    pacer.step(16);
+    assert.ok(pacer.shown.startsWith(before));
+    frames++;
+  }
+  assert.equal(pacer.shown, "가".repeat(10) + "나".repeat(400));
+  assert.ok(frames < 120, `${frames} frames`);
+  pacer.reset();
+  pacer.push("😀😀😀");
+  while (!pacer.shown) pacer.step(16);
+  assert.equal(pacer.shown, "😀");
+
+  const f = await setup();
+  const chats: ConceptChat[] = [];
+  try {
+    let saved: string | null = null;
+    const storage = {
+      get: () => saved,
+      set: (id: string | null) => {
+        saved = id;
+      },
+    };
+    const docs: any[] = [];
+    const make = (options: { reduced?: boolean; frames?: boolean } = {}) => {
+      const chat = new ConceptChat({
+        token: () => f.csrf,
+        fetch: (p, init) =>
+          fetch(f.url + p, {
+            ...init,
+            headers: { ...(init.headers as any), Origin: f.url },
+          }),
+        storage,
+        reducedMotion: () => !!options.reduced,
+        ...(options.frames === false ? { frame: () => () => {} } : {}),
+        onDocuments: (d) => docs.push(d),
+      });
+      chats.push(chat);
+      return chat;
+    };
+    const watch = (chat: ConceptChat) => {
+      const phases: string[] = [];
+      chat.subscribe(() => {
+        const p = chat.getState().turn?.phase;
+        if (p && phases.at(-1) !== p) phases.push(p);
+      });
+      return phases;
+    };
+    const phase = (chat: ConceptChat, p: string) =>
+      until(async () => chat.getState().turn?.phase === p);
+
+    const chat = make();
+    const phases = watch(chat);
+    await chat.start();
+    const id = chat.getState().view!.concept_id;
+    assert.equal(chat.getState().status, "ready");
+    assert.equal(saved, id);
+    await f.output(answer({ reply: LONG }));
+    await f.mode("chunks:20");
+    assert.equal(chat.send("모루 카페예요"), true);
+    assert.equal(chat.send("하나 더"), false, "one turn at a time");
+    await phase(chat, "replying");
+    assert.ok(LONG.startsWith(chat.getState().turn!.reply));
+    await phase(chat, "done");
+    let s = chat.getState();
+    assert.deepEqual(phases, [
+      "sent",
+      "thinking",
+      "replying",
+      "finishing",
+      "done",
+    ]);
+    assert.equal(s.turn!.reply, LONG);
+    assert.equal(s.view!.messages.length, 3);
+    assert.deepEqual(openAsk(s), {
+      ask: (s.view!.messages[2] as any).ask,
+      in_reply_to: 2,
+    });
+
+    // An answer to the open component; the server writes the sentence.
+    await f.mode("ok");
+    assert.equal(chat.answer({ choice: 1 }), true);
+    await phase(chat, "done");
+    s = chat.getState();
+    assert.equal(s.turn!.text, "직장인이에요");
+    assert.deepEqual((s.view!.messages[3] as any).answer, {
+      in_reply_to: 2,
+      kind: "single",
+      choice: 1,
+    });
+    // 고치기 opens without the model; its answer is a normal turn.
+    const calls = (await f.calls()).length;
+    assert.equal(chat.openEdit("layout"), true);
+    assert.equal(openAsk(chat.getState())!.field, "layout");
+    assert.equal((await f.calls()).length, calls);
+    chat.answer({ id: "c" });
+    await phase(chat, "done");
+    s = chat.getState();
+    assert.equal(s.edit, null);
+    assert.equal(s.view!.messages[5].text, "화면 구조를 C형으로 바꿔 주세요.");
+
+    // 중단 while replying, and right after sending.
+    await f.mode("chunks:60");
+    chat.send("분위기는 밝게");
+    await until(async () => !!chat.getState().turn?.reply);
+    await chat.stop();
+    s = chat.getState();
+    assert.equal(s.turn!.phase, "stopped");
+    assert.equal(s.turn!.text, "분위기는 밝게", "the screen puts it back");
+    assert.equal(s.turn!.reply, "");
+    assert.equal(s.view!.messages.length, 7);
+    chat.send("바로 멈춰요");
+    void chat.stop();
+    await phase(chat, "stopped");
+    assert.equal(chat.getState().view!.messages.length, 7);
+
+    // A failed turn is sent again under the same ID.
+    await f.mode("login");
+    chat.send("다시 해 볼게요");
+    await phase(chat, "failed");
+    const failed = chat.getState().turn!;
+    assert.equal(failed.error!.code, "concept_login_required");
+    await f.mode("ok");
+    assert.equal(chat.resend(), true);
+    assert.equal(chat.getState().turn!.id, failed.id);
+    await phase(chat, "done");
+    assert.equal(chat.getState().view!.messages[7].text, "다시 해 볼게요");
+
+    // A reload while the reply streams rejoins with the text so far.
+    await f.mode("chunks:40");
+    const before = (await f.calls()).length;
+    chat.send("이어서 해요");
+    await until(async () => !!chat.getState().turn?.reply);
+    const reload = make({ reduced: true, frames: false });
+    await reload.start();
+    assert.equal(reload.getState().view!.concept_id, id);
+    await until(async () => !!reload.getState().turn?.reply);
+    // Reduced motion: no frames ran, the text is there at once.
+    assert.equal(reload.getState().turn!.text, "이어서 해요");
+    await phase(reload, "done");
+    await phase(chat, "done");
+    assert.equal(reload.getState().turn!.reply, LONG);
+    assert.equal(chat.getState().turn!.reply, LONG);
+    assert.equal((await f.calls()).length, before + 1);
+
+    // Documents: stage by stage, then handed to the 문서 탭.
+    await f.mode("ok");
+    await f.output(answer({ ready: true, draft: draft({ missing: [] }) }));
+    chat.send("알아서 해 주세요");
+    await phase(chat, "done");
+    await f.mode("chunks:5");
+    const stages: string[] = [];
+    chat.subscribe(() => {
+      const st = chat.getState().writing?.stage;
+      if (st && stages.at(-1) !== st) stages.push(st);
+    });
+    assert.equal(chat.compose(), true);
+    await until(async () => chat.getState().writing?.phase === "done");
+    assert.deepEqual(stages, ["prd", "design"]);
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0].prd, documents().prd);
+
+    // 처음부터 다시: a new chat, remembered instead.
+    await chat.restart();
+    assert.notEqual(saved, id);
+    assert.equal(chat.getState().view!.messages.length, 1);
+  } finally {
+    for (const c of chats) c.dispose();
+    await f.close();
+  }
+});
+
+test("C22 an answer sentence over 2000 characters is saved, read back, given to the model whole, drawn whole, and reopens after 중단", async () => {
+  const f = await setup();
+  const chats: ConceptChat[] = [];
+  try {
+    const c = await f.create();
+    const id = c.concept_id;
+    // A list 고치기 at its limits: 12 lines of 200 characters.
+    const items = Array.from({ length: 12 }, (_, i) => {
+      const head = `${i + 1}번 정보 `;
+      return head + "가".repeat(200 - head.length);
+    });
+    const value = items.join("\n");
+    const sentence = `꼭 넣을 정보를 이렇게 바꿔 주세요:\n- ${items.join("\n- ")}`;
+    assert.ok(sentence.length > MAX_TEXT, `${sentence.length}`);
+    await f.output(answer({ ready: true }));
+    const res = await f.reply(
+      id,
+      { field: "must_include", kind: "form", values: [value] },
+      crypto.randomUUID(),
+    );
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).messages[1].text, sentence);
+    assert.equal((await f.get(id)).messages[1].text, sentence, "read back");
+    const stdin = async () => (await f.calls()).at(-1).stdin as string;
+    assert.ok((await stdin()).includes(JSON.stringify(sentence)), "new");
+    assert.equal((await f.say(id, "다음으로 넘어가요")).status, 200);
+    assert.ok((await stdin()).includes(JSON.stringify(sentence)), "history");
+    assert.equal((await f.compose(id)).status, 200);
+    assert.ok((await stdin()).includes(JSON.stringify(sentence)), "documents");
+
+    // The screen draws it whole, after its 고치기 receipt.
+    const chat = new ConceptChat({
+      token: () => f.csrf,
+      fetch: (p, init) =>
+        fetch(f.url + p, {
+          ...init,
+          headers: { ...(init.headers as any), Origin: f.url },
+        }),
+      storage: { get: () => id, set: () => {} },
+      reducedMotion: () => true,
+    });
+    chats.push(chat);
+    await chat.start();
+    let s = chat.getState();
+    const drawn = chatItems(s);
+    assert.deepEqual(
+      drawn.slice(0, 3).map((m) => m.kind),
+      ["agent", "edit", "user"],
+    );
+    assert.equal((drawn[2] as any).text, sentence);
+    const before = s.view!.messages.length;
+
+    // 중단 while the answer is replied to: the 고치기 opens again with the
+    // whole value; sent again, the whole sentence is recorded.
+    await f.mode("chunks:60");
+    assert.equal(chat.openEdit("must_include"), true);
+    assert.equal(chat.answer({ values: [value] }), true);
+    await until(async () => !!chat.getState().turn?.reply);
+    s = chat.getState();
+    assert.equal(s.turn!.text, sentence);
+    assert.ok(
+      chatItems(s).some((m) => m.kind === "user" && m.text === sentence),
+    );
+    await chat.stop();
+    s = chat.getState();
+    assert.equal(s.turn!.phase, "stopped");
+    assert.equal(s.edit?.field, "must_include");
+    assert.deepEqual(pickOf(s.turn!.answer), { values: [value] });
+    assert.equal(s.view!.messages.length, before);
+    await f.mode("ok");
+    assert.equal(chat.answer(pickOf(s.turn!.answer)!), true);
+    await until(async () => chat.getState().turn?.phase === "done");
+    s = chat.getState();
+    assert.equal(s.view!.messages.length, before + 2);
+    assert.equal(s.view!.messages.at(-2)!.text, sentence);
+  } finally {
+    for (const c of chats) c.dispose();
+    await f.close();
+  }
+});
+
+test("C23 the chat screen's state as pure functions: component states, document card state and place (user decision 1), blocks, answered 고치기 before its sentence", () => {
+  const SINGLE = {
+    kind: "single",
+    delegate: true,
+    options: [{ label: "가" }, { label: "나" }],
+  };
+  const agent = (ask: any = NONE, text = "답") => ({
+    role: "agent",
+    text,
+    at: "",
+    ask,
+    ms: null,
+  });
+  const user = (text: string, answer?: any) => ({
+    role: "user",
+    text,
+    at: "",
+    ...(answer ? { answer } : {}),
+  });
+  const view = (messages: any[], extra: object = {}): any => ({
+    concept_id: "c1",
+    created_at: "",
+    updated_at: "",
+    messages,
+    draft: null,
+    ready: false,
+    edits: {},
+    user_turns: messages.filter((m) => m.role === "user").length,
+    max_user_turns: 16,
+    documents: null,
+    documents_stale: false,
+    pending: null,
+    agent: { available: true, reason: null },
+    ...extra,
+  });
+  const state = (v: any, extra: object = {}): any => ({
+    status: "ready",
+    error: null,
+    view: v,
+    turn: null,
+    writing: null,
+    edit: null,
+    ...extra,
+  });
+  const turn = (extra: object = {}) => ({
+    id: "t1",
+    text: "보냄",
+    answer: null,
+    phase: "replying",
+    reply: "",
+    caught: true,
+    ask: null,
+    started: 0,
+    error: null,
+    ...extra,
+  });
+  const failed = (code: string, extra: object = {}) =>
+    turn({ phase: "failed", error: { code, message: "" }, ...extra });
+  const writingAt = (extra: object = {}) => ({
+    id: "w1",
+    phase: "writing",
+    stage: null,
+    started: 5,
+    error: null,
+    ...extra,
+  });
+  const docs = (user_turns: number) => ({
+    project_id: "p",
+    prd: "#",
+    design: "#",
+    at: "t",
+    user_turns,
+  });
+
+  // Component states (design spec 18).
+  const open = state(view([agent(SINGLE)]));
+  assert.equal(askState(open, 0), "open");
+  assert.equal(askState(state(view([agent()])), 0), null, "no component");
+  const pick = { in_reply_to: 0, kind: "single", choice: 1 };
+  const answered = state(
+    view([agent(SINGLE), user("나로 할게요.", pick), agent()]),
+  );
+  assert.equal(askState(answered, 0), "locked");
+  assert.deepEqual(askAnswer(answered, 0), pick);
+  assert.equal(
+    askState(state(view([agent(SINGLE), user("직접"), agent()])), 0),
+    "typed",
+  );
+  // A card 고치기 sent while the component was open (frontend-6b): the
+  // same folded line, saying it was the card.
+  const tone = { field: "tone", kind: "form", values: ["밝게"] };
+  const viaCard = state(view([agent(SINGLE), user("고침", tone), agent()]));
+  assert.equal(askState(viaCard, 0), "edited");
+  assert.deepEqual(
+    chatItems(viaCard).map((m) => (m.kind === "agent" ? m.state : m.kind)),
+    ["edited", "edit", "user", null],
+  );
+  const last = (extra: object) =>
+    askState(state(view([agent(SINGLE)]), extra), 0);
+  assert.equal(last({ turn: turn({ answer: pick, text: "" }) }), "locked");
+  assert.equal(last({ turn: turn() }), "typed");
+  assert.equal(last({ turn: turn({ answer: tone, phase: "sent" }) }), "edited");
+  assert.equal(
+    last({ turn: failed("concept_timeout", { answer: tone }) }),
+    "edited",
+  );
+  assert.equal(last({ turn: failed("concept_timeout") }), "typed");
+  assert.equal(
+    last({ turn: failed("concept_timeout", { answer: pick }) }),
+    "locked",
+  );
+  assert.equal(last({ turn: turn({ phase: "done" }) }), "open");
+  assert.equal(
+    last({ turn: turn({ phase: "stopped", answer: pick }) }),
+    "open",
+  );
+  assert.equal(last({ writing: writingAt() }), "off");
+  assert.equal(
+    askState(state(view([agent(SINGLE)], { user_turns: 16 })), 0),
+    "off",
+  );
+  assert.deepEqual(
+    askAnswer(
+      state(view([agent(SINGLE)]), { turn: turn({ answer: pick }) }),
+      0,
+    ),
+    pick,
+  );
+
+  // Document card states.
+  const ready = view([agent(SINGLE)], { ready: true, user_turns: 3 });
+  assert.equal(docState(state(view([agent()]))), null);
+  assert.equal(docState(state(ready))!.state, "ready");
+  const w = docState(
+    state(ready, { writing: writingAt({ stage: "design" }) }),
+  )!;
+  assert.deepEqual([w.state, w.stage, w.started], ["writing", "design", 5]);
+  assert.equal(
+    docState(state({ ...ready, documents: docs(3) }))!.state,
+    "done",
+  );
+  const stale = docState(
+    state({
+      ...ready,
+      user_turns: 5,
+      documents: docs(3),
+      documents_stale: true,
+    }),
+  )!;
+  assert.deepEqual([stale.state, stale.since], ["stale", 2]);
+  const timeout = { code: "concept_timeout", message: "" };
+  const late = docState(
+    state(ready, { writing: writingAt({ phase: "failed", error: timeout }) }),
+  )!;
+  assert.deepEqual([late.state, late.reason], ["failed", "timeout"]);
+  const broke = { code: "concept_output_invalid", message: "" };
+  assert.equal(
+    docState(
+      state(ready, { writing: writingAt({ phase: "failed", error: broke }) }),
+    )!.reason,
+    "failed",
+  );
+
+  // Place: inside the last agent turn, between its text and its component,
+  // in every document state (the card does not move as the state changes).
+  for (const s of [
+    state(ready),
+    state(ready, { writing: writingAt() }),
+    state({ ...ready, documents: docs(3) }),
+    state({
+      ...ready,
+      user_turns: 5,
+      documents: docs(3),
+      documents_stale: true,
+    }),
+    state(ready, { writing: writingAt({ phase: "failed", error: broke }) }),
+    state(ready, { turn: turn({ phase: "stopped" }) }),
+  ]) {
+    assert.equal(docPlace(s), 0, docState(s)!.state);
+    const agents = chatItems(s).filter((m) => m.kind === "agent");
+    assert.deepEqual(
+      agents.map((m) => m.kind === "agent" && m.doc),
+      [true],
+    );
+  }
+  // At the end: no component, a failed send as the last message.
+  const none = view([agent(SINGLE), user("가"), agent()], { ready: true });
+  assert.equal(docPlace(state(none)), "end");
+  assert.equal(
+    docPlace(state(ready, { turn: failed("concept_timeout") })),
+    "end",
+  );
+  // All turns used follows the same rule (frontend-6b): in the turn above
+  // its component, now off, as on the 15th turn; at the end (under the
+  // divider) without a component or after a refused send.
+  const used = state({ ...ready, user_turns: 16 });
+  assert.equal(blockOf(used), "limit");
+  assert.equal(askState(used, 0), "off");
+  assert.equal(docPlace(used), 0);
+  assert.deepEqual(
+    chatItems(used).map((m) => m.kind === "agent" && m.doc),
+    [true],
+  );
+  assert.equal(docPlace(state({ ...ready, user_turns: 15 })), 0);
+  assert.equal(docPlace(state({ ...none, user_turns: 16 })), "end");
+  assert.equal(
+    docPlace(state(ready, { turn: failed("concept_turn_limit") })),
+    "end",
+  );
+  // Hidden while a turn runs or a 고치기 is open, and with nothing to show.
+  assert.equal(docPlace(state(ready, { turn: turn({ phase: "sent" }) })), null);
+  assert.equal(
+    docPlace(state(ready, { turn: turn({ phase: "finishing" }) })),
+    null,
+  );
+  const edit = { field: "tone", label: "분위기", ask: NONE };
+  assert.equal(docPlace(state(ready, { edit })), null);
+  assert.equal(docPlace(state(view([agent(SINGLE)]))), null);
+
+  // Blocks.
+  const plain = view([agent()]);
+  assert.equal(blockOf(state(plain)), null);
+  const away = { available: false, reason: "concept_claude_missing" };
+  assert.equal(blockOf(state(view([agent()], { agent: away }))), "claude");
+  assert.equal(
+    blockOf(state(plain, { turn: failed("concept_claude_missing") })),
+    "claude",
+  );
+  assert.equal(
+    blockOf(state(plain, { turn: failed("concept_login_required") })),
+    "login",
+  );
+  assert.equal(
+    blockOf(state(plain, { turn: failed("unknown_concept") })),
+    "unknown",
+  );
+  assert.equal(blockOf(state(view([agent()], { user_turns: 16 }))), "limit");
+  assert.equal(
+    blockOf(state(plain, { turn: failed("concept_turn_limit") })),
+    "limit",
+  );
+  assert.equal(
+    blockOf(state(plain, { turn: failed("concept_timeout") })),
+    null,
+  );
+  const network = { code: "network", message: "" };
+  assert.equal(
+    blockOf(state(null, { status: "error", error: network })),
+    "offline",
+  );
+  assert.equal(blockOf(state(null, { status: "loading" })), null);
+
+  // An answered 고치기 sits right before the sentence it made.
+  const fonts = {
+    field: "fonts",
+    kind: "preview",
+    id: "noto-serif-kr+pretendard",
+  };
+  const edited = chatItems(
+    state(view([agent(SINGLE), user("서체를 바꿔 주세요.", fonts), agent()])),
+  );
+  assert.deepEqual(
+    edited.map((m) => m.kind),
+    ["agent", "edit", "user", "agent"],
+  );
+  assert.deepEqual(edited[1], {
+    kind: "edit",
+    key: "e1",
+    field: "fonts",
+    answer: fonts,
+    role: "designer",
+  });
+  // Running: the receipt at once, the sentence with the stream's start.
+  const layout = { field: "layout", kind: "preview", id: "c" };
+  const sent = (t: object) =>
+    chatItems(
+      state(plain, {
+        turn: turn({ answer: layout, text: "", phase: "sent", ...t }),
+      }),
+    ).map((m) => m.kind);
+  assert.deepEqual(sent({}), ["agent", "edit", "live"]);
+  assert.deepEqual(
+    sent({ text: "화면 구조를 C형으로 바꿔 주세요.", phase: "replying" }),
+    ["agent", "edit", "user", "live"],
+  );
+  // Failed: refused before the start leaves only the error row; a code a
+  // resend will not fix has no 다시 보내기; a blocking code has no row.
+  const fail = (code: string, t: object = {}) =>
+    chatItems(
+      state(plain, { turn: failed(code, { answer: layout, text: "", ...t }) }),
+    ).at(-1) as any;
+  const busy = fail("concept_capacity");
+  assert.deepEqual(
+    [busy.kind, busy.text, busy.error, busy.final],
+    ["user", "", "capacity", false],
+  );
+  assert.equal(fail("concept_timeout", { text: "문장" }).error, "timeout");
+  assert.equal(fail("network", { text: "문장" }).error, "network");
+  assert.equal(
+    fail("concept_output_invalid", { text: "문장" }).error,
+    "failed",
+  );
+  assert.equal(fail("concept_stale_answer", { text: "문장" }).final, true);
+  assert.equal(fail("concept_login_required").kind, "edit");
+  assert.equal(fail("concept_login_required", { text: "문장" }).error, null);
+
+  // Card lock reasons, input placeholders, the polite status, card dots.
+  assert.equal(cardLock(open), null);
+  assert.equal(
+    cardLock(state(plain, { turn: turn() })),
+    "답이 끝나면 고칠 수 있어요",
+  );
+  assert.equal(
+    cardLock(state(ready, { writing: writingAt() })),
+    "문서를 다 쓰면 고칠 수 있어요",
+  );
+  assert.equal(cardLock(used), "대화 횟수를 모두 써서 고칠 수 없어요");
+  assert.equal(
+    cardLock(state(view([agent()], { agent: away }))),
+    "지금은 고칠 수 없어요",
+  );
+  // The head's 남은 대화: a turn on its way already counts; a failed or
+  // stopped one gives it back.
+  assert.equal(turnsShown(state(null)), null);
+  assert.equal(turnsShown(state(plain)), 16);
+  assert.equal(turnsShown(state(plain, { turn: turn({ phase: "sent" }) })), 15);
+  assert.equal(turnsShown(state(plain, { turn: turn() })), 15);
+  assert.equal(
+    turnsShown(state(plain, { turn: failed("concept_timeout") })),
+    16,
+  );
+  assert.equal(
+    turnsShown(state(plain, { turn: turn({ phase: "stopped" }) })),
+    16,
+  );
+  assert.equal(turnsShown(used), 0);
+  assert.equal(
+    turnsShown(state({ ...ready, user_turns: 15 }, { turn: turn() })),
+    0,
+  );
+  assert.equal(
+    placeholder(state(plain)),
+    "가게나 회사 이름과 하는 일을 적어 주세요",
+  );
+  assert.equal(placeholder(answered), "답을 적어 주세요");
+  assert.equal(
+    placeholder(state(view([agent(), user("가"), agent(SINGLE)]))),
+    "위에서 고르거나 직접 적어서 답해 주세요",
+  );
+  assert.equal(
+    placeholder(state(plain, { turn: turn() })),
+    "답이 끝나면 보낼 수 있어요",
+  );
+  assert.equal(placeholder(used), "대화 횟수를 모두 썼어요");
+  assert.equal(
+    announce(state(plain, { turn: turn({ phase: "thinking" }) })),
+    "생각하는 중이에요",
+  );
+  assert.equal(
+    announce(
+      state(plain, { turn: turn({ phase: "thinking", speaker: "designer" }) }),
+    ),
+    "디자이너가 생각하는 중이에요",
+  );
+  // The screen's phase (frontend-6b): the server's finishing shows as
+  // 답하는 중 until the reply on screen has caught up, in every place.
+  const behind = state(plain, {
+    turn: turn({ phase: "finishing", reply: "모르는 칸은", caught: false }),
+  });
+  assert.equal(behind.turn.phase, "finishing", "the data layer keeps it");
+  assert.equal(livePhase(behind), "replying");
+  const tail = chatItems(behind).at(-1)!;
+  assert.deepEqual(tail.kind === "live" && [tail.phase, tail.caught], [
+    "replying",
+    false,
+  ]);
+  assert.equal(announce(behind), "답하는 중이에요");
+  const caught = state(plain, {
+    turn: turn({
+      phase: "finishing",
+      reply: "모르는 칸은 비워 둘게요.",
+      caught: true,
+    }),
+  });
+  assert.equal(livePhase(caught), "finishing");
+  assert.equal(announce(caught), "정리하는 중이에요");
+  assert.equal(
+    livePhase(
+      state(plain, { turn: turn({ phase: "replying", caught: true }) }),
+    ),
+    "replying",
+  );
+  assert.equal(
+    livePhase(state(plain, { turn: turn({ phase: "sent" }) })),
+    "thinking",
+  );
+  assert.equal(
+    livePhase(state(plain, { turn: turn({ phase: "done" }) })),
+    null,
+  );
+  assert.equal(
+    announce(state(view([agent(), user("가"), agent(SINGLE, "누가 오나요?")]))),
+    "누가 오나요? 선택지가 나왔어요.",
+  );
+  assert.deepEqual(changedFields(null, draft() as any), [
+    "name",
+    "business",
+    "category",
+    "must_include",
+    "layout",
+    "fonts",
+  ]);
+  assert.deepEqual(
+    changedFields(draft() as any, draft({ tone: "밝게" }) as any),
+    ["tone"],
+  );
+});
+
+test("C30 the v2 screen's pure functions: 업종 기본값 (decision D4) and its ambiguous cases, huddle lines from card values, 추천 답 chips (spec 6.4), who is answering, roles and files on chat items", () => {
+  const LAYOUT_ASK = {
+    kind: "preview",
+    delegate: true,
+    topic: "layout",
+    ids: ["b", "a"],
+    options: [],
+  };
+  const SINGLE = {
+    kind: "single",
+    delegate: false,
+    options: [{ label: "가" }],
+  };
+  const agent = (ask: any = NONE, extra: object = {}) => ({
+    role: "agent",
+    text: "답",
+    at: "",
+    ask,
+    ms: null,
+    ...extra,
+  });
+  const user = (text: string, extra: object = {}) => ({
+    role: "user",
+    text,
+    at: "",
+    ...extra,
+  });
+  const view = (messages: any[], extra: object = {}): any => ({
+    concept_id: "c1",
+    messages,
+    team: ["concept", "pm"],
+    draft: draft(),
+    ready: false,
+    edits: {},
+    user_turns: messages.filter((m) => m.role === "user").length,
+    max_user_turns: 16,
+    documents: null,
+    documents_stale: false,
+    pending: null,
+    agent: { available: true, reason: null },
+    ...extra,
+  });
+  const state = (v: any, extra: object = {}): any => ({
+    status: "ready",
+    error: null,
+    view: v,
+    turn: null,
+    writing: null,
+    edit: null,
+    files: [],
+    fileError: null,
+    ...extra,
+  });
+  const turn = (extra: object = {}) => ({
+    id: "t1",
+    text: "보냄",
+    typed: true,
+    answer: null,
+    phase: "replying",
+    reply: "",
+    caught: true,
+    ask: null,
+    speaker: null,
+    files: [],
+    started: 0,
+    error: null,
+    ...extra,
+  });
+
+  // 업종 기본값: the cafe's first layout (B형) and first fonts (Pretendard)
+  // nobody chose.
+  assert.deepEqual(industryDefaults(state(view([agent()]))), [
+    "layout",
+    "fonts",
+  ]);
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent()], { draft: draft({ category: "" }) })),
+    ),
+    [],
+    "no category, no pill",
+  );
+  assert.deepEqual(
+    industryDefaults(state(view([agent()], { draft: null }))),
+    [],
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent()], { draft: draft({ category: "모르는 업종" }) })),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(
+        view([agent()], {
+          draft: draft({ layout: "A형 가운데 — 로고 아래 큰 사진" }),
+        }),
+      ),
+    ),
+    ["fonts"],
+    "the category's second layout is a choice, not a default",
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent()], { draft: draft({ layout: "큰 사진 위에 글" }) })),
+    ),
+    ["fonts"],
+    "a layout outside the fixed list",
+  );
+  // Picked in the preview component, or typed while it was open (the
+  // ambiguous case: counted as given, no pill).
+  const picked = user("B형으로 할게요.", {
+    answer: { in_reply_to: 0, kind: "preview", id: "b" },
+  });
+  assert.deepEqual(
+    industryDefaults(state(view([agent(LAYOUT_ASK), picked, agent()]))),
+    ["fonts"],
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent(LAYOUT_ASK), user("사진 크게요"), agent()])),
+    ),
+    ["fonts"],
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent(), user("사진 크게요"), agent(LAYOUT_ASK)])),
+    ),
+    ["layout", "fonts"],
+    "a message before the preview answered something else",
+  );
+  // A card 고치기 of the field, stored or in the running turn.
+  const fontsEdit = {
+    field: "fonts",
+    kind: "preview",
+    id: "pretendard+pretendard",
+  };
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent(), user("서체 고침", { answer: fontsEdit }), agent()])),
+    ),
+    ["layout"],
+  );
+  assert.deepEqual(
+    industryDefaults(
+      state(view([agent()]), {
+        turn: turn({
+          answer: { field: "layout", kind: "preview", id: "b" },
+          typed: false,
+        }),
+      }),
+    ),
+    ["fonts"],
+  );
+  // A card 고치기 while the layout preview was open answers the card field,
+  // not the preview.
+  assert.deepEqual(
+    industryDefaults(
+      state(
+        view([
+          agent(LAYOUT_ASK),
+          user("서체 고침", { answer: fontsEdit }),
+          agent(),
+        ]),
+      ),
+    ),
+    ["layout"],
+  );
+
+  // Huddle lines: card values of the roles on the team, empty ones dropped,
+  // the layout by its short name.
+  const d = draft({ tone: "따뜻하게", sections: ["메뉴", "오시는 길"] });
+  assert.deepEqual(huddleLines(d as any, ["concept", "pm"]), [
+    { who: "concept", label: CARD_FIELDS.category, text: d.category },
+    { who: "pm", label: CARD_FIELDS.must_include, text: "원두 판매" },
+    { who: "pm", label: CARD_FIELDS.sections, text: "메뉴 · 오시는 길" },
+  ]);
+  const designer = huddleLines(d as any, ["concept", "pm", "designer"]).filter(
+    (l) => l.who === "designer",
+  );
+  assert.deepEqual(designer, [
+    { who: "designer", label: CARD_FIELDS.tone, text: "따뜻하게" },
+    { who: "designer", label: CARD_FIELDS.layout, text: LAYOUT_SHORT.b },
+    { who: "designer", label: CARD_FIELDS.fonts, text: d.fonts },
+  ]);
+  assert.deepEqual(huddleLines(null, ["concept"]), []);
+  assert.ok(
+    huddleLines(d as any, ["concept", "pm", "seo"]).some(
+      (l) => l.who === "seo" && l.text === d.business,
+    ),
+  );
+
+  // 추천 답 chips: under a question with no component, input and files
+  // empty, nothing running, turns left, not under the greeting.
+  const asked = view([agent(), user("모루예요"), agent()]);
+  assert.equal(showChips(state(asked), ""), true);
+  assert.equal(showChips(state(asked), "가"), false);
+  assert.equal(showChips(state(view([agent()])), ""), false, "greeting");
+  assert.equal(
+    showChips(state(view([agent(), user("모루예요"), agent(SINGLE)])), ""),
+    false,
+    "a component is open",
+  );
+  assert.equal(showChips(state(asked, { turn: turn() }), ""), false);
+  assert.equal(
+    showChips(state(asked, { turn: turn({ phase: "done" }) }), ""),
+    true,
+  );
+  assert.equal(
+    showChips(
+      state(asked, {
+        turn: turn({
+          phase: "failed",
+          error: { code: "network", message: "" },
+        }),
+      }),
+      "",
+    ),
+    false,
+  );
+  assert.equal(
+    showChips(
+      state(asked, {
+        writing: {
+          id: "w",
+          phase: "writing",
+          stage: null,
+          started: 0,
+          error: null,
+        },
+      }),
+      "",
+    ),
+    false,
+  );
+  assert.equal(
+    showChips(
+      state(asked, {
+        edit: { field: "tone", label: "분위기", role: "designer", ask: NONE },
+      }),
+      "",
+    ),
+    false,
+  );
+  assert.equal(
+    showChips(state({ ...asked, user_turns: 16 }), ""),
+    false,
+    "turns used up",
+  );
+  assert.equal(
+    showChips(state(asked, { files: [{ key: "k", state: "ready" }] }), ""),
+    false,
+  );
+  assert.equal(
+    showChips(
+      state({
+        ...asked,
+        agent: { available: false, reason: "claude_missing" },
+      }),
+      "",
+    ),
+    false,
+  );
+
+  // Who is answering: the subject once the server says, else the words alone.
+  assert.equal(statusText("designer", "thinking"), "디자이너가 생각하는 중");
+  assert.equal(statusText("pm", "replying"), "PM(총괄)이 답하는 중");
+  assert.equal(statusText(null, "finishing"), "정리하는 중");
+
+  // Chat items: speaker (unknown → concept), joined, files, edit roles.
+  const items = chatItems(
+    state(
+      view(
+        [
+          agent(NONE, { speaker: "pm", joined: [] }),
+          user("이 사진처럼요", {
+            attachments: [
+              { id: "a1", kind: "image", name: "ref.png", size: 10 },
+            ],
+          }),
+          agent(NONE, { speaker: "designer", joined: ["designer"] }),
+          user("고침", {
+            answer: { field: "category", kind: "single", choice: 0 },
+          }),
+          agent(NONE, { speaker: "nobody" }),
+        ],
+        { edits: { category: { label: "업종", role: "pm", ask: NONE } } },
+      ),
+    ),
+  );
+  assert.deepEqual(
+    items.map((m) =>
+      m.kind === "agent"
+        ? [m.kind, m.speaker, m.joined]
+        : m.kind === "edit"
+          ? [m.kind, m.role]
+          : m.kind === "user"
+            ? [m.kind, m.files.map((f) => f.src)]
+            : [m.kind],
+    ),
+    [
+      ["agent", "pm", []],
+      ["user", [fileUrl("c1", "a1")]],
+      // Joined as the speaker: its self-introduction stands for the line.
+      ["agent", "designer", []],
+      ["edit", "pm"],
+      ["user", []],
+      ["agent", "concept", []],
+    ],
+  );
+  const noEdits = chatItems(
+    state(
+      view([
+        agent(),
+        user("고침", {
+          answer: { field: "tone", kind: "form", values: ["밝게"] },
+        }),
+        agent(),
+      ]),
+    ),
+  ).find((m) => m.kind === "edit");
+  assert.equal(noEdits?.kind === "edit" && noEdits.role, FIELD_ROLE.tone);
+
+  // D4: "알아서 정해 주세요" (delegate) is not a pick: the model fills the
+  // category's default, which is what the pill says (task 5.3).
+  const delegated = user("알아서 정해 주세요.", {
+    answer: { in_reply_to: 0, kind: "preview", delegate: true },
+  });
+  assert.deepEqual(
+    industryDefaults(state(view([agent(LAYOUT_ASK), delegated, agent()]))),
+    ["layout", "fonts"],
+  );
+});
+
+test("C31 first-appearance self-introductions (designer-2c, task 5.1): the six fixed sentences, which message carries one, the turn in progress, join lines, the announcement and copying", () => {
+  // The fixed sentences: a greeting, the role's own name, one sentence,
+  // short, and nothing a role did not do.
+  assert.equal(HELLO_MS, 1900);
+  for (const r of TEAM_LIST) {
+    assert.ok(r.intro.startsWith("안녕하세요,"), r.id);
+    assert.ok(r.intro.includes(r.name), r.id);
+    assert.equal(r.intro.split(".").length, 2, `${r.id}: one sentence`);
+    assert.ok(r.intro.endsWith("."), r.id);
+    assert.ok(Array.from(r.intro).length <= 45, r.id);
+    assert.doesNotMatch(r.intro, /검토|분석|살펴/, r.id);
+  }
+  assert.equal(
+    TEAM_LIST.find((r) => r.id === "security")!.intro,
+    "안녕하세요, 개인정보를 받는 기능이 있는지 여쭤볼 보안 담당이에요.",
+  );
+  const intro = (id: string) => TEAM_LIST.find((r) => r.id === id)!.intro;
+  const agent = (speaker: string | undefined, extra: object = {}) => ({
+    role: "agent",
+    text: "답",
+    at: "",
+    ask: NONE,
+    ms: null,
+    ...(speaker ? { speaker } : {}),
+    ...extra,
+  });
+  const user = (text: string, extra: object = {}) => ({
+    role: "user",
+    text,
+    at: "",
+    ...extra,
+  });
+  const view = (messages: any[]): any => ({
+    concept_id: "c1",
+    messages,
+    team: ["concept", "pm", "designer"],
+    draft: draft(),
+    ready: false,
+    edits: {},
+    user_turns: messages.filter((m) => m.role === "user").length,
+    max_user_turns: 16,
+    documents: null,
+    documents_stale: false,
+    pending: null,
+    agent: { available: true, reason: null },
+  });
+  const state = (v: any, extra: object = {}): any => ({
+    status: "ready",
+    error: null,
+    view: v,
+    turn: null,
+    writing: null,
+    edit: null,
+    files: [],
+    fileError: null,
+    made: null,
+    ...extra,
+  });
+  const turn = (extra: object = {}) => ({
+    id: "t1",
+    text: "보냄",
+    typed: true,
+    answer: null,
+    phase: "replying",
+    reply: "",
+    caught: true,
+    ask: null,
+    speaker: null,
+    files: [],
+    started: 0,
+    error: null,
+    ...extra,
+  });
+
+  // Each role's first agent message, and only that one. An old file's
+  // greeting has no speaker and reads as 상담.
+  const chat = view([
+    agent(undefined),
+    user("모루예요"),
+    agent("pm"),
+    user("동네 손님"),
+    agent("pm"),
+    user("고침", { answer: { field: "tone", kind: "form", values: ["밝게"] } }),
+    agent("designer", { joined: ["designer", "seo"] }),
+  ]);
+  const s = state(chat);
+  assert.deepEqual(
+    chat.messages.map((_: unknown, i: number) => introAt(s, i)),
+    [intro("concept"), null, intro("pm"), null, null, null, intro("designer")],
+  );
+  // The items carry it; a role that joined as the speaker loses its join
+  // line, one that joined only to the team keeps it.
+  const items = chatItems(s).filter((m) => m.kind === "agent");
+  assert.deepEqual(
+    items.map((m) => m.kind === "agent" && [m.intro, m.joined]),
+    [
+      [intro("concept"), []],
+      [intro("pm"), []],
+      [null, []],
+      [intro("designer"), ["seo"]],
+    ],
+  );
+  // The same role's second turn: no intro, and a join line (if any) stays.
+  const again = view([
+    agent("concept"),
+    user("가"),
+    agent("concept", { joined: ["concept"] }),
+  ]);
+  assert.deepEqual(
+    chatItems(state(again))
+      .filter((m) => m.kind === "agent")
+      .map((m) => m.kind === "agent" && [m.intro, m.joined]),
+    [
+      [intro("concept"), []],
+      [null, ["concept"]],
+    ],
+  );
+
+  // The turn in progress: nothing until the server says who answers, then
+  // the intro if that role has not spoken here; not after the turn failed.
+  const base = view([agent("concept"), user("가"), agent("pm")]);
+  const live = (t: object) =>
+    chatItems(state(base, { turn: turn(t) })).find((m) => m.kind === "live");
+  assert.equal(liveIntro(state(base, { turn: turn() })), null);
+  assert.equal((live({ phase: "thinking" }) as any).intro, null);
+  assert.equal(
+    liveIntro(
+      state(base, { turn: turn({ speaker: "designer", phase: "thinking" }) }),
+    ),
+    intro("designer"),
+  );
+  assert.equal((live({ speaker: "designer" }) as any).intro, intro("designer"));
+  assert.equal(
+    liveIntro(state(base, { turn: turn({ speaker: "pm" }) })),
+    null,
+    "PM(총괄) spoke already",
+  );
+  assert.equal(
+    liveIntro(
+      state(base, {
+        turn: turn({
+          speaker: "designer",
+          phase: "failed",
+          error: { code: "network", message: "" },
+        }),
+      }),
+    ),
+    null,
+  );
+  // Stopped or failed, the turn is not in the chat: the role's next message
+  // is still its first.
+  assert.equal(introAt(state(base), 2), intro("pm"));
+
+  // The hidden announcement at the end of a turn reads intro + reply; the
+  // copy button copies the reply alone (the item's text has no intro).
+  const ended = view([
+    agent("concept"),
+    user("가"),
+    agent("designer", { text: "어떤 분위기가 좋을까요?" }),
+  ]);
+  assert.equal(
+    announce(state(ended)),
+    `${intro("designer")} 어떤 분위기가 좋을까요?`,
+  );
+  const last = chatItems(state(ended)).at(-1)!;
+  assert.equal(last.kind === "agent" && last.text, "어떤 분위기가 좋을까요?");
+  assert.equal(
+    announce(
+      state(
+        view([agent("concept"), user("가"), agent("concept", { text: "네" })]),
+      ),
+    ),
+    "네",
+  );
+});
+
+test("C24 the screen's own table matches catalog.ts: short layout names, drawings, font samples (Gmarket Sans has no body), card labels and the text limit", async () => {
+  const layouts = LAYOUT_LIST.map((l) => l.id);
+  assert.equal(layouts.length, 5);
+  assert.deepEqual(Object.keys(LAYOUT_SHORT), layouts);
+  assert.deepEqual(Object.keys(LAYOUT_ART), layouts);
+  for (const l of LAYOUT_LIST) assert.notEqual(LAYOUT_SHORT[l.id], l.name);
+  const fonts = FONT_LIST.map((f) => f.id);
+  assert.equal(fonts.length, 6);
+  assert.deepEqual(Object.keys(FONT_ART), fonts);
+  for (const f of FONT_LIST)
+    assert.equal(FONT_ART[f.id].body === null, f.title_only, f.id);
+  assert.equal(FONT_ART["gmarket-sans"].body, null);
+  // Every drawing named is a file in art/, bundled by Art.tsx as text and
+  // listed in the README; none can style, script or fetch.
+  const dir = path.resolve("src/web/ui/chat/art");
+  const files = (await fs.readdir(dir))
+    .filter((n) => n.endsWith(".svg"))
+    .sort();
+  const named = [
+    ...Object.values(LAYOUT_ART),
+    ...Object.values(FONT_ART).flatMap((f) => [f.title, f.body]),
+  ]
+    .filter(Boolean)
+    .map((s) => `${s}.svg`)
+    .sort();
+  assert.deepEqual(files, named);
+  assert.equal(files.length, 16);
+  const art = await fs.readFile(
+    path.resolve("src/web/ui/chat/Art.tsx"),
+    "utf8",
+  );
+  const readme = await fs.readFile(path.join(dir, "README.md"), "utf8");
+  for (const file of files) {
+    assert.ok(art.includes(`./art/${file}?raw`), file);
+    assert.ok(readme.includes("`" + file + "`"), file);
+    const svg = await fs.readFile(path.join(dir, file), "utf8");
+    assert.ok(svg.startsWith("<svg "), file);
+    assert.match(svg, /currentColor/);
+    assert.equal(
+      /<style|style=|<script|href=|url\(|\son[a-z]+=/i.test(svg),
+      false,
+      file,
+    );
+  }
+  // The card labels and the server's edit fields are one list.
+  assert.equal(EDIT_FIELDS, CARD_FIELDS);
+  assert.equal(TEXT_LIMIT, MAX_TEXT);
+});
+
+test("C25 Pacer lets the reply out at design spec 4.3 values (a quarter second behind, at least 30 characters a second) and the turn says when it has caught up", async () => {
+  assert.equal(Pacer.lagMs, 250);
+  assert.equal(Pacer.minCps, 30);
+  // A backlog of 1000 moves 1000 × 16 / 250 = 64 characters in 16 ms.
+  let p = new Pacer();
+  p.push("가".repeat(1000));
+  p.step(16);
+  assert.equal(p.shown.length, 64);
+  // A frame never counts for more than 64 ms (a tab in the background).
+  p = new Pacer();
+  p.push("가".repeat(1000));
+  p.step(5000);
+  assert.equal(p.shown.length, 256);
+  // A short backlog still moves at 30 a second: 1.92 then 3 characters.
+  p = new Pacer();
+  p.push("가나다");
+  p.step(64);
+  assert.equal(p.shown, "가");
+  assert.equal(p.waiting, true);
+  p.step(64);
+  assert.equal(p.shown, "가나다");
+  assert.equal(p.waiting, false);
+  assert.equal(p.step(16), false, "nothing left to let out");
+  p.push("라마");
+  p.flush();
+  assert.equal(p.shown, "가나다라마");
+
+  // The turn: arrived text waits for frames (caught false); once the frames
+  // let everything out it is caught up (the caret blinks). Reduced motion
+  // shows each piece at once and is always caught up.
+  const f = await setup();
+  const chats: ConceptChat[] = [];
+  try {
+    const frame = { next: null as ((now: number) => void) | null };
+    const options = (reduced: boolean) => ({
+      token: () => f.csrf,
+      fetch: (path: string, init: RequestInit) =>
+        fetch(f.url + path, {
+          ...init,
+          headers: { ...(init.headers as any), Origin: f.url },
+        }),
+      reducedMotion: () => reduced,
+      frame: (fn: (now: number) => void) => {
+        frame.next = fn;
+        return () => {
+          if (frame.next === fn) frame.next = null;
+        };
+      },
+    });
+    const chat = new ConceptChat(options(false));
+    chats.push(chat);
+    await chat.start();
+    await f.output(answer({ reply: LONG }));
+    await f.mode("chunks:30");
+    assert.equal(chat.send("모루 카페예요"), true);
+    await until(async () => frame.next !== null);
+    let s = chat.getState();
+    assert.equal(s.turn!.caught, false);
+    assert.equal(s.turn!.reply, "");
+    let now = performance.now();
+    for (let i = 0; frame.next && i < 10_000; i++) {
+      const fn = frame.next;
+      frame.next = null;
+      fn((now += 16));
+    }
+    s = chat.getState();
+    assert.equal(s.turn!.caught, true);
+    assert.ok(s.turn!.reply.length > 0 && LONG.startsWith(s.turn!.reply));
+    await until(async () => chat.getState().turn?.phase === "done");
+    s = chat.getState();
+    assert.equal(s.turn!.reply, LONG);
+    assert.equal(s.turn!.caught, true);
+
+    const quick = new ConceptChat(options(true));
+    chats.push(quick);
+    await quick.start();
+    const seen: boolean[] = [];
+    quick.subscribe(() => {
+      const t = quick.getState().turn;
+      if (t?.reply) seen.push(t.caught);
+    });
+    quick.send("모루 카페예요");
+    await until(async () => quick.getState().turn?.phase === "done");
+    assert.ok(seen.length > 0 && seen.every(Boolean));
+    assert.equal(quick.getState().turn!.reply, LONG);
+  } finally {
+    for (const c of chats) c.dispose();
+    await f.close();
+  }
+});
+
 test("C26 roles: speaker before the first delta (or whenever it comes), fixed when unknown, a team that never shrinks and keeps its joining order, old chat files, card-edit roles", async () => {
   // The fixed table: six roles, the start team, one role per card field.
   assert.deepEqual(
@@ -3070,6 +4454,652 @@ test("C27 attachments: magic numbers decide, limits, same origin and token, othe
     assert.equal(kept.status, 200, "an old sent file stays");
     assert.equal(left.attachments.count, 7);
   } finally {
+    await f.close();
+  }
+});
+
+test("C28 the chat layer's files: attach checks, progress, send with text or alone, stop and failure put them back, resend the same list, retry, remove, restart, reload", async () => {
+  const f = await setup();
+  const chats: ConceptChat[] = [];
+  try {
+    let saved: string | null = null;
+    const storage = {
+      get: () => saved,
+      set: (id: string | null) => void (saved = id),
+    };
+    const make = (
+      extra: Partial<ConstructorParameters<typeof ConceptChat>[0]> = {},
+    ) => {
+      const chat = new ConceptChat({
+        token: () => f.csrf,
+        fetch: (p, init) =>
+          fetch(f.url + p, {
+            ...init,
+            headers: { ...(init.headers as any), Origin: f.url },
+          }),
+        storage,
+        reducedMotion: () => true,
+        ...extra,
+      });
+      chats.push(chat);
+      return chat;
+    };
+    const ready = (chat: ConceptChat, key: string) =>
+      until(
+        async () =>
+          chat.getState().files.find((x) => x.key === key)?.state === "ready",
+      );
+    const phase = (chat: ConceptChat, p: string) =>
+      until(async () => chat.getState().turn?.phase === p);
+    const file = (body: Buffer, name: string) => new File([body], name);
+
+    const chat = make();
+    await chat.start();
+    let s = chat.getState();
+    assert.equal(s.status, "ready");
+    assert.deepEqual(s.files, []);
+    const id = s.view!.concept_id;
+    assert.deepEqual(s.view!.attachments.limits, ATTACHMENT_LIMITS);
+    assert.equal(fileUrl(id, "ab"), `/api/concepts/${id}/attachments/ab`);
+
+    // Refused before uploading: the format by extension, a text file over
+    // 64 KB. Nothing is added; fileError says why in Korean.
+    assert.equal(chat.attach(file(png(), "그림.svg")), null);
+    assert.equal(chat.getState().fileError!.code, "attachment_type");
+    assert.match(chat.getState().fileError!.message, /PNG·JPEG·WebP/);
+    assert.equal(
+      chat.attach(
+        file(Buffer.alloc(ATTACHMENT_LIMITS.text_bytes + 1, 0x61), "긴글.txt"),
+      ),
+      null,
+    );
+    assert.equal(chat.getState().fileError!.code, "attachment_too_large");
+    assert.deepEqual(chat.getState().files, []);
+
+    // Upload: preparing → uploading (progress) → ready with the server's
+    // ID and URL; 보내기 waits while a file is on its way.
+    const states: string[] = [];
+    const progress: number[] = [];
+    const off = chat.subscribe(() => {
+      const x = chat.getState().files[0];
+      if (x && states.at(-1) !== x.state) states.push(x.state);
+      if (x && progress.at(-1) !== x.progress) progress.push(x.progress);
+    });
+    const logo = png(64, 48);
+    const k1 = chat.attach(file(logo, "로고.png"))!;
+    assert.ok(k1);
+    assert.equal(chat.getState().fileError, null);
+    assert.equal(uploadingNow(chat), true);
+    assert.equal(sendable(chat.getState(), "글"), false);
+    assert.equal(chat.send("글"), false, "send waits for the upload");
+    await ready(chat, k1);
+    off();
+    assert.deepEqual(states, ["preparing", "uploading", "ready"]);
+    assert.deepEqual(progress.at(-1), 1);
+    s = chat.getState();
+    const u1 = s.files[0];
+    assert.match(u1.id!, /^[0-9a-f]{32}$/);
+    assert.equal(u1.url, fileUrl(id, u1.id!));
+    assert.deepEqual(
+      [u1.kind, u1.name, u1.size, u1.width, u1.height],
+      ["image", "로고.png", logo.length, 64, 48],
+    );
+    assert.equal(u1.preview, null, "no canvas in node, so no preview");
+    assert.equal(sendable(s, ""), true, "files alone can be sent");
+    assert.equal(filesUsed(s), 1);
+    assert.deepEqual(
+      (await f.get(id)).attachments.unsent.map((a: any) => a.id),
+      [u1.id],
+    );
+
+    // Sent with text: the files move to the turn and are recorded.
+    assert.equal(chat.send("로고예요"), true);
+    s = chat.getState();
+    assert.deepEqual(s.files, []);
+    assert.deepEqual(
+      s.turn!.files.map((x) => x.id),
+      [u1.id],
+    );
+    assert.equal(s.turn!.typed, true);
+    await phase(chat, "done");
+    s = chat.getState();
+    assert.deepEqual(
+      (s.view!.messages[1] as any).attachments.map((a: any) => a.id),
+      [u1.id],
+    );
+    assert.equal(filesUsed(s), 1);
+    assert.equal((await f.calls()).at(-1).blocks[2].sha256, sha256(logo));
+
+    // Files alone: the server's sentence, typed false.
+    const k2 = chat.attach(
+      file(Buffer.from("영업시간 11시~21시"), "정보.txt"),
+    )!;
+    await ready(chat, k2);
+    assert.equal(chat.send("   "), true);
+    assert.equal(chat.getState().turn!.typed, false);
+    await phase(chat, "done");
+    s = chat.getState();
+    assert.equal(s.view!.messages[3].text, "글 파일 1개를 보냈어요.");
+    assert.equal(s.turn!.text, "글 파일 1개를 보냈어요.");
+
+    // 중단: the turn is not recorded and its files are back in the composer
+    // (the same entries), then go with the next message.
+    await f.output(answer({ reply: LONG }));
+    await f.mode("pause");
+    const k3 = chat.attach(file(webp(30, 20), "무늬.webp"))!;
+    await ready(chat, k3);
+    assert.equal(chat.send("무늬예요"), true);
+    await phase(chat, "replying");
+    await chat.stop();
+    await phase(chat, "stopped");
+    s = chat.getState();
+    assert.deepEqual(
+      s.files.map((x) => x.key),
+      [k3],
+    );
+    assert.equal(s.files[0].state, "ready");
+    assert.equal(s.turn!.typed, true, "the screen puts the text back");
+    assert.equal(s.view!.messages.length, 5);
+    assert.deepEqual(
+      (await f.get(id)).attachments.unsent.map((a: any) => a.name),
+      ["무늬.webp"],
+    );
+
+    // A failed turn puts them back too; 다시 보내기 sends the same ID and
+    // the same list, and they leave the composer again.
+    await f.output(answer());
+    await f.mode("login");
+    assert.equal(chat.send("무늬예요"), true);
+    await phase(chat, "failed");
+    s = chat.getState();
+    assert.deepEqual(
+      s.files.map((x) => x.key),
+      [k3],
+    );
+    const failedId = s.turn!.id;
+    await f.mode("ok");
+    assert.equal(chat.resend(), true);
+    s = chat.getState();
+    assert.equal(s.turn!.id, failedId);
+    assert.deepEqual(s.files, []);
+    await phase(chat, "done");
+    s = chat.getState();
+    assert.deepEqual(
+      (s.view!.messages[5] as any).attachments.map((a: any) => a.name),
+      ["무늬.webp"],
+    );
+    assert.equal(s.view!.messages[5].text, "무늬예요");
+
+    // 빼기: the server's copy goes as well.
+    const k4 = chat.attach(file(jpeg(20, 20), "사진.jpg"))!;
+    await ready(chat, k4);
+    const u4 = chat.getState().files[0].id!;
+    assert.equal(await chat.removeFile(k4), true);
+    assert.deepEqual(chat.getState().files, []);
+    assert.equal((await fetch(f.url + fileUrl(id, u4))).status, 404);
+
+    // A refused upload fails in the composer with the server's message;
+    // 다시 올리기 sends the same prepared body again.
+    let fails = 1;
+    const flaky = make({
+      upload: async (r) => {
+        r.onProgress(0.5);
+        if (fails-- > 0)
+          return {
+            status: 503,
+            data: {
+              error: "concept_capacity",
+              message: "잠시 뒤에 다시 해 주세요.",
+            },
+          };
+        const res = await fetch(f.url + r.path, {
+          method: "POST",
+          headers: { ...r.headers, Origin: f.url },
+          body: r.body,
+          signal: r.signal,
+        });
+        r.onProgress(1);
+        return { status: res.status, data: await res.json() };
+      },
+      // A stand-in for the browser's shrink: a new body, name and preview.
+      prepare: async (x) => ({
+        blob: new Blob([png(1568, 1176)]),
+        name: x.name.replace(/\.[^.]+$/, "") + ".png",
+        type: "image/png",
+        width: 1568,
+        height: 1176,
+        preview: "data:image/jpeg;base64,AAAA",
+      }),
+    });
+    saved = null;
+    await flaky.start();
+    const fid = flaky.getState().view!.concept_id;
+    const k5 = flaky.attach(file(jpeg(4000, 3000), "큰사진.jpg"))!;
+    await until(async () => flaky.getState().files[0]?.state === "failed");
+    let x = flaky.getState().files[0];
+    assert.deepEqual(x.error, {
+      code: "concept_capacity",
+      message: "잠시 뒤에 다시 해 주세요.",
+    });
+    assert.equal(x.name, "큰사진.png");
+    assert.equal(x.preview, "data:image/jpeg;base64,AAAA");
+    assert.ok(!JSON.stringify(flaky.getState()).includes("blob:"));
+    assert.equal(sendable(flaky.getState(), ""), false);
+    assert.equal(flaky.retryUpload(k5), true);
+    await ready(flaky, k5);
+    x = flaky.getState().files[0];
+    assert.deepEqual([x.width, x.height, x.name], [1568, 1176, "큰사진.png"]);
+    assert.equal(x.preview, "data:image/jpeg;base64,AAAA", "the preview stays");
+    // Still too big after shrinking: failed without an upload.
+    const before = (await f.get(fid)).attachments.count;
+    const huge = make({
+      prepare: async (y) => ({
+        blob: new Blob([Buffer.alloc(ATTACHMENT_LIMITS.image_bytes + 1)]),
+        name: y.name,
+        type: "image/png",
+        preview: null,
+      }),
+    });
+    saved = fid;
+    await huge.start();
+    assert.equal(
+      huge.getState().files.length,
+      1,
+      "a reload shows the unsent file",
+    );
+    assert.equal(huge.getState().files[0].state, "ready");
+    huge.attach(file(png(), "거대.png"));
+    await until(async () => huge.getState().files[1]?.state === "failed");
+    assert.equal(huge.getState().files[1].error!.code, "attachment_too_large");
+    assert.equal((await f.get(fid)).attachments.count, before);
+
+    // Four per message, eight per chat (sent and composer files counted).
+    const many = make();
+    saved = null;
+    await many.start();
+    const keys = [];
+    for (let i = 0; i < 4; i++)
+      keys.push(many.attach(file(png(), `${i}.png`))!);
+    assert.equal(many.attach(file(png(), "5.png")), null);
+    assert.equal(many.getState().fileError!.code, "invalid_attachments");
+    for (const k of keys) await ready(many, k);
+    assert.equal(many.send(""), true);
+    await phase(many, "done");
+    for (let i = 0; i < 3; i++)
+      keys.push(many.attach(file(png(), `b${i}.png`))!);
+    for (const k of keys.slice(4)) await ready(many, k);
+    assert.equal(many.send(""), true);
+    await phase(many, "done");
+    keys.push(many.attach(file(png(), "c.png"))!);
+    await ready(many, keys.at(-1)!);
+    assert.equal(filesUsed(many.getState()), 8);
+    assert.equal(many.attach(file(png(), "9.png")), null);
+    assert.equal(many.getState().fileError!.code, "attachment_limit");
+
+    // 처음부터 다시 removes the old chat's unsent files on the server.
+    const oldId = many.getState().view!.concept_id;
+    await many.restart();
+    assert.notEqual(many.getState().view!.concept_id, oldId);
+    assert.deepEqual(many.getState().files, []);
+    const old = await f.get(oldId);
+    assert.deepEqual(old.attachments.unsent, []);
+    assert.equal(old.attachments.count, 7);
+
+    // Uploads go on while a reply is written.
+    await f.output(answer({ reply: LONG }));
+    await f.mode("pause");
+    const k6 = many.attach(file(png(), "a.png"))!;
+    await ready(many, k6);
+    assert.equal(many.send("하나"), true);
+    await phase(many, "replying");
+    const k7 = many.attach(file(png(), "도중.png"))!;
+    assert.ok(k7);
+    await ready(many, k7);
+    assert.deepEqual(
+      many.getState().files.map((y) => y.key),
+      [k7],
+    );
+    await f.release();
+    await phase(many, "done");
+    assert.equal(many.getState().files.length, 1);
+  } finally {
+    for (const c of chats) c.dispose();
+    await f.close();
+  }
+});
+
+const uploadingNow = (chat: ConceptChat) =>
+  chat
+    .getState()
+    .files.some((x) => x.state === "preparing" || x.state === "uploading");
+
+test("C29 a stream's late events never reach the next try: 다시 보내기 or a new message between error and view, sending right after 중단, 문서 다시 시도, a view of null", async () => {
+  const f = await setup();
+  // /messages and /documents answer with scripted streams; everything else
+  // goes to the real server. A string step is written when the chat reads,
+  // a gate step waits until the test opens it. With a high-water mark of 0
+  // the stream is pulled only when the chat asks for more, so `drained`
+  // opens once the chat has handled every event of that stream. The
+  // scripted body ignores the abort signal, so an earlier stream really
+  // delivers its late events and the chat has to ignore them.
+  type Gate = Promise<void> & { open: () => void };
+  const gate = () => {
+    let open!: () => void;
+    const p = new Promise<void>((r) => (open = r));
+    return Object.assign(p, { open }) as Gate;
+  };
+  type Step = string | Gate;
+  const encoder = new TextEncoder();
+  const respond = (steps: Step[], drained: Gate) => {
+    let i = 0;
+    return new Response(
+      new ReadableStream(
+        {
+          async pull(c) {
+            while (i < steps.length) {
+              const x = steps[i++];
+              if (typeof x !== "string") {
+                await x;
+                continue;
+              }
+              c.enqueue(encoder.encode(x));
+              return;
+            }
+            drained.open();
+            c.close();
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } },
+    );
+  };
+  const sse = (event: string, data: unknown) =>
+    `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  const at = new Date().toISOString();
+  const start = (b: any, text: string) =>
+    sse("start", {
+      kind: "message",
+      client_message_id: b.client_message_id,
+      text,
+      state: "thinking",
+      reply: "",
+      started_at: at,
+    });
+  const docStart = (b: any) =>
+    sse("start", {
+      kind: "documents",
+      client_request_id: b.client_request_id,
+      stage: null,
+      started_at: at,
+    });
+  const failed = { error: "concept_failed", message: "실패했어요." };
+  const error = sse("error", failed);
+  const next = (v: any, text: string, extra: object = {}) => ({
+    ...v,
+    user_turns: v.user_turns + 1,
+    messages: [
+      ...v.messages,
+      { role: "user", text, at },
+      { ...v.messages[0], text: "네, 알겠어요.", at },
+    ],
+    ...extra,
+  });
+  // A new chat on the real server with its own queue of scripted streams.
+  const harness = async () => {
+    const scripts: { steps: (body: any) => Step[]; drained: Gate }[] = [];
+    const docs: any[] = [];
+    const chat = new ConceptChat({
+      token: () => f.csrf,
+      reducedMotion: () => true,
+      fetch: async (p, init) => {
+        if (/\/(messages|documents)$/.test(p) && scripts.length) {
+          const s = scripts.shift()!;
+          return respond(s.steps(JSON.parse(String(init.body))), s.drained);
+        }
+        return fetch(f.url + p, {
+          ...init,
+          headers: { ...(init.headers as any), Origin: f.url },
+        });
+      },
+      onDocuments: (d) => docs.push(d),
+    });
+    await chat.start(true);
+    assert.equal(
+      chat.getState().status,
+      "ready",
+      JSON.stringify(chat.getState().error),
+    );
+    const turn = () => chat.getState().turn;
+    return {
+      chat,
+      docs,
+      view: () => chat.getState().view!,
+      script(steps: (body: any) => Step[]) {
+        const s = { steps, drained: gate() };
+        scripts.push(s);
+        return s;
+      },
+      phase: (p: string, text?: string) =>
+        until(
+          async () =>
+            turn()?.phase === p &&
+            (text === undefined || turn()!.text === text),
+        ),
+    };
+  };
+  // Each case on its own chat; every case runs and the failures are
+  // reported together at the end.
+  const chats: ConceptChat[] = [];
+  const failures: string[] = [];
+  const run = async (
+    name: string,
+    body: (h: Awaited<ReturnType<typeof harness>>) => Promise<void>,
+  ) => {
+    const h = await harness();
+    chats.push(h.chat);
+    try {
+      await body(h);
+    } catch (e: any) {
+      failures.push(`${name}: ${e.message.split("\n")[0]}`);
+    } finally {
+      h.chat.dispose();
+    }
+  };
+  try {
+    await run(
+      "1 다시 보내기 between the failed try's error and its view",
+      async (h) => {
+        const { chat } = h;
+        const v0 = h.view();
+        const g1 = gate(),
+          g2 = gate();
+        const a1 = h.script((b) => [
+          start(b, "안녕"),
+          error,
+          g1,
+          sse("view", v0),
+        ]);
+        h.script((b) => [
+          g2,
+          start(b, "안녕"),
+          sse("delta", { text: "네, 알겠어요." }),
+          sse("view", next(v0, "안녕")),
+        ]);
+        assert.equal(chat.send("안녕"), true);
+        await h.phase("failed");
+        assert.equal(chat.resend(), true);
+        g1.open();
+        await a1.drained;
+        const s = chat.getState();
+        assert.equal(
+          s.turn!.phase,
+          "sent",
+          "the earlier stream's view is ignored",
+        );
+        assert.equal(s.view!.messages.length, 1);
+        assert.equal(sendable(s, "또"), false, "still one turn at a time");
+        g2.open();
+        await h.phase("done");
+        assert.equal(chat.getState().view!.messages.length, 3);
+      },
+    );
+
+    await run(
+      "2 a new message that fails, sent between the earlier failure's error and view",
+      async (h) => {
+        const { chat } = h;
+        const v0 = h.view();
+        const g3 = gate(),
+          g4 = gate();
+        const b1 = h.script((b) => [
+          start(b, "둘째"),
+          error,
+          g3,
+          sse("view", v0),
+        ]);
+        const b2 = h.script((b) => [
+          start(b, "셋째"),
+          g4,
+          error,
+          sse("view", v0),
+        ]);
+        assert.equal(chat.send("둘째"), true);
+        await h.phase("failed", "둘째");
+        const key = chat.attach(new File([png()], "로고.png"))!;
+        await until(
+          async () =>
+            chat.getState().files.find((x) => x.key === key)?.state === "ready",
+        );
+        assert.equal(chat.send("셋째"), true);
+        assert.deepEqual(chat.getState().files, []);
+        await h.phase("thinking", "셋째");
+        // The stale view lands while the new call runs.
+        g3.open();
+        await b1.drained;
+        let s = chat.getState();
+        assert.equal(
+          s.turn!.phase,
+          "thinking",
+          "the earlier stream's view is ignored",
+        );
+        assert.equal(s.turn!.text, "셋째");
+        // The new stream's error fails the turn; text and file go back.
+        g4.open();
+        await b2.drained;
+        s = chat.getState();
+        assert.equal(s.turn!.phase, "failed");
+        assert.deepEqual(s.turn!.error, {
+          code: failed.error,
+          message: failed.message,
+        });
+        assert.equal(s.turn!.typed, true, "the screen puts the text back");
+        assert.deepEqual(
+          s.files.map((x) => x.key),
+          [key],
+          "the file is back in the composer",
+        );
+        assert.equal(s.view!.messages.length, 1);
+      },
+    );
+
+    await run(
+      "3 sending right after 중단, before the stopped stream's view",
+      async (h) => {
+        const { chat } = h;
+        const v0 = h.view();
+        const g5 = gate(),
+          g6 = gate();
+        const c1 = h.script((b) => [
+          start(b, "넷째"),
+          sse("state", { state: "replying" }),
+          sse("delta", { text: "음" }),
+          sse("stopped", {}),
+          g5,
+          sse("view", v0),
+        ]);
+        h.script((b) => [
+          g6,
+          start(b, "다섯째"),
+          sse("view", next(v0, "다섯째")),
+        ]);
+        assert.equal(chat.send("넷째"), true);
+        await h.phase("stopped", "넷째");
+        assert.equal(chat.send("다섯째"), true);
+        g5.open();
+        await c1.drained;
+        const s = chat.getState();
+        assert.equal(
+          s.turn!.phase,
+          "sent",
+          "the stopped stream's view is ignored",
+        );
+        assert.equal(s.turn!.text, "다섯째");
+        g6.open();
+        await h.phase("done", "다섯째");
+        assert.equal(chat.getState().view!.messages.length, 3);
+      },
+    );
+
+    await run(
+      "4 문서 다시 시도 between the failed try's error and its view",
+      async (h) => {
+        const { chat } = h;
+        // A turn that makes the chat ready first.
+        const v0 = h.view();
+        const r1 = next(v0, "알아서 해 주세요", { ready: true });
+        h.script((b) => [start(b, "알아서 해 주세요"), sse("view", r1)]);
+        assert.equal(chat.send("알아서 해 주세요"), true);
+        await h.phase("done");
+        assert.equal(h.view().ready, true);
+        const g7 = gate(),
+          g8 = gate();
+        const d1 = h.script((b) => [docStart(b), error, g7, sse("view", r1)]);
+        const written = { ...documents(), at, user_turns: r1.user_turns };
+        h.script((b) => [
+          g8,
+          docStart(b),
+          sse("stage", { stage: "prd" }),
+          sse("view", { ...r1, documents: written, documents_stale: false }),
+        ]);
+        assert.equal(chat.compose(), true);
+        await until(async () => chat.getState().writing?.phase === "failed");
+        assert.equal(chat.retryCompose(), true);
+        g7.open();
+        await d1.drained;
+        assert.equal(
+          chat.getState().writing!.phase,
+          "writing",
+          "the earlier stream's view is ignored",
+        );
+        assert.equal(h.docs.length, 0);
+        g8.open();
+        await until(async () => chat.getState().writing?.phase === "done");
+        assert.equal(h.docs.length, 1);
+        assert.equal(h.docs[0].prd, documents().prd);
+      },
+    );
+
+    await run(
+      "5 a view of null (the chat file went away meanwhile) keeps the view",
+      async (h) => {
+        const { chat } = h;
+        const v0 = h.view();
+        const e1 = h.script((b) => [
+          start(b, "여섯째"),
+          error,
+          sse("view", null),
+        ]);
+        assert.equal(chat.send("여섯째"), true);
+        await e1.drained;
+        const s = chat.getState();
+        assert.equal(s.turn!.phase, "failed");
+        assert.equal(s.view, v0);
+      },
+    );
+    assert.deepEqual(failures, []);
+  } finally {
+    for (const c of chats) c.dispose();
     await f.close();
   }
 });

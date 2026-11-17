@@ -194,6 +194,7 @@ function slot(key, name, props, cls = "") {
 function route() {
   const hash = location.hash;
   if (hash === "#/structure") return { view: "structure" };
+  if (hash === "#/request") return { view: "request" };
   const m = hash.match(/^#\/p\/(.+)$/) ?? hash.match(/^#([a-zA-Z0-9_-]+)$/);
   if (m) {
     try {
@@ -209,29 +210,36 @@ const go = (hash) => {
   else render();
 };
 
+// Which page the route shows, before any snapshot (a reload on #/request
+// opens the request page at once). "request" is the 제작 요청 page: static
+// markup in dashboard.html that actions.js runs; the other views render into
+// #view. The request page hides the inspector column by the one body class
+// `request-wide` (app.css), so another frame only changes that.
+function layout(r) {
+  const view =
+    r.view === "structure" || r.view === "request" ? r.view : "dashboard";
+  document.body.dataset.view = view;
+  document.body.classList.toggle("request-wide", view === "request");
+  document.querySelectorAll("[data-view]").forEach((a) => {
+    a.setAttribute("aria-selected", String(a.dataset.view === view));
+  });
+}
+
 function render() {
+  const r = route();
+  layout(r);
   if (!snapshot) return;
   const focusKey = document.activeElement?.dataset?.focus;
-  const r = route();
   const project =
     r.view === "detail"
       ? snapshot.projects.find((p) => p.project_id === r.id)
       : null;
-  document.body.dataset.view =
-    r.view === "structure" ? "structure" : "dashboard";
-  document.querySelectorAll("[data-view]").forEach((a) => {
-    a.setAttribute(
-      "aria-selected",
-      String(
-        a.dataset.view === (r.view === "structure" ? "structure" : "dashboard"),
-      ),
-    );
-  });
   window.BrokerUI?.begin();
   renderToolbar();
   renderList(project?.project_id);
   renderBanners(r.view === "detail" ? project : null, r.view);
-  if (r.view === "structure") renderStructure(project);
+  if (r.view === "request") renderRequest();
+  else if (r.view === "structure") renderStructure(project);
   else if (r.view === "detail" && project) renderDetail(project);
   else if (r.view === "detail") renderMissing(r.id);
   else renderOverview();
@@ -426,7 +434,7 @@ function renderBanners(project, view) {
         "CLI에서 브로커 상태를 확인하세요.",
       ),
     );
-  if (view !== "structure")
+  if (view !== "structure" && view !== "request")
     for (const p of project ? [project] : snapshot.projects)
       if (p.stall)
         out.push(
@@ -439,6 +447,13 @@ function renderBanners(project, view) {
           ),
         );
   $("banners").replaceChildren(...out);
+}
+
+// The request page itself is static (actions.js); the shell titles it and
+// lets the slots of the view it left go.
+function renderRequest() {
+  head([el("h1", "", "홈페이지 제작 요청")], "");
+  $("view").replaceChildren();
 }
 
 function head(titleNodes, meta, actions = []) {
@@ -1103,6 +1118,7 @@ try {
   if (localStorage.getItem("homepage-inspector") === "off")
     $("inspector-toggle").click();
 } catch {}
+render();
 window.addEventListener("hashchange", () => {
   render();
   $("content").scrollTop = 0;

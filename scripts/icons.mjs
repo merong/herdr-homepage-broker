@@ -23,6 +23,8 @@ const names = {
   close: "x",
   help: "circle-question-mark",
   play: "circle-play",
+  chat: "messages-square",
+  doc: "file-text",
 };
 const icons = {};
 for (const [key, file] of Object.entries(names)) {

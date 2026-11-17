@@ -352,7 +352,10 @@ export class Dashboard {
       ["/tokens.css", "tokens.css", css],
       ["/bundle.css", "bundle.css", css],
       ["/app.css", "app.css", css],
+      ["/chat.css", "chat.css", css],
       ["/ui/components.js", "ui/components.js", js],
+      // The chat kit's Tailwind output, built with the bundle (kit.css).
+      ["/ui/chat-kit.css", "ui/chat-kit.css", css],
     ])
       try {
         assets.set(route, {
@@ -360,8 +363,8 @@ export class Dashboard {
           type,
         });
       } catch (e: any) {
-        // The Vite bundle is optional: the shell renders without React parts.
-        if (e.code !== "ENOENT" || route !== "/ui/components.js") throw e;
+        // The Vite outputs are optional: the shell renders without React parts.
+        if (e.code !== "ENOENT" || !route.startsWith("/ui/")) throw e;
       }
     this.server = http.createServer((req, res) => {
       void this.handle(req, res, assets).catch(() => {

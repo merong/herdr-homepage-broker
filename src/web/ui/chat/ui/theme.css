@@ -1,0 +1,112 @@
+/* 채팅 위젯 kit(shadcn/ui)의 색·반경 — 값을 바꾸는 곳은 이 파일 하나다.
+   값은 designer-2의 docs/design/chat-widget-2/theme.css(사용자 결정 D1: 잉크 강조색)를
+   그대로 옮겼다. 강조색은 잉크(무채색)이고 색은 여섯 배역의 캐릭터 톤이 맡으며, 파랑은
+   포커스 링에만 쓴다. 비교안(파랑 강조, data-accent="blue")은 옮기지 않았다.
+   변수는 .cw-kit(위젯 루트와 포털 컨테이너) 안에서만 정의된다. --border·--accent는
+   DS에도 같은 이름이 있어 .cw-kit 안에서는 아래 값이 DS 값을 가린다. */
+
+.cw-kit,
+[data-theme="light"] .cw-kit {
+  color-scheme: light;
+
+  /* shadcn 기본 변수 */
+  --background: #ffffff; /* 대화 기록 바탕 */
+  --foreground: #1b1b1f;
+  --card: #ffffff;
+  --card-foreground: #1b1b1f;
+  --popover: #ffffff;
+  --popover-foreground: #1b1b1f;
+  --primary: #1b1b1f; /* 잉크: 주 버튼, 고른 칩, 진행 막대 */
+  --primary-foreground: #fafafa;
+  --secondary: #f2f2f4;
+  --secondary-foreground: #1b1b1f;
+  --muted: #f4f4f6;
+  --muted-foreground: #66666f;
+  --accent: #f0f0f3; /* 포인터를 올린 바탕 */
+  --accent-foreground: #1b1b1f;
+  --destructive: #c8312b;
+  --border: #e6e6ea;
+  --input: #d9d9de;
+  --ring: #0a72e6; /* 포커스 링(대시보드와 같은 파랑) */
+  --radius: 0.75rem;
+
+  /* 위젯 표면의 층 */
+  --panel: #f7f7f8; /* 컨셉 카드 열 */
+  --panel-card: #ffffff; /* 카드 열 안의 묶음 */
+  --bubble: #f0f0f3; /* 사용자 말풍선 */
+  --bubble-foreground: #1b1b1f;
+  --composer: #ffffff;
+  --composer-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px -8px rgb(0 0 0 / 0.12);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px -2px rgb(0 0 0 / 0.06);
+  --overlay: rgb(16 16 20 / 0.28);
+
+  /* 상태색: 글자(…)와 옅은 바탕(…-soft). 글자는 바탕·카드 위에서 AA */
+  --success: #1d7550;
+  --success-soft: #eaf5ef;
+  --warning: #8a5800;
+  --warning-soft: #fbf2e0;
+  --danger: #c8312b;
+  --danger-soft: #fdeeed;
+  --live: #1b1b1f; /* 진행 중(쓰는 중·업데이트 중)의 점과 막대 */
+
+  /* 여섯 배역의 캐릭터 톤(테마 무관) */
+  --role-concept: #b39bde;
+  --role-concept-dark: #947bb0;
+  --role-pm: #86b589;
+  --role-pm-dark: #618c69;
+  --role-designer: #eb8268;
+  --role-designer-dark: #b9625c;
+  --role-developer: #f1c050;
+  --role-developer-dark: #d99a3c;
+  --role-seo: #86d1fe;
+  --role-seo-dark: #4893be;
+  --role-security: #458edb;
+  --role-security-dark: #386393;
+  /* --tone-soft("방금"·"지금 답하는 중" 알약, 칸 깜박임) = 톤을 카드 위에 섞은 비율.
+     아바타 원 바탕은 이 값이 아니라 chat.css의 --hud-wash-<role>(motion-1b) */
+  --role-disc-mix: 22%;
+}
+
+[data-theme="dark"] .cw-kit {
+  color-scheme: dark;
+
+  --background: #1d1d20;
+  --foreground: #f1f1f3;
+  --card: #26262a;
+  --card-foreground: #f1f1f3;
+  --popover: #2b2b30;
+  --popover-foreground: #f1f1f3;
+  --primary: #f1f1f3;
+  --primary-foreground: #1b1b1f;
+  --secondary: #2d2d32;
+  --secondary-foreground: #f1f1f3;
+  --muted: #2a2a2e;
+  --muted-foreground: #a4a4ac;
+  --accent: #303036;
+  --accent-foreground: #f1f1f3;
+  --destructive: #ff7b71;
+  --border: #35353b;
+  --input: #3d3d44;
+  --ring: #3d94ff;
+
+  --panel: #222225;
+  --panel-card: #29292d;
+  --bubble: #2e2e33;
+  --bubble-foreground: #f1f1f3;
+  --composer: #26262a;
+  --composer-shadow:
+    0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -10px rgb(0 0 0 / 0.6);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 10px -2px rgb(0 0 0 / 0.4);
+  --overlay: rgb(0 0 0 / 0.5);
+
+  --success: #5fcf9a;
+  --success-soft: #1d3329;
+  --warning: #f2b75c;
+  --warning-soft: #3a2f1c;
+  --danger: #ff7b71;
+  --danger-soft: #3d2423;
+  --live: #f1f1f3;
+
+  --role-disc-mix: 30%;
+}
