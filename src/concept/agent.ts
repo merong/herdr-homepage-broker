@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { fail } from "../contracts/types.js";
 import { findCommand } from "../agents/studio.js";
 import { CHAT_PROMPT, COMPOSE_PROMPT } from "./prompt.js";
+import { StreamReader, type LineEvent } from "./stream.js";
+import type { ContentBlock } from "./attach.js";
 import {
   COMPOSE_SCHEMA,
   OUTPUT_SCHEMA,
@@ -23,11 +25,15 @@ export const conceptAgent = {
   composeTimeoutMs: 240_000,
 };
 
+// stream: string keys whose text is passed on while it is written; capture:
+// keys whose finished value is passed on before the rest of the output.
 const kinds = {
   chat: {
     schema: OUTPUT_SCHEMA,
     prompt: CHAT_PROMPT,
     valid: validOutput,
+    stream: ["reply"],
+    capture: ["speaker", "ask"],
     timeout: () => conceptAgent.timeoutMs,
     text: {
       spawn: "에이전트를 실행하지 못했습니다. 다시 보내 보세요.",
@@ -42,6 +48,8 @@ const kinds = {
     schema: COMPOSE_SCHEMA,
     prompt: COMPOSE_PROMPT,
     valid: validCompose,
+    stream: [] as string[],
+    capture: [] as string[],
     timeout: () => conceptAgent.composeTimeoutMs,
     text: {
       spawn: "에이전트를 실행하지 못했습니다. 다시 시도하세요.",
@@ -56,7 +64,11 @@ const kinds = {
 type Kind = keyof typeof kinds;
 
 // Fixed argv only: no tools, no MCP, no user settings or hooks, no saved
-// session. The conversation goes to stdin.
+// session. The conversation goes to stdin as one stream-json user message,
+// so the chat's image files can go along as image blocks. stream-json with
+// partial messages lets the reply reach the browser while the model writes
+// it; the final `result` record still carries the structured output checked
+// below.
 export function conceptArgs(kind: Kind = "chat") {
   return [
     "-p",
@@ -70,8 +82,12 @@ export function conceptArgs(kind: Kind = "chat") {
     "--setting-sources",
     "",
     "--no-session-persistence",
+    "--input-format",
+    "stream-json",
     "--output-format",
-    "json",
+    "stream-json",
+    "--verbose",
+    "--include-partial-messages",
     "--json-schema",
     JSON.stringify(kinds[kind].schema),
     "--system-prompt",
@@ -97,15 +113,27 @@ const missing = (): never =>
 const login =
   /not logged in|\/login|invalid api key|authenticat|unauthorized|oauth/i;
 
-type RunOptions = { cwd: string; signal?: AbortSignal };
+// signal: aborting with reason "stop" is the user's 중단 (concept_stopped);
+// onEvent: pieces of the output as they arrive (src/concept/stream.ts).
+type RunOptions = {
+  cwd: string;
+  signal?: AbortSignal;
+  onEvent?: (e: LineEvent) => void;
+};
 
-export const runConceptTurn = (input: string, options: RunOptions) =>
+// input: the message blocks (files first, then the conversation text).
+export const runConceptTurn = (input: ContentBlock[], options: RunOptions) =>
   run("chat", input, options) as Promise<ConceptOutput>;
-export const runConceptCompose = (input: string, options: RunOptions) =>
+export const runConceptCompose = (input: ContentBlock[], options: RunOptions) =>
   run("compose", input, options) as Promise<ComposeOutput>;
 
-async function run(kind: Kind, input: string, options: RunOptions) {
-  const { valid, timeout, text } = kinds[kind];
+// The one line written to stdin; stdin then closes, so the CLI answers this
+// message and exits.
+export const inputLine = (content: ContentBlock[]) =>
+  JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n";
+
+async function run(kind: Kind, input: ContentBlock[], options: RunOptions) {
+  const { valid, timeout, text, stream, capture } = kinds[kind];
   const bin = (await claudeBin()) ?? missing();
   // The PM's Herdr pane variables and broker overrides stay out of the child.
   const env = Object.fromEntries(
@@ -113,9 +141,17 @@ async function run(kind: Kind, input: string, options: RunOptions) {
       ([key]) => !/^(?:HERDR_|HOMEPAGE_)/.test(key),
     ),
   );
+  const reader = new StreamReader(
+    (e) => {
+      try {
+        options.onEvent?.(e);
+      } catch {}
+    },
+    stream,
+    capture,
+  );
   const result = await new Promise<{
     code: number | null;
-    stdout: string;
     stderr: string;
     timedOut: boolean;
     error?: NodeJS.ErrnoException;
@@ -126,7 +162,8 @@ async function run(kind: Kind, input: string, options: RunOptions) {
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
     });
-    let stdout = "",
+    let line = "",
+      size = 0,
       stderr = "",
       timedOut = false,
       error: NodeJS.ErrnoException | undefined;
@@ -142,21 +179,29 @@ async function run(kind: Kind, input: string, options: RunOptions) {
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (s: string) => {
-      stdout += s;
-      if (stdout.length > 4 * 1024 * 1024) kill();
+      size += s.length;
+      line += s;
+      for (let i; (i = line.indexOf("\n")) >= 0; ) {
+        reader.line(line.slice(0, i));
+        line = line.slice(i + 1);
+      }
+      if (line.length > 4 * 1024 * 1024 || size > 32 * 1024 * 1024) kill();
     });
     child.stderr.on("data", (s: string) => {
       if (stderr.length < 64 * 1024) stderr += s;
     });
     child.stdin.on("error", () => {});
-    child.stdin.end(input);
+    child.stdin.end(inputLine(input));
     child.on("error", (e) => (error = e));
     child.on("close", (code) => {
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", kill);
-      resolve({ code, stdout, stderr, timedOut, error });
+      if (line.trim()) reader.line(line);
+      resolve({ code, stderr, timedOut, error });
     });
   });
+  if (options.signal?.aborted && options.signal.reason === "stop")
+    fail("concept_stopped", "답을 멈췄습니다. 그 대화는 기록하지 않았습니다.");
   if (result.error)
     if (["ENOENT", "EACCES"].includes(result.error.code ?? "")) {
       found = undefined;
@@ -164,10 +209,7 @@ async function run(kind: Kind, input: string, options: RunOptions) {
     } else fail("concept_failed", text.spawn);
   if (result.timedOut)
     fail("concept_timeout", text.timeout(Math.round(timeout() / 1000)));
-  let out: any;
-  try {
-    out = JSON.parse(result.stdout.trim());
-  } catch {}
+  const out = reader.result;
   // Only the code is reported. stderr and the CLI's own text never leave here.
   if (!out || typeof out !== "object" || out.is_error || result.code !== 0) {
     if (login.test(`${out?.result ?? ""}\n${result.stderr}`))

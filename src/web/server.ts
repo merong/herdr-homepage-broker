@@ -15,7 +15,12 @@ import { readEvents } from "../storage/events.js";
 import { DEFAULT_STALL_MINUTES } from "../domain/stall.js";
 import { listAssets, listShots, resolveImage, runDir } from "./files.js";
 import { showcase } from "./showcase.js";
-import { Concepts } from "../concept/store.js";
+import { Concepts, type Live } from "../concept/store.js";
+import {
+  ATTACHMENT_LIMITS,
+  declaredFormat,
+  sizeLimit,
+} from "../concept/attach.js";
 
 type Snapshot = ReturnType<Broker["status"]>;
 
@@ -111,20 +116,65 @@ async function readJson(req: http.IncomingMessage, limit: number) {
   return JSON.parse(text);
 }
 
+// An upload's bytes as sent. Past the limit the rest is read and dropped
+// (stopping mid-body would cut the connection before the 413 reaches the
+// browser); a body far past it is cut.
+async function readBytes(req: http.IncomingMessage, limit: number) {
+  const length = Number(req.headers["content-length"]);
+  const big = () =>
+    fail(
+      "attachment_too_large",
+      `이미지는 ${ATTACHMENT_LIMITS.image_bytes / 1024 / 1024}MB, 글 파일은 ${ATTACHMENT_LIMITS.text_bytes / 1024}KB까지 올릴 수 있습니다.`,
+    );
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= limit) chunks.push(chunk);
+    else if (size > 8 * limit) big();
+  }
+  if (size > limit || (Number.isFinite(length) && length > limit)) big();
+  return Buffer.concat(chunks);
+}
+
 const conceptStatus: Record<string, number> = {
   invalid_request: 400,
+  invalid_attachments: 400,
+  attachment_empty: 400,
+  attachment_type: 415,
+  attachment_mismatch: 415,
+  attachment_text_invalid: 415,
+  attachment_too_large: 413,
+  attachment_limit: 409,
+  attachment_sent: 409,
+  unknown_attachment: 404,
+  concept_conflict: 409,
   input_too_large: 413,
   unknown_concept: 404,
+  invalid_answer: 400,
   concept_busy: 409,
   concept_turn_limit: 409,
   concept_not_ready: 409,
+  concept_stale_answer: 409,
+  concept_not_running: 409,
+  concept_stopped: 409,
   concept_capacity: 503,
+  stream_limit: 503,
   concept_claude_missing: 503,
   concept_login_required: 503,
   concept_timeout: 504,
   concept_failed: 502,
   concept_output_invalid: 502,
 };
+
+function conceptError(e: unknown) {
+  return e instanceof Fault
+    ? { code: e.code, message: e.message }
+    : {
+        code: "concept_failed",
+        message: "대화를 처리하지 못했습니다. 다시 시도하세요.",
+      };
+}
 
 const answerErrors: Record<string, [number, string]> = {
   invalid_request: [400, "답변 요청 형식이 올바르지 않습니다."],
@@ -198,6 +248,7 @@ export class Dashboard {
   private herdr?: Herdr;
   private panes = new Map<string, { at: number; read: Promise<string> }>();
   private concepts?: Concepts;
+  private conceptStreams = 0;
   constructor(
     private read: () => Promise<Snapshot>,
     private config?: Config,
@@ -362,7 +413,7 @@ export class Dashboard {
     }
     const route = req.url;
     const concept = route?.match(
-      /^\/api\/concepts(?:\/([a-zA-Z0-9_-]{1,128})(\/messages|\/documents)?)?$/,
+      /^\/api\/concepts(?:\/([a-zA-Z0-9_-]{1,128})(\/messages|\/documents|\/stop|\/stream|\/attachments(?:\/([a-zA-Z0-9_-]{1,64}))?)?)?$/,
     );
     if (concept && this.concepts) {
       await this.conceptRoute(req, res, concept, json);
@@ -749,17 +800,29 @@ export class Dashboard {
     }
   }
 
-  // Concept chat (대화로 만들기): create, send one message, write the
-  // documents, read for reload. Replies come from a tool-less headless Claude
-  // (src/concept); the result is only a draft that the user sends through
-  // init/submit as before.
+  // Concept chat (대화로 만들기): create, send one message or answer, write
+  // the documents, stop a reply, read for reload. Replies come from a
+  // tool-less headless Claude (src/concept); the result is only a draft that
+  // the user sends through init/submit as before. messages/documents answer
+  // with one JSON view, or as server-sent events when the request accepts
+  // text/event-stream; GET …/stream follows a call that is already running.
   private async conceptRoute(
     req: http.IncomingMessage,
     res: http.ServerResponse,
-    [, id, action]: RegExpMatchArray,
+    [, id, action, aid]: RegExpMatchArray,
     json: (code: number, body: unknown) => void,
   ) {
-    const allow = id && !action ? ["GET", "HEAD"] : ["POST"];
+    if (action?.startsWith("/attachments")) {
+      await this.attachmentRoute(req, res, id, aid, json);
+      return;
+    }
+    const allow = !id
+      ? ["POST"]
+      : !action
+        ? ["GET", "HEAD"]
+        : action === "/stream"
+          ? ["GET"]
+          : ["POST"];
     if (!allow.includes(req.method ?? "")) {
       res.setHeader("Allow", allow.join(", "));
       json(405, { error: "method_not_allowed" });
@@ -770,7 +833,18 @@ export class Dashboard {
       json(403, { error: "action_token_required" });
       return;
     }
+    const events = (req.headers.accept ?? "").includes("text/event-stream");
     try {
+      if (action === "/stream") {
+        const view = await this.concepts!.get(id);
+        const live = this.concepts!.attach(id);
+        await this.conceptStream(req, res, id, async (open) => {
+          if (!live) return view;
+          open(live);
+          return live.done;
+        });
+        return;
+      }
       if (!post) {
         json(200, await this.concepts!.get(id));
         return;
@@ -787,20 +861,153 @@ export class Dashboard {
         if (!input || typeof input !== "object" || Object.keys(input).length)
           fail("invalid_request", "새 대화 요청에는 내용을 보내지 않습니다.");
         json(200, await this.concepts!.create());
-      } else if (action === "/documents")
-        json(200, await this.concepts!.compose(id, input));
-      else json(200, await this.concepts!.send(id, input));
+      } else if (action === "/stop")
+        json(200, await this.concepts!.stop(id, input));
+      else {
+        const call = (open?: (live: Live) => void) =>
+          action === "/documents"
+            ? this.concepts!.compose(id, input, open)
+            : this.concepts!.send(id, input, open);
+        if (events) await this.conceptStream(req, res, id, call);
+        else json(200, await call());
+      }
     } catch (e: any) {
       // Fault messages are written for the user; anything else (file system,
       // spawn) may carry paths, so only a generic message leaves the server.
-      const code = e instanceof Fault ? e.code : "concept_failed";
-      json(conceptStatus[code] ?? 500, {
-        error: code,
-        message:
-          e instanceof Fault
-            ? e.message
-            : "대화를 처리하지 못했습니다. 다시 시도하세요.",
+      const { code, message } = conceptError(e);
+      json(conceptStatus[code] ?? 500, { error: code, message });
+    }
+  }
+
+  // 첨부 파일: POST …/attachments takes the file's bytes as the body (the
+  // declared type in Content-Type, the original name percent-encoded in
+  // X-Attachment-Name) and answers {id, kind, name, size, width?, height?};
+  // GET …/attachments/<aid> serves the bytes with the detected type; DELETE
+  // removes a file not sent yet. Writes need the same origin and token as
+  // the JSON routes. Files only ever reach the tool-less concept claude.
+  private async attachmentRoute(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    id: string,
+    aid: string | undefined,
+    json: (code: number, body: unknown) => void,
+  ) {
+    const allow = aid ? ["GET", "HEAD", "DELETE"] : ["POST"];
+    if (!allow.includes(req.method ?? "")) {
+      res.setHeader("Allow", allow.join(", "));
+      json(405, { error: "method_not_allowed" });
+      return;
+    }
+    const write = req.method === "POST" || req.method === "DELETE";
+    if (
+      write &&
+      (req.headers.origin !== `http://${req.headers.host}` ||
+        req.headers["x-homepage-token"] !== this.csrf)
+    ) {
+      json(403, { error: "action_token_required" });
+      return;
+    }
+    try {
+      if (req.method === "POST") {
+        const type = req.headers["content-type"];
+        const bytes = await readBytes(req, sizeLimit(declaredFormat(type)));
+        const name = req.headers["x-attachment-name"];
+        json(
+          200,
+          await this.concepts!.upload(
+            id,
+            type,
+            typeof name === "string" ? name : undefined,
+            bytes,
+          ),
+        );
+      } else if (req.method === "DELETE")
+        json(200, await this.concepts!.removeAttachment(id, aid!));
+      else {
+        const file = await this.concepts!.attachment(id, aid!);
+        res.writeHead(200, {
+          "Content-Type":
+            file.type === "text/plain"
+              ? "text/plain; charset=utf-8"
+              : file.type,
+          "Content-Length": file.bytes.length,
+          "Content-Disposition": "inline",
+          // Only this dashboard may embed the user's files.
+          "Cross-Origin-Resource-Policy": "same-origin",
+        });
+        res.end(req.method === "HEAD" ? undefined : file.bytes);
+      }
+    } catch (e: any) {
+      const { code, message } = conceptError(e);
+      json(conceptStatus[code] ?? 500, { error: code, message });
+    }
+  }
+
+  // Server-sent events for one call. Errors before the call starts (origin,
+  // token, input, busy, capacity) stay plain JSON responses; after that the
+  // stream carries `start` (what has arrived so far), then state / delta /
+  // reset / ask / stage, and ends with `view` — after `stopped` or `error`
+  // when the call did not finish. A dropped connection leaves the call
+  // running; the result is kept for a resend or another GET …/stream.
+  private async conceptStream(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    id: string,
+    run: (open: (live: Live) => void) => Promise<unknown>,
+  ) {
+    if (this.conceptStreams >= 20)
+      fail("stream_limit", "연결이 너무 많습니다.");
+    let opened = false,
+      counted = false,
+      off: (() => void) | undefined,
+      ping: NodeJS.Timeout | undefined;
+    // A connection counts toward the limit until it closes, even when the
+    // call it followed goes on.
+    const release = () => {
+      off?.();
+      clearInterval(ping);
+      if (counted) this.conceptStreams--;
+      counted = false;
+    };
+    const write = (event: string, data: unknown) => {
+      if (!res.writableEnded && !res.destroyed)
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+    const open = (live?: Live) => {
+      if (opened) return;
+      opened = true;
+      counted = true;
+      this.conceptStreams++;
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
       });
+      res.flushHeaders();
+      ping = setInterval(() => {
+        if (!res.writableEnded && !res.destroyed) res.write(": ping\n\n");
+      }, 15000);
+      if (live) {
+        write("start", live.snapshot());
+        off = live.listen((e) => write(e.event, e.data));
+      }
+    };
+    res.on("close", release);
+    try {
+      const view = await run(open);
+      open();
+      write("view", view);
+    } catch (e: any) {
+      if (!opened) throw e;
+      const { code, message } = conceptError(e);
+      // The view is read first so the two events leave together.
+      const view = await this.concepts!.get(id).catch(() => null);
+      if (code === "concept_stopped") write("stopped", {});
+      else write("error", { error: code, message });
+      write("view", view);
+    } finally {
+      release();
+      if (opened) res.end();
     }
   }
 

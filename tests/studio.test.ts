@@ -14,6 +14,7 @@ import { Broker } from "../src/broker/broker.js";
 import { current, validatePlan } from "../src/domain/engine.js";
 import { claudeArgs, rolePrompt } from "../src/agents/prompts.js";
 import { nativePrompt, shellQuote } from "../src/agents/native.js";
+import { CATEGORIES, COMPOSE_PROMPT, FONTS } from "../src/concept/prompt.js";
 import {
   lookScript,
   studio,
@@ -1608,6 +1609,169 @@ test("S14 image count follows the input scene list under a 30-image safety ceili
     source: "prd",
     ceiling: 30,
   });
+});
+
+test("S15 Korean screen structures and web fonts: design.md structure first, the category table matches the concept chat, fixed font CDN addresses only", async (t) => {
+  const skill = path.join(repoPlugin, "skills/homepage-studio");
+  const read = (file: string) => fs.readFile(path.join(skill, file), "utf8");
+  const lean = await read("SKILL.md");
+  const layouts = await read("references/korean-layouts.md");
+  const korean = await read("references/korean.md");
+  // design.md's structure, then the category table, outrank every taste skill's layout rules.
+  assert.match(
+    lean,
+    /화면 구조\(첫 화면 유형, 헤더, GNB\)는 design\.md의 `## 화면 구조`, 없으면 `references\/korean-layouts\.md`의 업종표를 따른다/,
+  );
+  assert.match(
+    lean,
+    /화면 폭 전체 헤더 금지·Fluid Island 내비·Editorial Split/,
+  );
+  assert.match(lean, /## 화면 구조 — 유형\(A·B·C·분할\)과 출처/);
+  assert.match(
+    lean,
+    /예외는 `references\/korean\.md`의 고정 주소에서 불러오는 웹폰트뿐이다/,
+  );
+  assert.doesNotMatch(lean, /폰트·스크립트 CDN을 쓰지 않는다/);
+  assert.match(layouts, /### 좌우 분할\n\n- 기본값이 아니다/);
+  assert.match(layouts, /레이어 팝업/);
+  // Every category the chat offers has the same default structure in the PM's table.
+  const rows = new Map(
+    [...layouts.matchAll(/^\| ([^|]+) \| ([ABC])[^|]* \|/gm)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const offered = [...CATEGORIES.matchAll(/^- ([^:]+): ([ABC])형/gm)];
+  assert.equal(offered.length, 11);
+  for (const [, name, type] of offered)
+    if (name !== "그 밖") assert.equal(rows.get(name), type, name);
+  assert.equal(rows.size, 10);
+  // The chat's font list is the PM's font table, and the old self-host list is gone.
+  const listed = [
+    ...korean.matchAll(
+      /^\| (Pretendard|Noto Sans KR|나눔고딕|Gmarket Sans|Noto Serif KR|나눔명조) \|/gm,
+    ),
+  ].map((m) => m[1]);
+  assert.deepEqual(
+    listed,
+    FONTS.split(", ").map((f) => f.replace("(제목만)", "")),
+  );
+  assert.match(
+    korean,
+    /pretendard@v1\.3\.9\/dist\/web\/variable\/pretendardvariable-dynamic-subset\.min\.css/,
+  );
+  assert.match(korean, /noonfonts_2001@1\.1\/GmarketSansBold\.woff/);
+  assert.doesNotMatch(korean, /SUIT|Wanted Sans|self-host|CDN은 쓰지 않는다/);
+  // The excerpt drops the anti-center rule for Korean structures.
+  const taste = await fs.readFile(
+    path.join(repoPlugin, "skills/design-taste/SKILL.md"),
+    "utf8",
+  );
+  assert.doesNotMatch(taste, /ANTI-CENTER BIAS/);
+  assert.match(
+    taste,
+    /\*\*Hero structure:\*\* the screen structure in design\.md[^\n]*\[adapted\]/,
+  );
+  // The security reviewer counts only the listed font addresses as allowed.
+  const security = await fs.readFile(
+    path.join(repoPlugin, "agents/homepage-security.md"),
+    "utf8",
+  );
+  assert.match(security, /허용된 웹폰트 주소 밖의 외부 런타임 요청/);
+  // look.py lists the same addresses apart from issues; any other host stays an issue.
+  const python = await exec("python3", ["--version"]).then(
+    () => true,
+    () => false,
+  );
+  if (!python) {
+    t.diagnostic("python3 not found: look.py font_cdn not run");
+    return;
+  }
+  const look = path.join(skill, "scripts/look.py");
+  const urls = [
+    "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+    "https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap",
+    "https://fonts.gstatic.com/s/notosanskr/v40/a.woff2",
+    "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff",
+    "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js",
+    "http://fonts.googleapis.com/css2?family=Nanum+Gothic",
+    "https://example.com/fonts.googleapis.com/css2",
+    "https://user@fonts.googleapis.com/css2",
+  ];
+  const { stdout } = await exec("python3", [
+    "-I",
+    "-c",
+    "import importlib.util, json, sys\nspec = importlib.util.spec_from_file_location('look', sys.argv[1])\nm = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(m)\nprint(json.dumps([m.font_cdn(u) for u in sys.argv[2:]]))",
+    look,
+    ...urls,
+  ]);
+  assert.deepEqual(JSON.parse(stdout), [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const source = await fs.readFile(look, "utf8");
+  assert.match(source, /result\["font_cdn_requests"\]/);
+});
+
+test("S16 skills review: extensions stay unloaded, fonts come from korean.md, high-end adds vocabulary only, verdicts open with structure and fonts, design.md names a difference", async () => {
+  const read = (file: string) =>
+    fs.readFile(path.join(repoPlugin, file), "utf8");
+  const lean = await read("skills/homepage-studio/SKILL.md");
+  assert.match(
+    lean,
+    /확장 스킬은 이 run에서 로드하지 않는다\. 연결은 참고용이고, 필요한 발췌는 design-taste에 있다\./,
+  );
+  assert.match(
+    lean,
+    /서명 세부: 이 회사만 가질 작은 세부 하나와 쓰는 자리\(design\.md `## 차이`가 있으면 그것에서\)/,
+  );
+  assert.match(
+    lean,
+    /서체 CSS를 쓰기 전에 `references\/korean\.md`를 열어 design\.md `## 서체`\(없으면 업종표\)의 서체 주소를 그대로 복사해 `<head>`에 넣는다\./,
+  );
+  assert.match(
+    lean,
+    /헤더·히어로·섹션 골격\(Fluid Island, Editorial Split, Bento, Double-Bezel 의무 적용\)은 direction의 화면 구조 위에 덧씌우지 않는다\./,
+  );
+  assert.match(
+    lean,
+    /첫 줄은 "구조: <유형>\(direction과 같음\/다름\) \/ 서체: <제목>·<본문>"으로 시작하고/,
+  );
+  // Both look steps act on look.py's layout lines.
+  assert.match(
+    lean,
+    /look 요약의 `first screen` 줄\(유형과 서체\)이 direction과 다르면 구조를 먼저 맞춘다\./,
+  );
+  assert.match(
+    lean,
+    /look 요약의 `sections` 줄\(1440에서 content span 0\.6 미만, 빈 면\)에 나온 섹션은 정보량에 맞게 면적을 다시 편집하거나 그렇게 둔 의도를 verdict에 적는다\./,
+  );
+  const taste = await read("skills/design-taste/SKILL.md");
+  assert.match(
+    taste,
+    /\*\*SERIF DISCIPLINE \(Latin serifs\):\*\* a Korean serif \(Noto Serif KR, Nanum Myeongjo\) set by design\.md or the industry table is a decided value;[^\n]*\[adapted\]/,
+  );
+  assert.doesNotMatch(taste, /Different serif from your previous project/);
+  assert.match(COMPOSE_PROMPT, /^## 화면 구조:[^\n]*\n## 차이: /m);
+  assert.match(COMPOSE_PROMPT, /없으면 "상담에서 받지 못함"이라고 씁니다/);
+  const images = await read("skills/homepage-studio/references/images.md");
+  assert.match(
+    images,
+    /- \*\*전면 히어로\(B·C형\) 장면\*\*: 가로로 넓은 한 장면[^\n]*필름 그레인 같은 질감은 프롬프트에 넣지 않는다/,
+  );
+  // unslop is CC BY 4.0: attribution, revision and changes are recorded.
+  const notices = await read("THIRD_PARTY_NOTICES.md");
+  const unslop = notices.split("## unslop (ideas adapted, no text copied)")[1];
+  assert.ok(unslop, "unslop section");
+  assert.match(unslop, /Revision: 97daa3eb365670ea3f87ed85356cbfcee18105a5/);
+  assert.match(unslop, /CC BY 4\.0/);
+  assert.match(unslop, /- Changes: /);
 });
 
 test("S17 look.py reports the hero layout, fonts, narrow sections and empty blocks at 1440 without counting them as issues", async (t) => {
