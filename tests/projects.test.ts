@@ -15,6 +15,8 @@ import {
 } from "../src/projects/manage.js";
 import { Broker } from "../src/broker/broker.js";
 import { config, discoverHomepageSkills } from "../src/config.js";
+import { current } from "../src/domain/engine.js";
+import { stopBlockers } from "../src/cli.js";
 const exec = promisify(execFile);
 const draft = (id = "sample-company") => ({
   project_id: id,
@@ -312,6 +314,133 @@ test("P07 broker stop confirms owner and shuts down only the idle configured pro
     await assert.rejects(
       () => fs.stat(path.join(f.root, "sessions/homepage/lock")),
       { code: "ENOENT" },
+    );
+  } finally {
+    if (child.exitCode === null) child.kill("SIGTERM");
+    await exited;
+    await fs.rm(f.root, { recursive: true, force: true });
+  }
+});
+
+// A finished run whose PM exited leaves a pane Herdr reports as `unknown`.
+function exitedPane(r: any, n: number) {
+  r.agents[0].herdr = {
+    ...r.agents[0].herdr,
+    pane_id: `w${n}:p1`,
+    terminal_id: `term${n}`,
+    workspace_id: `w${n}`,
+    started: true,
+  };
+  r.agents[0].runtime = { status: "unknown", fresh: false };
+}
+
+test("P09 stop ignores stale unknown panes of finished runs but still refuses active work", async () => {
+  const f = await fixture();
+  const b = new Broker(f.config, new FakeHerdr(f.config));
+  await b.start(false);
+  clearInterval(b.timer);
+  try {
+    for (const id of ["A", "B"]) await b.handle(f.submit(id));
+    const ra = current(b.store.state.projects.A),
+      rb = current(b.store.state.projects.B);
+    const blockers = () => stopBlockers(b.status().projects);
+    ra.status = "review_pending";
+    exitedPane(ra, 1);
+    assert.deepEqual(blockers(), []);
+    ra.agents[0].runtime = { status: "working", fresh: true };
+    assert.deepEqual(blockers(), ["A"], "a live agent of a finished run");
+    exitedPane(ra, 1);
+    rb.status = "paused";
+    exitedPane(rb, 2);
+    assert.deepEqual(blockers(), ["B"], "an unknown pane of an unfinished run");
+    rb.agents[0].runtime = { status: "idle", fresh: true };
+    assert.deepEqual(blockers(), []);
+    for (const status of ["dispatching", "unknown"] as const) {
+      rb.operations.push({
+        operation_id: randomUUID(),
+        kind: "agent.prompt",
+        status,
+        request: {},
+        created_at: new Date().toISOString(),
+      });
+      assert.deepEqual(blockers(), ["B"], `a ${status} operation`);
+      rb.operations.at(-1)!.status = "settled";
+    }
+    assert.deepEqual(blockers(), []);
+    rb.status = "running";
+    rb.slot = true;
+    assert.deepEqual(blockers(), ["B"], "a run holding a slot");
+  } finally {
+    await b.close();
+    await fs.rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("P10 real broker stop succeeds when only a finished run keeps an exited PM pane", async () => {
+  const f = await fixture(),
+    cfg = path.join(f.root, "config.json");
+  await fs.writeFile(cfg, JSON.stringify(f.config));
+  const b = new Broker(f.config, new FakeHerdr(f.config));
+  await b.start(false);
+  clearInterval(b.timer);
+  await b.handle(f.submit("A"));
+  const p = b.store.state.projects.A;
+  current(p).status = "review_pending";
+  exitedPane(current(p), 1);
+  await b.save(p);
+  await b.close();
+  const child = spawn(
+    process.execPath,
+    ["dist/src/cli.js", "broker", "start", "--config", cfg],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  child.stderr.resume();
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let out = "";
+      const timer = setTimeout(
+        () => reject(new Error("startup timed out")),
+        6000,
+      );
+      child.stdout.on("data", (d) => {
+        out += d;
+        if (out.includes('"ready": true')) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    const status = JSON.parse(
+      (
+        await exec(process.execPath, [
+          "dist/src/cli.js",
+          "status",
+          "--config",
+          cfg,
+        ])
+      ).stdout,
+    );
+    assert.equal(status.projects[0].agents[0].runtime.status, "unknown");
+    const result = await exec(process.execPath, [
+      "dist/src/cli.js",
+      "broker",
+      "stop",
+      "--config",
+      cfg,
+    ]);
+    assert.equal(JSON.parse(result.stdout).stopped, true);
+    await exited;
+    assert.equal(
+      current(
+        JSON.parse(
+          await fs.readFile(
+            path.join(f.root, "sessions/homepage/broker-checkpoint.json"),
+            "utf8",
+          ),
+        ).projects.A,
+      ).status,
+      "review_pending",
     );
   } finally {
     if (child.exitCode === null) child.kill("SIGTERM");

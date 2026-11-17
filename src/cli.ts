@@ -9,7 +9,7 @@ import { config, brokerSocket, actionGuard, stateDir } from "./config.js";
 import { Broker } from "./broker/broker.js";
 import { request } from "./broker/client.js";
 import { command } from "./contracts/validate.js";
-import { Fault, fail } from "./contracts/types.js";
+import { Fault, fail, terminal } from "./contracts/types.js";
 import { recoverLock, processStart } from "./storage/store.js";
 import {
   initializeProject,
@@ -23,6 +23,35 @@ import { board } from "./ui/board.js";
 import { studioDoctor } from "./agents/studio.js";
 import { extensionStatus, syncExtensions } from "./agents/extensions.js";
 const exec = promisify(execFile);
+// Projects whose work an update stop would interrupt: a held slot, a run in
+// flight, an unresolved external operation, or an agent pane not yet settled.
+// A finished run's pane reported `unknown` (its PM exited or the terminal was
+// replaced) has nothing left to interrupt, so it no longer blocks the stop.
+export function stopBlockers(projects: any[]): string[] {
+  return projects
+    .filter(
+      (p) =>
+        p.slot ||
+        ![
+          "review_pending",
+          "failed",
+          "cancelled",
+          "superseded",
+          "queued",
+          "paused",
+        ].includes(p.status) ||
+        p.operations.some((o: any) =>
+          ["dispatching", "unknown"].includes(o.status),
+        ) ||
+        p.agents.some(
+          (a: any) =>
+            a.herdr.pane_id &&
+            !["idle", "done", "stopped"].includes(a.runtime.status) &&
+            !(terminal.has(p.status) && a.runtime.status === "unknown"),
+        ),
+    )
+    .map((p) => p.project_id);
+}
 export async function main(argv = process.argv.slice(2)) {
   const opt = (name: string) => {
     const i = argv.indexOf(name);
@@ -97,28 +126,11 @@ export async function main(argv = process.argv.slice(2)) {
       type: "status",
       payload: {},
     });
-    if (
-      status.projects.some(
-        (p: any) =>
-          p.slot ||
-          ![
-            "review_pending",
-            "failed",
-            "cancelled",
-            "superseded",
-            "queued",
-            "paused",
-          ].includes(p.status) ||
-          p.agents.some(
-            (a: any) =>
-              a.herdr.pane_id &&
-              !["idle", "done", "stopped"].includes(a.runtime.status),
-          ),
-      )
-    )
+    const busy = stopBlockers(status.projects);
+    if (busy.length)
       fail(
         "broker_busy",
-        "Active work must be settled before stopping for an update",
+        `Active work must be settled before stopping for an update: ${busy.join(", ")}`,
       );
     if (socket !== brokerSocket(c))
       fail("socket_mismatch", "Stop requires the configured broker socket");
