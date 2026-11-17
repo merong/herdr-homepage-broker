@@ -16,19 +16,31 @@
 
 ## 서체
 
-**OFL 서체를 npm으로 받아 self-host한다.** CDN은 쓰지 않는다.
+한국 홈페이지에서 널리 쓰는 웹폰트를 아래 고정 주소의 CDN으로 불러온다. 목록 밖 서체, 목록 밖 주소, 버전이 없는 주소(`@latest` 등)는 쓰지 않는다. 브랜드 고정 서체가 입력에 있으면 그것이 먼저다.
 
-| 서체 | 설치 | 쓸 파일 | 성격 |
+| 서체 | 불러오는 주소 | family | 성격 |
 | --- | --- | --- | --- |
-| Pretendard | `npm i pretendard` | `dist/web/static/pretendard-dynamic-subset.css` (분할 서브셋) | 중립, 단정 |
-| SUIT | `npm i @sun-typeface/suit` | `fonts/static/woff2/SUIT-*.woff2` (`@font-face`를 직접 쓰고 `font-display: swap`을 넣는다) | 기하학적, 숫자가 깔끔함 |
-| Wanted Sans | `npm i wanted-sans` | `fonts/webfonts/static/split/WantedSans-*.css` | 현대적, 기술 기업 |
-| 한글 세리프 | `npm i @fontsource/noto-serif-kr` 또는 `@fontsource/hahmlet` | 패키지 CSS | 편집, 공방, 전통 |
+| Pretendard | `https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css` | `"Pretendard Variable"` | 중립, 단정. 제목·본문 겸용 |
+| Noto Sans KR | `https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap` | `"Noto Sans KR"` | 표준, 신뢰. 기업·법률 본문 |
+| 나눔고딕 | `https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap` | `"Nanum Gothic"` | 친근, 익숙함. 본문 |
+| Gmarket Sans | `@font-face`를 직접 쓴다(아래) | `"Gmarket Sans"` | 굵고 둥근 제목. 학원·생활서비스. 본문에는 쓰지 않는다 |
+| Noto Serif KR | `https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap` | `"Noto Serif KR"` | 명조, 격식. 법률·미용·공방 제목 |
+| 나눔명조 | `https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap` | `"Nanum Myeongjo"` | 명조, 전통. 한식·숙박 제목 |
 
-- 위 파일 경로는 패키지 버전에 따라 다를 수 있다. 설치한 뒤 `ls node_modules/<패키지>`로 실제 경로를 확인한다.
-- 빌드 도구를 쓰면 CSS를 import한다. 순수 HTML이면 CSS와 woff2를 `app/` 안으로 복사하고 상대 경로를 맞춘다.
-- 패키지의 LICENSE가 OFL인지 확인하고, `notes.md`에 서체 이름과 라이선스를 한 줄로 적는다.
-- 성격은 제목 서체가 만든다. 한 패밀리의 웨이트 대비(800 대 400)만으로 충분한 경우가 많다. 서체는 두 종류를 넘기지 않는다.
+```css
+@font-face { font-family: "Gmarket Sans"; font-weight: 300; font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff") format("woff"); }
+@font-face { font-family: "Gmarket Sans"; font-weight: 500; font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff") format("woff"); }
+@font-face { font-family: "Gmarket Sans"; font-weight: 700; font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff") format("woff"); }
+```
+
+- 서체는 design.md의 `## 서체`를 따르고, 없으면 `korean-layouts.md` 업종표의 제목·본문 서체를 쓴다. 한글 서체는 두 종류를 넘기지 않는다.
+- `<head>`에 `<link rel="preconnect">`(`fonts.googleapis.com`, `fonts.gstatic.com` crossorigin, `cdn.jsdelivr.net`)와 스타일시트 `<link>`를 둔다. CSS `@import`로 부르지 않는다.
+- 대체 글꼴을 이어 쓴다: `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif`. 명조는 `"Noto Serif KR", "Nanum Myeongjo", serif`.
+- 라틴 보조 서체(영문 워드마크·숫자)가 필요하면 Google Fonts의 OFL 서체 한 종까지 같은 방식으로 부른다.
+- 여섯 서체는 모두 OFL이다. `notes.md`에 서체 이름, 라이선스, 불러온 주소를 한 줄로 적는다. look.py는 위 주소의 요청을 `font_cdn_requests`에 따로 적고 issues로 세지 않는다.
 
 ```css
 :root { word-break: keep-all; overflow-wrap: break-word;
@@ -45,7 +57,7 @@ h1 { font-size: var(--fs-h1); } h2 { font-size: var(--fs-xl); }
 - 가격·치수·수량 숫자는 모두 같은 숫자 클래스(`.num`)를 붙여 `tabular-nums`로 맞춘다.
 - 나란히 비교하는 같은 역할의 숫자(예: 수종별 가격)는 설명 길이가 달라도 같은 기준선에 둔다. SVG·transform 안 글자는 선언한 값이 아니라 화면에 보이는 크기로 판단해 스케일에 맞추고, 보조 치수와 라벨도 확대 없이 읽히게 한다.
 - 휴대폰 본문은 16~17px로 한다. 제목은 390px에서 3줄을 넘지 않게 한다.
-- 영문 워드마크나 라틴 서체를 섞을 때는 `unicode-range`로 한글에 적용되지 않게 한다.
+- 라틴 서체는 한글이 없는 서체만 고르고 한글 서체보다 앞에 두되, 한글이 대체 글꼴로 떨어지지 않는지 스크린샷으로 확인한다.
 
 ## SEO
 

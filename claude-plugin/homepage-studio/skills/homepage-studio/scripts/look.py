@@ -11,6 +11,18 @@ Writes into <outdir>:
   parts/            the full pages cut into readable slices
   issues.json       horizontal overflow, console/page errors, failed or
                     HTTP >= 400 requests, broken images, non-local requests
+                    (font files and stylesheets from the fixed font CDN
+                    addresses in references/korean.md are listed under
+                    font_cdn_requests instead and are not issues)
+
+At 1440 issues.json also holds layout facts that are not issues:
+first_screen (hero_layout split / full-bleed / stacked from the h1 and the
+largest visual in the first viewport, the h1 and body font families and the
+loaded ones) and sections (content_span: the share of the 1440 width the
+visible text and visuals of each section cover, the gaps beside them, the
+largest empty block between them at least a quarter wide and 240px tall, and
+a full-width background). The summary prints them in two lines; if measuring
+throws, the block is left out and the summary warns.
 
 Before the full-page capture the page is scrolled to the bottom in steps
 (wakes lazy images and scroll reveals) and back to the top.
@@ -45,9 +57,18 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+# The font CDN addresses references/korean.md allows (host, path prefix).
+FONT_CDN = (
+    ("fonts.googleapis.com", "/css"),
+    ("fonts.gstatic.com", "/"),
+    ("cdn.jsdelivr.net", "/gh/orioncactus/pretendard@"),
+    ("cdn.jsdelivr.net", "/npm/pretendard@"),
+    ("cdn.jsdelivr.net", "/gh/projectnoonnu/"),
+)
 CAP = 20
 MAX_FULL_HEIGHT = 16000  # CSS px; taller captures are cut and flagged.
 PART_VIEWPORTS = 2  # each slice in parts/ is two viewport heights.
+NARROW_SPAN = 0.6  # sections narrower than this at 1440 are named in the summary.
 MOBILE_UA = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
@@ -289,6 +310,168 @@ COLLECT_JS = r"""
 }
 """
 
+# Layout facts at 1440 for the PM and the operator; never counted as issues.
+# Runs at the top of the page after the stepped scroll (reveals done) and
+# before FULL_PAGE_JS changes inline styles. A pseudo-element background is
+# measured by its element's box.
+LAYOUT_JS = r"""
+({ width, height, cap }) => {
+  window.scrollTo({ top: 0, behavior: "instant" });
+  const describe = (el) => {
+    let s = el.tagName.toLowerCase();
+    if (el.id) s += "#" + el.id;
+    const cls = typeof el.className === "string"
+      ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
+    if (cls.length) s += "." + cls.join(".");
+    return s;
+  };
+  const shown = (el) => !el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  const clip = (r) => {
+    const left = Math.max(0, r.left), right = Math.min(width, r.right);
+    const top = Math.max(0, r.top), bottom = Math.min(height, r.bottom);
+    return right > left && bottom > top ? { left, right, top, bottom, width: right - left, height: bottom - top } : null;
+  };
+  const round = (b) => ({ left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) });
+  const url = (s) => /url\(/.test(s.backgroundImage);
+  const kindOf = (el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === "img" || tag === "video" || tag === "canvas") return tag;
+    if (tag === "svg" && !el.ownerSVGElement) return tag;
+    if (url(getComputedStyle(el))) return "background";
+    for (const p of ["::before", "::after"]) {
+      const s = getComputedStyle(el, p);
+      if (s.content !== "none" && url(s)) return "background";
+    }
+    return null;
+  };
+  const visuals = [];
+  for (const el of document.body.querySelectorAll("*")) {
+    const kind = kindOf(el);
+    if (kind && shown(el)) visuals.push({ el, kind, r: el.getBoundingClientRect() });
+  }
+  const range = document.createRange();
+  const textBox = (node) => { range.selectNodeContents(node); return range.getBoundingClientRect(); };
+  const family = (el) => el ? getComputedStyle(el).fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, "") : null;
+
+  // First screen: the h1 and the largest visual in the first viewport.
+  const h1 = Array.from(document.querySelectorAll("h1")).find((el) => shown(el) && clip(textBox(el)));
+  let hero = null, area = 0;
+  for (const { el, kind, r } of visuals) {
+    const c = clip(r);
+    if (c && c.width * c.height > area) { area = c.width * c.height; hero = { el, kind, c }; }
+  }
+  if (area < width * height * 0.05) hero = null;
+  let layout = null;
+  if (h1) {
+    const t = clip(textBox(h1));
+    layout = "stacked";
+    if (hero) {
+      const v = hero.c;
+      // The text side: the outermost ancestor of the h1 that does not hold the visual.
+      let col = h1;
+      while (col.parentElement && col.parentElement !== document.body && !col.parentElement.contains(hero.el))
+        col = col.parentElement;
+      const c = (col !== h1 && clip(col.getBoundingClientRect())) || t;
+      const across = Math.min(c.right, v.right) - Math.max(c.left, v.left);
+      const down = Math.min(c.bottom, v.bottom) - Math.max(c.top, v.top);
+      const over = Math.min(t.right, v.right) > Math.max(t.left, v.left) && Math.min(t.bottom, v.bottom) > Math.max(t.top, v.top);
+      if (v.width >= width * 0.9 && over) layout = "full-bleed";
+      else if (across <= width * 0.05 && down > 0 && c.width >= width * 0.35 && v.width >= width * 0.35) layout = "split";
+    }
+  }
+  const scope = document.querySelector("main") || document.body;
+  const p = Array.from(scope.querySelectorAll("p")).find((el) => shown(el) && el.textContent.trim().length >= 10 && el.getClientRects().length);
+  const strip = (f) => f.replace(/^["']|["']$/g, "");
+  const loaded = document.fonts
+    ? [...new Set(Array.from(document.fonts).filter((f) => f.status === "loaded").map((f) => strip(f.family)))].sort() : [];
+
+  // Sections: horizontal extent of the visible text (by its glyphs, not the
+  // block it sits in) and visuals.
+  const main = document.querySelector("main");
+  let list = main ? Array.from(main.querySelectorAll(":scope > section")) : [];
+  if (!list.length) list = Array.from((main || document.body).children);
+  list = list.filter((el) => !["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "LINK", "META"].includes(el.tagName)
+    && shown(el) && el.getBoundingClientRect().height >= 40 && getComputedStyle(el).position !== "fixed");
+  const transparent = (c) => c === "transparent" || /^rgba\(.*,\s*0\)$/.test(c);
+  const page = [document.body, document.documentElement].map((el) => getComputedStyle(el).backgroundColor);
+  // The largest empty rectangle between the section's text and visuals, at
+  // least emptyW wide and emptyH tall (a short text column beside a tall
+  // photo, a heading with nothing beside it), on a grid of cell px.
+  const cell = 24, emptyW = width * 0.25, emptyH = 240;
+  const emptyBlock = (boxes) => {
+    if (!boxes.length) return null;
+    const x0 = Math.min(...boxes.map((b) => b.left)), x1 = Math.max(...boxes.map((b) => b.right));
+    const y0 = Math.min(...boxes.map((b) => b.top)), y1 = Math.max(...boxes.map((b) => b.bottom));
+    const cols = Math.ceil((x1 - x0) / cell), rows = Math.ceil((y1 - y0) / cell);
+    const filled = Array.from({ length: rows }, () => new Uint8Array(cols));
+    for (const b of boxes)
+      for (let y = Math.floor((b.top - y0) / cell); y < Math.ceil((b.bottom - y0) / cell); y++)
+        filled[y].fill(1, Math.floor((b.left - x0) / cell), Math.ceil((b.right - x0) / cell));
+    const run = new Array(cols).fill(0);
+    let best = null;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) run[x] = filled[y][x] ? 0 : run[x] + 1;
+      const stack = [];
+      for (let x = 0; x <= cols; x++) {
+        const h = x < cols ? run[x] : 0;
+        while (stack.length && run[stack[stack.length - 1]] >= h) {
+          const tall = run[stack.pop()] * cell;
+          const from = stack.length ? stack[stack.length - 1] + 1 : 0;
+          const wide = (x - from) * cell;
+          if (wide >= emptyW && tall >= emptyH && (!best || wide * tall > best.width * best.height))
+            best = { left: Math.round(x0 + from * cell), top: Math.round(y0 + (y + 1) * cell - tall + window.scrollY), width: wide, height: tall };
+        }
+        stack.push(x);
+      }
+    }
+    return best;
+  };
+  const sections = list.map((sec) => {
+    const r = sec.getBoundingClientRect();
+    let left = Infinity, right = -Infinity, image = false;
+    const boxes = [];
+    const add = (b) => {
+      if (b.width < 2 || b.height < 2 || b.right <= 0 || b.left >= width) return;
+      const box = { left: Math.max(0, b.left), right: Math.min(width, b.right), top: b.top, bottom: b.bottom };
+      boxes.push(box);
+      left = Math.min(left, box.left);
+      right = Math.max(right, box.right);
+    };
+    const walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode())
+      if (n.data.trim() && n.parentElement && shown(n.parentElement)) add(textBox(n));
+    for (const { el, r: b } of visuals) {
+      if (!sec.contains(el)) continue;
+      add(b);
+      if (b.width >= width * 0.98 && b.height >= r.height * 0.5) image = true;
+    }
+    const bg = getComputedStyle(sec).backgroundColor;
+    const color = r.width >= width * 0.98 && !transparent(bg) && !page.includes(bg);
+    const found = right > left;
+    return {
+      selector: describe(sec),
+      top: Math.round(r.top + window.scrollY),
+      height: Math.round(r.height),
+      content_span: found ? Math.round(((right - left) / width) * 100) / 100 : null,
+      left_gap: found ? Math.round(left) : null,
+      right_gap: found ? Math.round(width - right) : null,
+      empty_block: emptyBlock(boxes),
+      bleed: image ? "image" : color ? "color" : null,
+    };
+  });
+  return {
+    first_screen: {
+      hero_layout: layout,
+      h1: h1 ? { selector: describe(h1), ...round(clip(textBox(h1))) } : null,
+      visual: hero ? { selector: describe(hero.el), kind: hero.kind, ...round(hero.c) } : null,
+      fonts: { h1: family(h1 || document.querySelector("h1")), body: family(p), loaded: loaded.slice(0, cap), loaded_total: loaded.length },
+    },
+    sections: sections.slice(0, cap),
+    sections_total: sections.length,
+  };
+}
+"""
+
 
 def local(url):
     try:
@@ -304,6 +487,20 @@ def local(url):
     )
 
 
+def font_cdn(url):
+    try:
+        u = urlsplit(url)
+        u.port
+    except ValueError:
+        return False
+    return (
+        u.scheme == "https"
+        and u.username is None
+        and u.password is None
+        and any(u.hostname == h and u.path.startswith(p) for h, p in FONT_CDN)
+    )
+
+
 def first_line(e, limit=300):
     return ((str(e).strip().splitlines() or [""])[0])[:limit]
 
@@ -315,7 +512,7 @@ def capture(browser, name, options, url, out, reduced):
     page = ctx.new_page()
     width = options["viewport"]["width"]
     height = options["viewport"]["height"]
-    console, page_errors, failed, http, external = [], [], [], [], {}
+    console, page_errors, failed, http, external, fonts = [], [], [], [], {}, {}
 
     def on_console(m):
         if m.type == "error":
@@ -324,7 +521,7 @@ def capture(browser, name, options, url, out, reduced):
     def on_request(r):
         host = urlsplit(r.url).hostname
         if host and host not in LOCAL_HOSTS:
-            external.setdefault(host, r.url[:300])
+            (fonts if font_cdn(r.url) else external).setdefault(host, r.url[:300])
 
     def on_failed(r):
         error = r.failure or ""
@@ -367,6 +564,11 @@ def capture(browser, name, options, url, out, reduced):
         result["scroll"] = page.evaluate(SCROLL_JS, 8000)
         facts = page.evaluate(COLLECT_JS, {"width": width, "cap": CAP})
         result.update(facts)
+        if name == "desktop":
+            try:
+                result.update(page.evaluate(LAYOUT_JS, {"width": width, "height": height, "cap": CAP}))
+            except Exception as e:  # information only; the summary warns
+                result["layout_error"] = first_line(e)
         try:
             result["full_page_positions"] = page.evaluate(FULL_PAGE_JS, {"cap": CAP, "scroll": result["scroll"]})
         except Exception as e:  # capture anyway; summarize() flags it
@@ -411,6 +613,9 @@ def capture(browser, name, options, url, out, reduced):
         result["external_requests"] = [
             {"host": h, "example": u} for h, u in sorted(external.items())
         ]
+        result["font_cdn_requests"] = [
+            {"host": h, "example": u} for h, u in sorted(fonts.items())
+        ]
         ctx.close()
     return result
 
@@ -443,6 +648,34 @@ def hidden_note(e, scroll):
             return f"{e['selector']} (not observed while scrolling; scroll timed out, incomplete)"
         return f"{e['selector']} (not observed on screen while scrolling)"
     return f"{e['selector']} (not checked while scrolling)"
+
+
+def layout_notes(v):
+    if "layout_error" in v:
+        return [f"first screen: WARNING not measured ({v['layout_error'][:160]})"]
+    if "first_screen" not in v:
+        return []
+    first, fonts = v["first_screen"], v["first_screen"]["fonts"]
+    loaded = ", ".join(fonts["loaded"]) or "none"
+    if fonts["loaded_total"] > len(fonts["loaded"]):
+        loaded += f" (+{fonts['loaded_total'] - len(fonts['loaded'])})"
+    narrow = [
+        f"{s['selector']} ({s['content_span']})"
+        for s in v["sections"]
+        if s["content_span"] is not None and s["content_span"] < NARROW_SPAN
+    ]
+    empty = [
+        f"{s['selector']} ({e['width']}x{e['height']} at y {e['top']})"
+        for s in v["sections"]
+        if (e := s["empty_block"])
+    ]
+    return [
+        f"first screen: {first['hero_layout'] or 'no h1 in the first viewport'};"
+        f" fonts: h1 {fonts['h1'] or '-'} / body {fonts['body'] or '-'}"
+        f" (loaded: {loaded})",
+        f"sections with content span < {NARROW_SPAN}: {', '.join(narrow) or 'none'};"
+        f" with an empty block: {', '.join(empty) or 'none'}",
+    ]
 
 
 def summarize(report):
@@ -595,6 +828,8 @@ def main(argv):
         if hidden:
             notes = [hidden_note(e, v.get("scroll") or {}) for e in hidden]
             print(f"    hidden in full/parts: {', '.join(notes)}")
+        for note in layout_notes(v):
+            print(f"    {note}")
     print(f"  issues: {report['issue_count']}")
     for issue in report["issues"][:12]:
         print(f"   - {issue}")

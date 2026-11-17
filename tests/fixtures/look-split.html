@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>look.py split hero</title>
+<!--
+  Split hero: the h1 column and a photo side by side, each half the width.
+  #story holds a 640px text column (content span under 0.6), #classes a full
+  colored band with four items across. Font families are named, not loaded.
+  #fail-layout makes look.py's layout measurement throw (only it reads text
+  ranges), so the block is left out with a warning.
+-->
+<script>
+  if (location.hash === "#fail-layout")
+    Range.prototype.getBoundingClientRect = () => {
+      throw new Error("injected layout failure");
+    };
+</script>
+<style>
+  body {
+    margin: 0;
+    font-family: "Pretendard", sans-serif;
+  }
+  h1 {
+    margin: 0 0 24px;
+    font: 700 56px/1.2 "Gmarket Sans", sans-serif;
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    min-height: 760px;
+  }
+  .copy {
+    padding: 0 64px;
+  }
+  .media img {
+    display: block;
+    width: 100%;
+    height: 760px;
+    object-fit: cover;
+  }
+  .narrow {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 120px 0;
+  }
+  .band {
+    display: flex;
+    justify-content: space-between;
+    padding: 120px 80px;
+    background: #f3efe6;
+  }
+  @media (max-width: 700px) {
+    .hero {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+<main>
+  <section class="hero" id="hero">
+    <div class="copy">
+      <h1>한빛FC 아카데미</h1>
+      <p>초등학생을 위한 평일·주말 축구 수업입니다.</p>
+    </div>
+    <div class="media">
+      <img
+        alt=""
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23345a4e'/%3E%3C/svg%3E"
+      />
+    </div>
+  </section>
+  <section class="narrow" id="story">
+    <p>
+      코치 세 명이 유치부부터 대회반까지 네 개 반을 맡습니다. 처음 공을 차는
+      아이도 첫 수업부터 패스와 슈팅을 해 봅니다. 수업이 끝나면 학부모에게 그날
+      배운 것을 짧게 알려 드립니다.
+    </p>
+  </section>
+  <section class="band" id="classes">
+    <p>유치부</p>
+    <p>저학년</p>
+    <p>고학년</p>
+    <p>대회반</p>
+  </section>
+</main>

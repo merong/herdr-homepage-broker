@@ -312,7 +312,7 @@ test("S01 homepage-studio plugin ships the lean skill, vendored design skills, t
   assert.match(lean, /로드하지 않은 스킬의 기법은 verdict에 적지 않는다/);
   assert.match(
     lean,
-    /## 1\. direction \(pm\)\n\n시작할 때 `homepage-studio:design-taste`를 로드한다/,
+    /## 1\. direction \(pm\)\n\n시작할 때 `homepage-studio:design-taste`를 로드하고 `references\/korean-layouts\.md`를 읽는다/,
   );
   assert.match(
     lean,
@@ -1608,4 +1608,127 @@ test("S14 image count follows the input scene list under a 30-image safety ceili
     source: "prd",
     ceiling: 30,
   });
+});
+
+test("S17 look.py reports the hero layout, fonts, narrow sections and empty blocks at 1440 without counting them as issues", async (t) => {
+  const info = await exec("python3", [
+    "-c",
+    "import sys; print(sys.executable)",
+  ]).then(
+    (r) => ({ missing: false, text: `python3 ${r.stdout.trim()}` }),
+    (e) => ({ missing: e.code === "ENOENT", text: "python3" }),
+  );
+  if (info.missing) return t.skip("python3 is not installed");
+  const imported = await exec("python3", [
+    "-c",
+    "import playwright.sync_api",
+  ]).then(
+    () => "",
+    (e) => (e.stderr as string) || String(e.message),
+  );
+  if (/ModuleNotFoundError: No module named 'playwright'/.test(imported))
+    return t.skip(`Python Playwright is not installed for ${info.text}`);
+  assert.equal(imported, "", `${info.text} cannot import Playwright`);
+  const files = ["look-split.html", "look-bleed.html"];
+  const pages = new Map<string, Buffer>();
+  for (const f of files)
+    pages.set(`/${f}`, await fs.readFile(path.resolve("tests/fixtures", f)));
+  const server = http.createServer((req, res) => {
+    const page = pages.get(req.url ?? "");
+    res.writeHead(page ? 200 : 404, {
+      "content-type": "text/html; charset=utf-8",
+    });
+    res.end(page ?? "");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const root = await fs.mkdtemp("/private/tmp/hp-look-layout-");
+  try {
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const look = async (page: string, out: string) => {
+      const dir = path.join(root, out);
+      const run = await exec("python3", [
+        path.join(repoPlugin, lookScript),
+        `${base}/${page}`,
+        dir,
+      ]).then(
+        (r) => ({ code: 0, stdout: r.stdout, stderr: r.stderr }),
+        (e) => ({
+          code: e.code as number,
+          stdout: (e.stdout as string) ?? "",
+          stderr: (e.stderr as string) ?? "",
+        }),
+      );
+      const report =
+        run.code === 0
+          ? JSON.parse(await fs.readFile(path.join(dir, "issues.json"), "utf8"))
+          : undefined;
+      return { ...run, report };
+    };
+    const [split, bleed, failed] = await Promise.all([
+      look("look-split.html", "split"),
+      look("look-bleed.html", "bleed"),
+      look("look-split.html#fail-layout", "fail"),
+    ]);
+    if (split.code === 3 && /Executable doesn't exist/.test(split.stderr))
+      return t.skip(`Playwright Chromium is not installed for ${info.text}`);
+    for (const run of [split, bleed, failed]) {
+      assert.equal(run.code, 0, run.stdout + run.stderr);
+      assert.deepEqual(run.report.issues, []);
+      assert.equal("first_screen" in run.report.viewports.mobile, false);
+    }
+    const bySelector = (v: any) =>
+      Object.fromEntries(v.sections.map((s: any) => [s.selector, s]));
+
+    // Split: the h1 column and the photo side by side; a 640px text column
+    // is narrow and the space under the hero copy is an empty block.
+    const s = split.report.viewports.desktop;
+    assert.equal(s.first_screen.hero_layout, "split");
+    assert.equal(s.first_screen.visual.kind, "img");
+    assert.deepEqual(
+      [s.first_screen.fonts.h1, s.first_screen.fonts.body],
+      ["Gmarket Sans", "Pretendard"],
+    );
+    const ss = bySelector(s);
+    assert.ok(ss["section#story.narrow"].content_span < 0.6);
+    assert.ok(ss["section#classes.band"].content_span > 0.8);
+    assert.equal(ss["section#classes.band"].bleed, "color");
+    assert.equal(ss["section#classes.band"].empty_block, null);
+    assert.ok(ss["section#hero.hero"].empty_block.height >= 240);
+    assert.match(
+      split.stdout,
+      /first screen: split; fonts: h1 Gmarket Sans \/ body Pretendard \(loaded: none\)/,
+    );
+    assert.match(
+      split.stdout,
+      /sections with content span < 0\.6: section#story\.narrow \(0\.\d+\); with an empty block: section#hero\.hero \(\d+x\d+ at y \d+\)/,
+    );
+
+    // Full-bleed: the h1 sits on a background photo across the viewport.
+    const b = bleed.report.viewports.desktop;
+    assert.equal(b.first_screen.hero_layout, "full-bleed");
+    assert.equal(b.first_screen.visual.kind, "background");
+    assert.deepEqual(
+      [b.first_screen.fonts.h1, b.first_screen.fonts.body],
+      ["Noto Serif KR", "Noto Sans KR"],
+    );
+    const bs = bySelector(b);
+    assert.equal(bs["section#hero.hero"].bleed, "image");
+    assert.equal(bs["section#hero.hero"].content_span, 1);
+    assert.match(
+      bleed.stdout,
+      /first screen: full-bleed; .*\n.*content span < 0\.6: none; with an empty block: none/,
+    );
+
+    // A measurement that throws leaves the block out and only warns.
+    const f = failed.report.viewports.desktop;
+    assert.match(f.layout_error, /injected layout failure/);
+    assert.equal("first_screen" in f, false);
+    assert.match(
+      failed.stdout,
+      /first screen: WARNING not measured \([^)]*injected layout failure/,
+    );
+  } finally {
+    server.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });

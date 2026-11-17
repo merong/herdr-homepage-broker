@@ -76,7 +76,7 @@ Do not default to: AI-purple gradients, centered hero over dark mesh, three equa
 
 ### 4.1 Typography
 * **Korean text:** fonts, size scale and line-height follow homepage-studio `references/korean.md`. The font names below are for Latin text only. [adapted]
-* **SERIF DISCIPLINE (VERY DISCOURAGED AS DEFAULT):**
+* **SERIF DISCIPLINE (Latin serifs):** a Korean serif (Noto Serif KR, Nanum Myeongjo) set by design.md or the industry table is a decided value; for Latin faces serif stays discouraged as a default. [adapted]
   * **Serif is only acceptable when ONE of these is explicitly true:**
     - The brand brief literally names a serif font, OR
     - The aesthetic family is genuinely editorial / luxury / publication / manuscript / heritage / vintage AND you can articulate why this specific serif fits this specific brand
@@ -92,8 +92,7 @@ Do not default to: AI-purple gradients, centered hero over dark mesh, three equa
     - Text: `#1a1714`, `#1a1814`, `#1b1814` (all "espresso / warm near-black")
 
 ### 4.3 Layout Diversification
-* **ANTI-CENTER BIAS:** Centered Hero / H1 sections are avoided when `DESIGN_VARIANCE > 4`. Force "Split Screen" (50/50), "Left-aligned content / right-aligned asset", "Asymmetric white-space", or scroll-pinned structures.
-* **Override:** centered hero is OK for editorial / manifesto / launch-announcement briefs where the message itself is the design.
+* **Hero structure:** the screen structure in design.md, or the category default in homepage-studio `references/korean-layouts.md`, decides the hero at every dial level. Full-bleed heroes with centered or left copy are the Korean norm; Split Screen is not the default. Vary composition inside that structure. [adapted]
 
 ### 4.4 Materiality, Shadows, Cards
 * Use cards ONLY when elevation communicates real hierarchy. Otherwise group with `border-t`, `divide-y`, or negative space.
@@ -282,10 +281,10 @@ In build-out look rounds, judge the screenshots with this check. Round limits fo
 - [ ] **Button Contrast Check**: every CTA text is readable against its background (no white-on-white, WCAG AA 4.5:1)?
 - [ ] **CTA Button Wrap**: no CTA label wraps to 2+ lines at desktop?
 - [ ] **Form Contrast Check**: form inputs, placeholders, focus rings, labels all pass WCAG AA against the section background?
-- [ ] **Serif discipline**: if a serif is used, it is NOT Fraunces or Instrument_Serif (or it is, with explicit brand justification)? Different serif from your previous project?
+- [ ] **Serif discipline**: if a serif is used, it is NOT Fraunces or Instrument_Serif (or it is, with explicit brand justification)? [adapted]
 - [ ] **Premium-consumer palette check**: if the brief is premium-consumer (cookware / wellness / artisan / luxury), the palette is NOT the AI-default beige+brass+oxblood+espresso family? Different family from your previous premium-consumer project?
 - [ ] **Hero fits the viewport**: headline ≤ 2 lines, subtext ≤ 20 words AND ≤ 4 lines, CTA visible without scroll, font scale planned around image?
-- [ ] **Hero top padding**: max `pt-24` at desktop, hero content does not float halfway down the viewport?
+- [ ] **Hero top padding**: max `pt-24` at desktop, hero content does not float halfway down the viewport (copy centered over a full-bleed hero is fine)? [adapted]
 - [ ] **Hero stack discipline**: max 4 text elements in hero (eyebrow OR brand strip, headline, subtext, CTAs)? No tiny tagline below CTAs, no trust micro-strip in hero?
 - [ ] **EYEBROW COUNT (mechanical)**: count instances of `uppercase tracking` micro-labels above section headlines across all components. Count ≤ ceil(sectionCount / 3)? Hero counts as 1.
 - [ ] **Split-Header Ban**: no "left big headline + right small explainer paragraph" pattern as a section header (vertical stack instead)?
@@ -295,7 +294,7 @@ In build-out look rounds, judge the screenshots with this check. Round limits fo
 - [ ] **Copy Self-Audit**: every visible string re-read, no grammatically-broken or AI-hallucinated phrases ("free on its past" type) shipped?
 - [ ] **Motion motivated**: every animation can be justified in one sentence (hierarchy / storytelling / feedback / state transition), no GSAP-for-show?
 - [ ] **Marquee max-one-per-page**: no two horizontal marquees on the same page?
-- [ ] **Navigation on ONE line** at desktop, height ≤ 80px?
+- [ ] **Navigation on ONE line** at desktop, height ≤ 96px (≤ 120px with a thin utility row above the GNB)? [adapted]
 - [ ] **Section-Layout-Repetition** check: no two sections share the same layout family (at least 4 different families across 8 sections)?
 - [ ] **Bento has rhythm AND exact cell count** (N items → N cells, no empty cells in middle or at end)?
 - [ ] **Every Section 9.F tell** checked on the screenshots (section numbers, step labels, micro-meta, image overlays, photo credits, hero strips, scroll cues, dots)? [adapted]

@@ -39,13 +39,22 @@ This plugin contains two vendored skills and one adapted excerpt, listed below w
 - Modifications:
   - Omitted sections: 1.B, 1.C, 2, 3.A, 3.B, 3.D, 3.F, 5.A to 5.C, 6.A, 6.E, 6.F, 8, 10, 11 (except two lines of 11.C), 12, 13 and the appendices. Kept sections are also cut to selected lines.
   - Kept lines are the upstream wording unchanged, with the original section numbers and titles, except lines marked `[adapted]`. Every changed or added line, including the two changed titles (0.C and 6.C), ends with `[adapted]`. A provenance block at the top lists these rules.
-  - Reason: the homepage PM needs only the design read, the three dials, the AI tells and the pre-flight check, and the adapted lines resolve conflicts with the homepage-studio workflow (facts from input only, local assets only, no questions about taste, no React or CDN assumptions).
+  - Reason: the homepage PM needs only the design read, the three dials, the AI tells and the pre-flight check, and the adapted lines resolve conflicts with the homepage-studio workflow (facts from input only, local assets only, no questions about taste, no React or CDN assumptions, and Korean screen structures: the hero follows design.md or the homepage-studio category table instead of the anti-center rule, and the navigation height allows a GNB with a utility row).
 - License text: `skills/design-taste/LICENSE`.
+
+## unslop (ideas adapted, no text copied)
+
+- Project: Damir Sokolovsky (@heydamir), unslop
+- URL: https://github.com/heydamir/unslop
+- Revision: 97daa3eb365670ea3f87ed85356cbfcee18105a5
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+- Used: two ideas, rewritten in Korean, no files or lines copied. The full-bleed hero scene recipe from `skills/unslop/references/visuals.md` (one wide scene, subject on one side, calm space for the headline, page color named in the prompt, no grain in prompts) became the "전면 히어로(B·C형) 장면" item in `skills/homepage-studio/references/images.md`. The "Signature" line of the unslop Direction became the "서명 세부" line of the direction template in `skills/homepage-studio/SKILL.md`.
+- Changes: adapted to Korean homepages (subject kept inside the middle two thirds for mobile crops, scene limited to the business's own place, materials and light, texture added in code). The rest of unslop, including its type, layout, parallax and process rules, is not used.
 
 ## Referenced, not included
 
 - **Higgsfield skills** (`higgsfield-websites`, `higgsfield-brandkit`). The broker's run guide names their `references/` directories in the user's own installation, which the PM may read at run time. No text from them is copied here.
-- **Fonts.** The homepage-studio skill names Korean web fonts (for example Pretendard, SUIT, Wanted Sans, and Noto Serif KR and Hahmlet via Fontsource). They are not bundled. Each generated site installs them as dependencies and ships their OFL license files.
+- **Fonts.** The homepage-studio skill names six Korean web fonts (Pretendard, Noto Sans KR, Nanum Gothic, Gmarket Sans, Noto Serif KR, Nanum Myeongjo), all under the SIL Open Font License. They are not bundled. Generated sites load them at run time from fixed CDN addresses listed in `references/korean.md` (jsDelivr for Pretendard and Gmarket Sans, Google Fonts for the others).
 - **Playwright for Python.** `scripts/look.py` imports it from the user's Python installation. It is not bundled.
 
 ## Removed in 0.9.0
