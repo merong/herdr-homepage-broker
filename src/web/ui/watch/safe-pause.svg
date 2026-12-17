@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>확인 후 작업 재개</title>
+  <defs>
+    <linearGradient id="edge" x2=".16" y2="1"><stop stop-color="#c9efff"/><stop offset=".44" stop-color="#81bcff"/><stop offset="1" stop-color="#4276e7"/></linearGradient>
+    <linearGradient id="shield" x2=".7" y2="1"><stop stop-color="#73c5ff"/><stop offset="1" stop-color="#2552d2"/></linearGradient>
+    <linearGradient id="wing" x2=".55" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b6ddff"/></linearGradient>
+    <radialGradient id="lock" cx=".33" cy=".2" r=".8"><stop stop-color="#ffed8b"/><stop offset="1" stop-color="#ffad20"/></radialGradient>
+    <path id="outline" d="M38 9q4-3 9 0 13 9 25 10 6 0 6 7v14q0 28-31 42-5 2-9 0Q8 68 8 40V26q0-7 6-7Q27 18 38 9Z"/>
+  </defs>
+  <ellipse cx="49" cy="85" rx="34" ry="4" fill="#40548b" opacity=".11"/>
+  <use href="#outline" y="3" fill="#244bb6"/>
+  <use href="#outline" fill="url(#edge)"/>
+  <path d="M43 15q16 10 28 11v14q0 23-28 36-28-13-28-36V26q14-1 28-11" fill="url(#shield)"/>
+  <path d="M43 16Q30 25 16 27v13q0 22 27 35" fill="white" opacity=".15"/>
+  <path d="M23 43 62 29 49 60l-11-11z" fill="url(#wing)"/>
+  <path d="M37 48 62 29 42 51l-6 6z" fill="#7faae7"/>
+  <circle cx="71" cy="65" r="19" fill="#d57b1f"/>
+  <circle cx="71" cy="62" r="19" fill="url(#lock)"/>
+  <path d="M66 54v16m10-16v16" stroke="white" stroke-width="6" stroke-linecap="round"/>
+</svg>

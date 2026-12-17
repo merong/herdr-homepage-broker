@@ -1,38 +1,25 @@
-/* 채팅 위젯 v2(대화로 만들기)의 손 CSS. dashboard.html이 app.css 다음, /ui/chat-kit.css
-   앞에 불러온다(정적 라우트 /chat.css). 위젯의 레이아웃·색은 kit 유틸리티와
-   theme.css(.cw-kit 범위)가 맡고, 이 파일에는 두 가지만 있다.
-   1. 여섯 배역 캐릭터와 토론 장면(hud-): motion-1b docs/design/chat-widget-2-huddle/
-      huddle.css를 그대로 옮겼다(값·선택자·순서 그대로, 주석 한 줄만 고침).
-   2. 위젯(cwv-): designer-2 docs/design/chat-widget-2/src/styles/widget.css를 접두사만
-      cw2- → cwv-로 바꿔 옮기고, 배역 톤 선택자를 :where(.cw-kit) 안으로 한정했다.
-   CSP(style-src 'self') 때문에 실행 중에 <style>을 넣지 않는다. 위치·각도처럼 그때그때
-   다른 값만 React style prop(CSSOM)의 CSS 변수로 받는다. */
-
-/* 여섯 배역(Character.tsx)과 토론 장면(Huddle.tsx)의 스타일. 제품으로 그대로
-   옮길 수 있게 이 파일 하나에 둔다. 클래스 접두사는 hud-, 글꼴은 물려받는다.
-   CSP(style-src 'self')에서 되도록 실행 중에 <style>을 넣지 않고, 위치·각도처럼
-   그때그때 다른 값만 React style prop(CSSOM)의 CSS 변수로 받는다.
-   움직임은 transform·opacity의 transition·keyframes뿐이고, .hud-live 안에서만
-   돈다. .hud-still(동작 줄이기)에서는 모든 transition·animation이 꺼진다. */
+/* 채팅 역할과 토론 장면에 쓰이는 캐릭터는 랜딩과 같은 Character.tsx를 사용한다.
+   hud-live에서만 표정과 몸을 움직인다. hud-still은 정지 화면이다.
+   위치와 각도는 React의 CSSOM으로 전달한다. */
 
 /* ================================================================ 캐릭터 */
 /* 머리 자르기(crop="head")를 넣는 원 아바타의 바탕. roles.ts의 WASH[role]가
-   var(--hud-wash-<role>)다. 라이트는 TONES의 wash 그대로이고, 다크는 배역 톤 22%를
+   var(--hud-wash-<role>)다. 라이트는 역할별 wash 값이고, 다크는 배역 톤 22%를
    다크 면(#2c2c30)에 섞어 둘레보다 뜨지 않게 했다(v1 위젯 아바타 바탕과
    같은 비율). 캐릭터 본체 색은 테마와 무관하다. 바탕 면이 다르면 이 변수만 덮어쓴다. */
 :root,
 [data-theme="light"] {
-  --hud-wash-concept: #f1ebf8;
-  --hud-wash-pm: #eaf3ec;
-  --hud-wash-designer: #fdeee9;
+  --hud-wash-concept: #eeeaff;
+  --hud-wash-pm: #ffecdc;
+  --hud-wash-designer: #ffe9f0;
   --hud-wash-developer: #fbf3dc;
   --hud-wash-seo: #e6f4fd;
   --hud-wash-security: #e5edf8;
 }
 [data-theme="dark"] {
   --hud-wash-concept: #4e4957;
-  --hud-wash-pm: #3e4a44;
-  --hud-wash-designer: #5a403e;
+  --hud-wash-pm: #594033;
+  --hud-wash-designer: #573d4a;
   --hud-wash-developer: #564b2c;
   --hud-wash-seo: #40505d;
   --hud-wash-security: #324256;
@@ -46,9 +33,6 @@
 }
 .hud-char .hud-mouth-talk {
   opacity: 0;
-}
-.hud-char .hud-check {
-  transition: stroke-dashoffset 0.4s ease-out;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -74,10 +58,10 @@
       alternate;
   }
   .hud-live .hud-char[data-talk] .hud-mouth {
-    animation: hud-flap-a 0.32s steps(1) infinite;
+    animation: hud-flap-a 0.96s ease-in-out infinite;
   }
   .hud-live .hud-char[data-talk] .hud-mouth-talk {
-    animation: hud-flap-b 0.32s steps(1) infinite;
+    animation: hud-flap-b 0.96s ease-in-out infinite;
   }
   .hud-live .hud-emote {
     animation: hud-emote 0.42s cubic-bezier(0.34, 1.7, 0.6, 1) both;
@@ -109,19 +93,48 @@
   }
 }
 @keyframes hud-flap-a {
-  0% {
+  0%,
+  31%,
+  62%,
+  92%,
+  100% {
     opacity: 1;
   }
-  50% {
+  8%,
+  23%,
+  39%,
+  54%,
+  70%,
+  84% {
     opacity: 0;
   }
 }
 @keyframes hud-flap-b {
-  0% {
+  0%,
+  31%,
+  62%,
+  92%,
+  100% {
     opacity: 0;
+    transform: scale(1, 0.2);
   }
-  50% {
+  8%,
+  23%,
+  39%,
+  54%,
+  70%,
+  84% {
     opacity: 1;
+    transform: scale(0.96, 0.6);
+  }
+  15%,
+  77% {
+    opacity: 1;
+    transform: scale(1.08, 1);
+  }
+  46% {
+    opacity: 1;
+    transform: scale(0.7, 0.9);
   }
 }
 @keyframes hud-emote {
@@ -136,16 +149,16 @@
 /* ================================================================ 토론 장면 */
 /* 무대 색. designer가 바꾸는 곳이다. 캐릭터 색은 여기에 없다(테마와 무관). */
 .hud {
-  --hud-bg: #f6f2ec;
-  --hud-floor: #ece4d8;
-  --hud-floor-edge: rgba(120, 88, 50, 0.1);
+  --hud-bg: #eaf3ff;
+  --hud-floor: #dceafd;
+  --hud-floor-edge: rgb(53 96 170 / 10%);
   --hud-paper: #ffffff;
   --hud-paper-edge: rgba(60, 40, 20, 0.14);
-  --hud-track: #efebe5;
-  --hud-ink: #c9c1b6;
+  --hud-track: #edf1f9;
+  --hud-ink: #aebfdf;
   --hud-bubble-bg: #ffffff;
-  --hud-bubble-fg: #2a2622;
-  --hud-bubble-sub: #6b6258;
+  --hud-bubble-fg: #192945;
+  --hud-bubble-sub: #394e6c;
   --hud-cast-shadow: #1a1a1d;
   --hud-cast-shadow-o: 0.14;
   --hud-ok: #2fae55;
@@ -214,10 +227,14 @@
   --fit: 24;
 }
 .hud-stage[data-n="5"] {
-  --fit: 21.5;
+  --fit: 17;
 }
 .hud-stage[data-n="6"] {
-  --fit: 19.5;
+  --fit: 16.5;
+}
+/* 손잡이를 중심으로 소품만 줄여 양쪽 끝에 선 배역의 얼굴을 가리지 않는다. */
+.hud-stage:is([data-n="5"], [data-n="6"]) .agent-tool {
+  transform: scale(0.78);
 }
 
 .hud-floor {

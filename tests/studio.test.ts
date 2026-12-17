@@ -1026,14 +1026,25 @@ test("S09 native task files carry complete report envelopes sent through one bro
     for (const value of [step, done, preview]) command(value);
     assert.equal(step.payload.task_id, "direction");
     assert.equal(step.payload.kind, "progress");
+    assert.deepEqual(step.payload.active_roles, ["designer"]);
     assert.ok(step.payload.sequence > plan.payload.sequence);
     assert.equal(done.payload.kind, "completed");
     assert.equal(done.payload.sequence, step.payload.sequence + 1);
     assert.equal(preview.type, "preview-start");
     assert.ok(preview.payload.argv.some((x: string) => x.includes("{port}")));
     await send(step, "progress.json");
+    assert.deepEqual(
+      current(run.b.store.state.projects.A).tasks.find(
+        (t) => t.task_id === "direction",
+      )?.active_roles,
+      ["designer"],
+    );
     await send(done, "done.json");
     const r = current(run.b.store.state.projects.A);
+    assert.equal(
+      r.tasks.find((t) => t.task_id === "direction")?.active_roles,
+      undefined,
+    );
     assert.equal(
       r.tasks.find((t) => t.task_id === "direction")!.status,
       "completed",

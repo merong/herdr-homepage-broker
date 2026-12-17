@@ -15,6 +15,7 @@ import { current, makeTask } from "../src/domain/engine.js";
 import { Dashboard, previewUrl } from "../src/web/server.js";
 import { displayName } from "../src/web/showcase.js";
 import { parseAnsi } from "../src/web/ui/ansi.js";
+import { currentWork, recordedWork } from "../src/web/work.js";
 import { eventsFile, readEvents } from "../src/storage/events.js";
 
 const exec = promisify(execFile);
@@ -373,6 +374,15 @@ test(
       r.tasks[0].status = "running";
       r.tasks[0].result = "히어로 생성 요청 접수 · job-123";
       r.tasks[0].updated_at = new Date().toISOString();
+      r.tasks[0].active_roles = ["developer", "image"];
+      r.media.push({
+        task_id: r.tasks[0].task_id,
+        status: "running",
+        job_id: "PRIVATE_MEDIA_ID",
+        asset: "PRIVATE_ASSET",
+      });
+      r.agents[0].task_id = r.tasks[0].task_id;
+      r.agents[0].status = "working";
       r.agents[0].runtime = {
         status: "busy",
         fresh: true,
@@ -396,6 +406,15 @@ test(
         "히어로 생성 요청 접수 · job-123",
       );
       assert.equal(data.projects[0].agents[0].runtime.status, "busy");
+      assert.equal(data.projects[0].tasks[0].media_active, true);
+      assert.deepEqual(data.projects[0].tasks[0].active_roles, [
+        "developer",
+        "image",
+      ]);
+      assert.deepEqual(currentWork(data.projects[0]).active, [
+        "image",
+        "developer",
+      ]);
       assert.equal(data.projects[0].execution_requested, true);
       assert.deepEqual(
         data.projects[0].active_operations.map((o: any) => o.kind),
@@ -533,6 +552,7 @@ test("W11 events.jsonl records commit differences and pages newest first", async
     r.tasks[0].status = "running";
     await f.b.save(p);
     r.tasks[0].result = "방향 확정";
+    r.tasks[0].active_roles = ["designer"];
     r.tasks[0].updated_at = new Date().toISOString();
     r.questions.push({
       request_id: "q1",
@@ -571,6 +591,16 @@ test("W11 events.jsonl records commit differences and pages newest first", async
       ["input", "report"],
     );
     assert.equal(page.next_before, 5);
+    assert.deepEqual(page.events[1].active_roles, ["designer"]);
+    const snapshot = await (await fetch(f.url + "/api/status")).json();
+    const frames = recordedWork(
+      { ...snapshot.projects[0], status: "review_pending" },
+      page.events,
+    );
+    assert.deepEqual(
+      frames.map((x) => x.active),
+      [["designer"]],
+    );
     const rest = await (
       await fetch(
         f.url +
@@ -837,6 +867,7 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
     assert.match(landing.headers.get("content-type")!, /^text\/html/);
     const html = await landing.text();
     assert.ok(html.includes('id="landing"'));
+    assert.ok(html.includes('data-theme="light"'));
     assert.ok(
       html.includes('href="/dashboard"'),
       "fallback links the dashboard",
@@ -848,11 +879,72 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
     const dashboard = await (await fetch(f.url + "/dashboard")).text();
     assert.ok(dashboard.includes("/app.js"));
     assert.ok(dashboard.includes('class="toolbar-brand" href="/"'));
-    // The characters are drawn in the bundle (Cast.tsx); the landing serves
-    // no image files of its own.
+    assert.ok(dashboard.includes('id="theme-toggle"'));
+    assert.ok(dashboard.includes('href="/work.css"'));
+    assert.equal((await fetch(f.url + "/work.css")).status, 200);
+    // Each character is composed from local transparent layers. The landing
+    // and dashboard share the same bundle without extra routes or requests.
     const bundle = await (await fetch(f.url + "/ui/components.js")).text();
-    for (const marker of ["lp-hero", "cast-float", "lp-pipe"])
+    for (const marker of ["lp-hero", "cast-float", "lp-pipe", "agent-grip"])
       assert.ok(bundle.includes(marker), marker);
+    for (const name of [
+      "terminal",
+      "screens",
+      "alert",
+      "structure",
+      "safe-pause",
+      "studio",
+    ]) {
+      const svg = await fs.readFile(`src/web/ui/watch/${name}.svg`, "utf8");
+      assert.match(svg, /viewBox="0 0 96 96"/);
+      assert.doesNotMatch(svg, /<(?:image|script|foreignObject|text)\b/i);
+    }
+    assert.ok((bundle.match(/data:image\/svg\+xml/g) ?? []).length >= 6);
+    const ids = [
+      "concept",
+      "broker",
+      "pm",
+      "image",
+      "designer",
+      "developer",
+      "seo",
+      "security",
+      "direction",
+      "first-screen",
+      "look",
+      "build-out",
+    ];
+    const layers = ids.flatMap((id) =>
+      ["body", "paw", "tool"].map((layer) => `${id}-${layer}`),
+    );
+    const artwork = [
+      ...[...layers, "eye", "smile", "glasses", "beret"].map(
+        (part) => `agents/art/${part}`,
+      ),
+      ...[
+        "bakery",
+        "florist",
+        "pilates",
+        "dental",
+        "motors",
+        "studio",
+        "cloud",
+        "wisp",
+        "plane",
+        "heart",
+        "star",
+        "rainbow",
+      ].map((part) => `studio/art/${part}`),
+    ];
+    for (const part of artwork) {
+      const file = await fs.readFile(`src/web/ui/${part}.webp`);
+      assert.equal(file.toString("ascii", 8, 16), "WEBPVP8X", part);
+      assert.ok(file[20] & 0x10, `${part} needs alpha`);
+      assert.ok(
+        bundle.includes("data:image/webp;base64," + file.toString("base64")),
+        part,
+      );
+    }
     // The team shows the two reviewer subagents the PM really calls.
     for (const member of ["SEO 에이전트", "보안 에이전트"])
       assert.ok(bundle.includes(member), member);
@@ -889,6 +981,8 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
       ["#/request", "/dashboard#/request"],
       ["#company-2026", "/dashboard#company-2026"],
       ["#showcase", null],
+      ["#studio", null],
+      ["#ask", null],
       ["#flow", null],
       ["#watch", null],
       ["#team", null],
@@ -899,6 +993,58 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
       ["#%EC%82%AC%EB%A1%80", null],
     ])
       assert.equal(forward(hash!), target, hash!);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Studio serves the meeting poster and seekable WebM only on exact local routes", async () => {
+  const f = await setup();
+  try {
+    const url = f.url + "/media/meeting.webm";
+    const film = await fs.readFile("src/web/public/media/meeting.webm");
+    const size = film.length;
+    const poster = await fetch(f.url + "/media/meeting.webp");
+    assert.equal(poster.headers.get("content-type"), "image/webp");
+    assert.equal(
+      Buffer.from(await poster.arrayBuffer()).toString("ascii", 8, 12),
+      "WEBP",
+    );
+    const info = await fetch(url, { method: "HEAD" });
+    assert.equal(info.headers.get("content-type"), "video/webm");
+    assert.equal(info.headers.get("accept-ranges"), "bytes");
+    assert.equal(info.headers.get("content-length"), String(size));
+    assert.equal((await info.arrayBuffer()).byteLength, 0);
+    for (const [range, start, end] of [
+      ["0-7", 0, 7],
+      ["200-349", 200, 349],
+      ["-20", size - 20, size - 1],
+      [`${size - 16}-`, size - 16, size - 1],
+      [`${size - 10}-${size + 100}`, size - 10, size - 1],
+    ] as const) {
+      const clip = await fetch(url, { headers: { Range: "bytes=" + range } });
+      assert.equal(clip.status, 206);
+      assert.equal(
+        clip.headers.get("content-range"),
+        `bytes ${start}-${end}/${size}`,
+      );
+      assert.deepEqual(
+        Buffer.from(await clip.arrayBuffer()),
+        film.subarray(start, end + 1),
+      );
+    }
+    for (const bad of ["-0", "8-1", size + "-"]) {
+      const invalid = await fetch(url, { headers: { Range: "bytes=" + bad } });
+      assert.equal(invalid.status, 416);
+      assert.equal(invalid.headers.get("content-range"), "bytes */" + size);
+    }
+    assert.equal((await fetch(url + "?x=1")).status, 404);
+    assert.equal((await fetch(f.url + "/media/other.webm")).status, 404);
+    assert.equal(
+      (await fetch(url, { headers: { Origin: "https://outside.example" } }))
+        .status,
+      403,
+    );
   } finally {
     await f.close();
   }

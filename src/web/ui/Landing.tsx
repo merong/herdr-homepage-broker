@@ -9,36 +9,25 @@ import {
 } from "react";
 import {
   ArrowRight,
-  Camera,
+  ArrowUpRight,
+  LayoutDashboard,
+  Dices,
+  Menu,
+  X,
   Check,
   ChevronDown,
-  CirclePause,
-  Coffee,
-  Flower2,
-  Images,
-  LayoutPanelTop,
-  MonitorCheck,
-  Palette,
-  PencilLine,
-  PersonStanding,
-  ScanSearch,
   Sparkles,
-  SquareTerminal,
-  Stethoscope,
-  Timer,
-  Workflow,
-  Wrench,
 } from "lucide-react";
+import terminalIcon from "./watch/terminal.svg";
+import screensIcon from "./watch/screens.svg";
+import alertIcon from "./watch/alert.svg";
+import structureIcon from "./watch/structure.svg";
+import pauseIcon from "./watch/safe-pause.svg";
+import studioIcon from "./watch/studio.svg";
+import { layer, Studio, stages, type Site } from "./studio/Studio";
 import { useJson } from "./data";
 import { Showcase, type ShowcaseData } from "./Showcase";
-import {
-  CAST,
-  Character,
-  Spark,
-  useInView,
-  type CastId,
-  type Tone,
-} from "./Cast";
+import { CAST, Character, Spark, useInView, type CastId } from "./Cast";
 
 interface Health {
   version: string;
@@ -90,59 +79,46 @@ const crew: { id: CastId; role: string; body: string; meta: string }[] = [
   {
     id: "concept",
     role: "질문과 문서",
-    body: "대화로 만들기 페이지에서 질문을 하나씩 던져 컨셉 카드를 채우고, 정리되면 prd.md와 design.md 초안을 씁니다. 도구 없이 대답만 하고, 제작 요청은 직접 보내지 않습니다.",
+    body: "질문을 하나씩 건네며 필요한 기능과 분위기를 정리하고 요구사항과 디자인 문서의 초안을 씁니다.",
     meta: "claude -p · 도구 없음",
   },
   {
     id: "broker",
     role: "순서와 기록",
-    body: "요청을 큐에 넣고 자리가 나면 Herdr workspace를 만들어 PM을 띄웁니다. 태스크를 하나씩 배정하고 모든 상태를 JSON으로 남깁니다. 결과가 불분명한 작업은 다시 보내지 않고 멈춥니다.",
+    body: "요청 순서를 관리하고 작업 공간을 준비합니다. 각 프로젝트의 진행 상황을 기록해요.",
     meta: "로컬 프로그램 · 동시 2개",
   },
   {
     id: "pm",
     role: "기획부터 구현까지",
-    body: "프로젝트마다 한 명이 방향, 첫 화면, 전체 페이지를 차례로 직접 만듭니다. look.py로 데스크톱과 휴대폰 화면을 찍어 보고 스스로 고칩니다.",
+    body: "프로젝트마다 한 명이 디자인 방향을 잡고 페이지를 구현합니다. 데스크톱과 휴대폰에서 화면을 확인하고 다듬습니다.",
     meta: "Opus 5.5 · effort high",
   },
   {
     id: "image",
     role: "사진과 그림",
-    body: "PM이 정한 프롬프트와 저장 경로를 받아 Higgsfield MCP로 이미지를 동시에 여러 장 만듭니다. 디자인과 카피는 건드리지 않습니다.",
+    body: "PM이 정한 디자인에 어울리는 사진과 일러스트를 만듭니다. 여러 장이 필요하면 동시에 작업합니다.",
     meta: "Higgsfield MCP · PM이 호출",
   },
   {
     id: "seo",
     role: "검색과 공유",
-    body: "전체 페이지 단계에서 PM이 부르면 title, description, Open Graph, JSON-LD, robots.txt를 입력 문서의 사실만으로 넣습니다. 본문의 제목 구조나 alt 문제는 고치지 않고 PM에게 돌려줍니다.",
+    body: "검색 결과와 공유 화면에 표시할 제목과 설명을 작성합니다. 본문의 제목이나 이미지 설명에 문제가 있으면 PM에게 알립니다.",
     meta: "서브에이전트 · reports/seo.md",
   },
   {
     id: "security",
     role: "노출과 외부 요청",
-    body: "SEO 에이전트와 함께 불려 소스와 미리보기를 읽기만 하면서 비밀값, 열리면 안 되는 파일, 외부 요청, 폼 전송처를 점검합니다. 높음·중간 항목은 PM이 납품 화면을 찍기 전에 고칩니다.",
+    body: "페이지에서 민감한 정보나 비공개 파일이 노출되는지 살펴보고, 입력한 내용이 어디로 전송되는지 확인합니다.",
     meta: "서브에이전트 · 읽기 전용 · reports/security.md",
   },
 ];
 
-// Industry examples: the chip fills the box with `text`, and the browser in
-// the hero draws a made-up site for it while the stages run.
-interface Site {
-  chip: string;
-  icon: ReactNode;
-  tone: Tone;
-  hint: string;
-  text: string;
-  name: string;
-  slug: string;
-  tagline: string;
-  menu: string[];
-  cta: string;
-}
+// These are examples only. Nothing leaves the input until the user continues.
 const sites: Site[] = [
   {
     chip: "카페·빵집",
-    icon: <Coffee className="icon" aria-hidden />,
+    image: layer("bakery"),
     tone: "yellow",
     hint: "망원동 빵집 '온기' 홈페이지 만들어 줘",
     text: "망원동 동네 빵집 '온기'. 오늘 구운 빵 목록과 홀케이크 예약을 받는 따뜻한 느낌의 홈페이지",
@@ -154,7 +130,7 @@ const sites: Site[] = [
   },
   {
     chip: "꽃집·공방",
-    icon: <Flower2 className="icon" aria-hidden />,
+    image: layer("florist"),
     tone: "coral",
     hint: "연남동 꽃집 '바람결' 홈페이지 만들어 줘",
     text: "연남동 꽃집 '바람결'. 꽃 정기 구독과 원데이 클래스 신청을 받고 작업 사진을 보여 주는 홈페이지",
@@ -166,7 +142,7 @@ const sites: Site[] = [
   },
   {
     chip: "필라테스",
-    icon: <PersonStanding className="icon" aria-hidden />,
+    image: layer("pilates"),
     tone: "sage",
     hint: "역삼동 필라테스 '숨' 홈페이지 만들어 줘",
     text: "역삼동 1:1 필라테스 '숨'. 강사 소개와 수업 종류, 체험 수업 신청 폼이 있는 차분한 홈페이지",
@@ -178,7 +154,7 @@ const sites: Site[] = [
   },
   {
     chip: "치과·클리닉",
-    icon: <Stethoscope className="icon" aria-hidden />,
+    image: layer("dental"),
     tone: "blue",
     hint: "강남 치과 '바른이' 홈페이지 만들어 줘",
     text: "강남 치과 '바른이'. 진료 과목과 의료진 소개, 비급여 가격 안내, 예약 문의를 받는 신뢰감 있는 홈페이지",
@@ -190,7 +166,7 @@ const sites: Site[] = [
   },
   {
     chip: "정비소",
-    icon: <Wrench className="icon" aria-hidden />,
+    image: layer("motors"),
     tone: "coral",
     hint: "수원 정비소 '단단모터스' 홈페이지 만들어 줘",
     text: "수원 자동차 정비소 '단단모터스'. 정비 항목별 예상 비용과 방문 예약을 받는 믿음직한 홈페이지",
@@ -202,46 +178,92 @@ const sites: Site[] = [
   },
   {
     chip: "스튜디오",
-    icon: <Camera className="icon" aria-hidden />,
+    image: layer("studio"),
     tone: "violet",
     hint: "사진작가 '빛결' 포트폴리오 만들어 줘",
     text: "웨딩·프로필 사진작가 '빛결'의 포트폴리오. 작품 12점 갤러리와 촬영 상품, 촬영 문의 폼이 있는 홈페이지",
-    name: "빛결",
+    name: "빛결 스튜디오",
     slug: "bitgyeol-studio",
-    tagline: "웨딩·프로필 포트폴리오",
+    tagline: "당신만의 빛을 담아요",
     menu: ["작품", "촬영 상품", "문의"],
     cta: "촬영 문의",
   },
 ];
 
-function Header(props: { canRequest: boolean }) {
+function Brand() {
   return (
-    <header className="lp-bar">
+    <span className="lp-brand">
+      <Character id="concept" className="lp-logo" />
+      Homepage Broker
+    </span>
+  );
+}
+
+function Header(props: { canRequest: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    function close(ev: Event) {
+      if (!header.current?.contains(ev.target as Node)) setExpanded(false);
+    }
+    function escape(ev: globalThis.KeyboardEvent) {
+      if (ev.key === "Escape") {
+        setExpanded(false);
+        menu.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+  return (
+    <header className="lp-bar" ref={header}>
       <div className="lp-wrap lp-bar-in">
-        <a className="lp-brand" href="/">
-          <span className="lp-mark" aria-hidden>
-            <i />
-            <i />
-          </span>
-          Homepage Broker
+        <a href="/" aria-label="Homepage Broker">
+          <Brand />
         </a>
-        <nav className="lp-nav" aria-label="랜딩 페이지 구역">
-          <a href="#team">팀</a>
+        <button
+          className="lp-menu"
+          type="button"
+          ref={menu}
+          aria-label="메뉴"
+          aria-controls="lp-nav"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? <X aria-hidden /> : <Menu aria-hidden />}
+        </button>
+        <nav
+          id="lp-nav"
+          className="lp-nav"
+          aria-label="랜딩 페이지 구역"
+          data-expanded={expanded || undefined}
+          onClick={() => setExpanded(false)}
+        >
+          <a href="#studio">스튜디오</a>
+          <a href="#team">에이전트 팀</a>
           <a href="#flow">진행 방식</a>
           <a href="#showcase">제작 사례</a>
-          <a href="#watch">지켜보기</a>
+          <a href="#watch">제작 현황</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div className="lp-bar-actions">
           <a className="lp-btn lp-btn-sm" href="/dashboard">
-            대시보드
+            <LayoutDashboard className="icon" aria-hidden /> 대시보드
           </a>
           {props.canRequest && (
             <a
-              className="lp-btn lp-btn-sm lp-btn-coral lp-bar-request"
+              className="lp-btn lp-btn-sm lp-btn-primary lp-bar-request"
               href="/dashboard#/request"
             >
-              제작 요청
+              제작 요청 <ArrowUpRight className="icon" aria-hidden />
             </a>
           )}
         </div>
@@ -284,7 +306,7 @@ function usePlaceholder(on: boolean) {
     const t = setInterval(() => setI((n) => (n + 1) % sites.length), 3600);
     return () => clearInterval(t);
   }, [on]);
-  return `예) ${sites[i].hint}`;
+  return `예를 들어, ${sites[i].hint}`;
 }
 
 function Ask(props: {
@@ -292,9 +314,13 @@ function Ask(props: {
   setText: (v: string) => void;
   box: RefObject<HTMLTextAreaElement | null>;
   readOnly: boolean;
+  onExample: () => void;
+  motion: boolean;
 }) {
   const [note, setNote] = useState<string | null>(null);
-  const placeholder = usePlaceholder(!props.readOnly && !props.text);
+  const placeholder = usePlaceholder(
+    props.motion && !props.readOnly && !props.text,
+  );
   const value = props.text.trim();
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -326,11 +352,11 @@ function Ask(props: {
         만들고 싶은 홈페이지를 한 줄로 적기
       </label>
       <div className="lp-ask-box">
-        <PencilLine className="icon lp-ask-pen" aria-hidden />
         <textarea
           id="lp-ask-text"
           ref={props.box}
-          rows={1}
+          rows={2}
+          aria-describedby="lp-ask-note"
           maxLength={MAX_TEXT}
           value={props.text}
           disabled={props.readOnly}
@@ -345,226 +371,118 @@ function Ask(props: {
           }}
           onKeyDown={onKey}
         />
-        {props.readOnly ? (
-          <a className="lp-btn lp-btn-coral lp-ask-send" href="/dashboard">
-            대시보드 열기
-          </a>
-        ) : (
-          <button
-            type="submit"
-            className="lp-btn lp-btn-coral lp-ask-send"
-            disabled={!value}
-          >
-            대화로 이어 쓰기 <Sparkles className="icon icon-sm" aria-hidden />
-          </button>
-        )}
+        <div className="lp-ask-actions">
+          {props.readOnly ? (
+            <a className="lp-btn lp-btn-primary" href="/dashboard">
+              대시보드 열기
+            </a>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="lp-example"
+                onClick={props.onExample}
+              >
+                <Dices className="icon" aria-hidden />{" "}
+                {value ? "다른 예시" : "예시 넣기"}
+              </button>
+              <span className="lp-input-hint">
+                {value
+                  ? `${props.text.length.toLocaleString("ko-KR")} / 2,000`
+                  : "Shift + Enter 줄바꿈"}
+              </span>
+              <button
+                type="submit"
+                className="lp-btn lp-btn-primary lp-ask-send"
+                disabled={!value}
+              >
+                대화로 이어 쓰기 <ArrowRight className="icon" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      <p className="lp-ask-note" role={note ? "alert" : undefined}>
+      <p
+        id="lp-ask-note"
+        className={note || props.readOnly ? "lp-ask-note" : "lp-sr"}
+        role={note ? "alert" : undefined}
+      >
         {note ??
           (props.readOnly
-            ? "이 브로커는 읽기 전용 모드라 제작 요청을 받지 않습니다. 제작 현황은 대시보드에서 볼 수 있습니다."
-            : "Enter로 대화로 만들기 입력칸에 옮겨 적고, 보내기는 그 페이지에서 직접 누릅니다. 줄바꿈은 Shift+Enter.")}
+            ? "읽기 전용입니다. 업종을 선택하면 스튜디오에서 예시를 볼 수 있습니다."
+            : "Enter로 대화 입력칸에 옮깁니다. 전송은 대화창에서 직접 누릅니다. Shift+Enter로 줄을 바꿉니다.")}
       </p>
     </form>
   );
 }
 
-// The PM's stages, drawn as the four visor bots. They take turns while the
-// hero is on screen; with reduced motion the row rests on the finished state.
-const stages: {
-  id: CastId;
-  doing: string;
-  done: string;
-  tile: ReactNode;
-}[] = [
-  {
-    id: "direction",
-    doing: "색과 글꼴 고르는 중",
-    done: "방향 정리 끝",
-    tile: <Palette className="icon" aria-hidden />,
-  },
-  {
-    id: "first-screen",
-    doing: "히어로 쓰는 중",
-    done: "첫 화면 완성",
-    tile: <LayoutPanelTop className="icon" aria-hidden />,
-  },
-  {
-    id: "look",
-    doing: "1440·390 찍는 중",
-    done: "검수 통과",
-    tile: <ScanSearch className="icon" aria-hidden />,
-  },
-  {
-    id: "build-out",
-    doing: "섹션 채우는 중",
-    done: "final 촬영 끝",
-    tile: <MonitorCheck className="icon" aria-hidden />,
-  },
-];
-const DONE = stages.length;
-
-function useStage(ref: RefObject<HTMLElement | null>, motion: boolean) {
+// A single speech bubble travels along the row of four PM stages.
+function Pipeline({ motion }: { motion: boolean }) {
+  const ref = useRef<HTMLOListElement>(null);
   const seen = useInView(ref);
   const [tick, setTick] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
   useEffect(() => {
-    if (!motion || !seen) return;
+    if (!motion || !seen || hover !== null) return;
     const t = setInterval(() => {
-      if (!document.hidden) setTick((n) => (n + 1) % (DONE + 2));
-    }, 2200);
+      if (!document.hidden) setTick((n) => (n + 1) % (stages.length + 1));
+    }, 2600);
     return () => clearInterval(t);
-  }, [motion, seen]);
-  return motion ? Math.min(tick, DONE) : DONE;
-}
-
-function Pipeline(props: { site: Site; motion: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const stage = useStage(ref, props.motion);
+  }, [motion, seen, hover]);
+  const stage = hover ?? (motion ? tick : stages.length);
   return (
-    <div className="lp-pipe" ref={ref}>
-      <ol className="lp-pipe-stages" aria-label="Claude PM의 작업 단계">
-        {stages.map((s, i) => {
-          const state = stage > i ? "done" : stage === i ? "doing" : "wait";
-          return (
-            <li
-              key={s.id}
-              className="lp-pipe-stage"
-              data-state={state}
-              data-tone={CAST[s.id].tone}
-            >
-              <span className="lp-pipe-bubble" aria-hidden>
-                {state === "done" ? (
-                  <>
-                    {s.done} <Check className="icon icon-sm" />
-                  </>
-                ) : state === "doing" ? (
-                  <>
-                    {s.doing}
-                    <span className="lp-typing">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </>
-                ) : (
-                  "차례 대기"
-                )}
-              </span>
-              <span className="lp-pipe-fig">
-                <Character
-                  id={s.id}
-                  active={state === "doing"}
-                  mood={stage === DONE ? "happy" : undefined}
-                  delay={i * 0.4}
-                />
-              </span>
-              <span className="lp-pipe-link" data-state={state} aria-hidden>
-                <span className="lp-pipe-tile">{s.tile}</span>
-              </span>
-              <span className="lp-pipe-label">{CAST[s.id].name}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="lp-pipe-status" aria-hidden>
-        {stage === DONE
-          ? "네 단계 끝 · 검토 대기"
-          : `${CAST[stages[stage].id].name} · ${stages[stage].doing}`}
-      </p>
-      <Mock site={props.site} stage={stage} />
-    </div>
-  );
-}
-
-// A made-up site for the picked example, filled in as the stages pass.
-function Mock(props: { site: Site; stage: number }) {
-  const { site, stage } = props;
-  const on = (v: boolean) => (v ? "" : undefined);
-  return (
-    <div className="lp-mock" data-tone={site.tone} aria-hidden>
-      <div className="lp-mock-bar">
-        <span className="lp-mock-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="lp-mock-url mono">localhost · {site.slug}</span>
-        <span className="lp-mock-ready" data-on={on(stage === DONE)}>
-          <Check className="icon icon-xs" />
-          검토 대기
-        </span>
-      </div>
-      <div className="lp-mock-page">
-        <div className="lp-mock-nav" data-on={on(stage >= 1)}>
-          <b>{site.name}</b>
-          <span>
-            {site.menu.map((m) => (
-              <span key={m}>{m}</span>
-            ))}
-          </span>
-        </div>
-        <div className="lp-mock-hero" data-on={on(stage >= 1)}>
-          <span className="lp-mock-copy">
-            <b>{site.name}</b>
-            <span>{site.tagline}</span>
-            <i>{site.cta} ›</i>
-          </span>
-          <span className="lp-mock-art">{site.icon}</span>
-        </div>
-        <div className="lp-mock-cards" data-on={on(stage >= 3)}>
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="lp-mock-foot" data-on={on(stage >= 3)} />
-        <span className="lp-mock-swatch" data-on={on(stage === 0)}>
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="lp-mock-scan" data-on={on(stage === 2)}>
-          <b>1440 ✓</b>
-          <b>390 ✓</b>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function Chips(props: {
-  pick: number;
-  onPick: (i: number) => void;
-  readOnly: boolean;
-}) {
-  return (
-    <div id="examples" className="lp-chips-wrap">
-      <div className="lp-chips" role="group" aria-label="업종 예시">
-        {sites.map((s, i) => (
-          <button
-            key={s.chip}
-            type="button"
-            className="lp-chip"
-            data-tone={s.tone}
-            aria-pressed={props.pick === i}
-            onClick={() => props.onPick(i)}
+    <ol
+      ref={ref}
+      className="lp-pipe lp-pipe-stages"
+      aria-label="Claude PM의 작업 단계"
+      onMouseLeave={() => setHover(null)}
+    >
+      {stages.map(({ id, doing }, i) => {
+        const active = i === stage;
+        return (
+          <li
+            key={id}
+            className="lp-pipe-stage"
+            data-state={active ? "doing" : stage > i ? "done" : "wait"}
+            data-tone={CAST[id].tone}
+            onMouseEnter={() => setHover(i)}
           >
-            {s.icon}
-            {s.chip}
-          </button>
-        ))}
+            <span className="lp-sr">{CAST[id].name}</span>
+            <span className="lp-pipe-bubble" aria-hidden>
+              {doing}
+            </span>
+            <Character
+              id={id}
+              active={active}
+              mood={stage === stages.length ? "happy" : undefined}
+              delay={i * 0.53}
+            />
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Sky() {
+  return (
+    <div className="lp-sky" aria-hidden>
+      <img className="lp-cloud" src={layer("cloud")} alt="" />
+      <img className="lp-wisp" src={layer("wisp")} alt="" />
+      <img className="lp-star lp-star-a" src={layer("star")} alt="" />
+      <img className="lp-star lp-star-b" src={layer("star")} alt="" />
+      <img className="lp-heart" src={layer("heart")} alt="" />
+      <div className="lp-plane">
+        <svg viewBox="0 0 190 96" fill="none">
+          <path d="M2 92 Q68 96 85 55 C100 12 33 47 77 59 Q112 68 160 18" />
+        </svg>
+        <img src={layer("plane")} alt="" />
       </div>
-      <p className="lp-chips-note">
-        {props.readOnly
-          ? "업종을 누르면 위 미리보기 그림이 바뀝니다."
-          : "업종을 누르면 예시 문장이 입력칸에 들어갑니다. 가게 이름과 꼭 넣을 내용만 바꿔 쓰면 됩니다."}
-      </p>
     </div>
   );
 }
 
 function Hero(props: {
-  data: ShowcaseData | null;
-  error: string | null;
   text: string;
   setText: (v: string) => void;
   box: RefObject<HTMLTextAreaElement | null>;
@@ -575,35 +493,44 @@ function Hero(props: {
 }) {
   return (
     <section className="lp-hero" aria-labelledby="lp-hero-title">
+      <Sky />
       <div className="lp-wrap lp-hero-in">
-        <p className="lp-badge">
-          <Sparkles className="icon icon-sm" aria-hidden />
-          Herdr에서 일하는 로컬 AI 제작 팀
-        </p>
         <h1 id="lp-hero-title" className="lp-h1">
-          한 줄만 적으세요,
-          <br />
-          나머지는 <mark>에이전트 팀</mark>이!
-          <Spark className="lp-h1-spark" />
+          어떤 <mark>홈페이지</mark>를<span> 만들까요?</span>
         </h1>
         <p className="lp-lead">
-          <b>상담 에이전트</b>가 질문으로 문서를 정리하고, <b>Claude PM</b>이
-          방향부터 전체 페이지까지 만듭니다. <b>SEO·보안 에이전트</b>의 점검을
-          거쳐 localhost 미리보기로 넘깁니다.
+          아이디어를 한 줄로 적어 주세요.{" "}
+          <span>AI 에이전트 팀이 기획부터 제작까지 함께해요.</span>
         </p>
+        <Pipeline motion={props.motion} />
         <Ask
           text={props.text}
           setText={props.setText}
           box={props.box}
           readOnly={props.readOnly}
+          motion={props.motion}
+          onExample={() => props.onPick((props.pick + 1) % sites.length)}
         />
-        <LiveLine data={props.data} error={props.error} />
-        <Pipeline site={sites[props.pick]} motion={props.motion} />
-        <Chips
-          pick={props.pick}
-          onPick={props.onPick}
-          readOnly={props.readOnly}
-        />
+        <div
+          id="examples"
+          className="lp-chips"
+          role="group"
+          aria-label="업종 예시"
+        >
+          {sites.map((s, i) => (
+            <button
+              key={s.chip}
+              type="button"
+              className="lp-chip"
+              data-tone={s.tone}
+              aria-pressed={props.pick === i}
+              onClick={() => props.onPick(i)}
+            >
+              <img src={s.image} alt="" />
+              {s.chip}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -625,10 +552,8 @@ function Team() {
   return (
     <section id="team" className="lp-section" aria-labelledby="lp-team-title">
       <div className="lp-wrap">
-        <Head id="lp-team-title" title="요청 하나에 여섯이 손발을 맞춥니다">
-          상담과 제작, 점검은 Claude가, 순서와 기록은 브로커가 맡습니다.
-          프로젝트마다 PM은 한 명이고, 이미지·SEO·보안 에이전트는 PM이 필요할 때
-          부르는 서브에이전트입니다.
+        <Head id="lp-team-title" title="에이전트 팀을 소개합니다">
+          상담부터 최종 점검까지, 여섯 역할이 한 팀으로 움직입니다.
         </Head>
         <ul className="lp-team">
           {crew.map((c, i) => (
@@ -741,36 +666,31 @@ function Flow() {
   );
 }
 
-const watch: { icon: ReactNode; tone: Tone; title: string; body: string }[] = [
+const watch = [
   {
-    icon: <SquareTerminal className="icon" aria-hidden />,
-    tone: "coral",
+    icon: terminalIcon,
     title: "터미널 미러",
-    body: "PM이 일하는 Herdr pane 화면을 읽기 전용으로 비춥니다. 브라우저에서 pane으로 입력을 보내지 않습니다.",
+    body: "PM의 터미널 화면을 읽기 전용으로 보여 줍니다. 작업 중인 명령과 출력을 그대로 확인하세요.",
   },
   {
-    icon: <Images className="icon" aria-hidden />,
-    tone: "sage",
+    icon: screensIcon,
     title: "진행 단계와 스크린샷",
-    body: "세 단계의 진행 막대, look 회차별 데스크톱·휴대폰 화면과 판정 메모, 활동 기록을 프로젝트마다 모아 봅니다.",
+    body: "회차별로 데스크톱과 휴대폰 화면을 비교하고, 각 단계의 검수 메모와 작업 기록을 확인하세요.",
   },
   {
-    icon: <Timer className="icon" aria-hidden />,
-    tone: "yellow",
+    icon: alertIcon,
     title: "응답 없음 감지",
-    body: "PM이 태스크를 맡은 채 정해진 시간(기본 5분) 동안 상태가 바뀌지 않으면 경고를 띄우고 Herdr 알림을 한 번 보냅니다. 업무 상태는 바꾸지 않습니다.",
+    body: "진행 중인 작업에서 PM의 응답이 기본 5분 동안 없으면 Herdr가 한 번 알려 줍니다. 작업 상태는 그대로 유지됩니다.",
   },
   {
-    icon: <Workflow className="icon" aria-hidden />,
-    tone: "violet",
+    icon: structureIcon,
     title: "구조도",
-    body: "브라우저에서 웹 서버, 브로커, Herdr 세션, PM pane까지 요청이 지나는 길과 지금 상태를 한 화면에 그립니다.",
+    body: "웹 서버에서 브로커를 거쳐 PM의 작업 창까지, 요청이 이동하는 경로와 연결 상태를 한눈에 봅니다.",
   },
   {
-    icon: <CirclePause className="icon" aria-hidden />,
-    tone: "blue",
-    title: "확인 없이 다시 보내지 않습니다",
-    body: "결과가 불분명한 외부 작업은 자동으로 재전송하지 않고 프로젝트를 일시정지합니다. 브로커가 재시작되어도 작업 재개를 직접 눌러야 이어집니다.",
+    icon: pauseIcon,
+    title: "확인 후 작업 재개",
+    body: "외부 요청이 접수됐는지 불분명하면 중복 전송을 막기 위해 작업을 멈춥니다. 확인 후 직접 재개할 수 있습니다.",
   },
 ];
 
@@ -779,33 +699,40 @@ function Watch() {
     <section id="watch" className="lp-section" aria-labelledby="lp-watch-title">
       <div className="lp-wrap">
         <Head id="lp-watch-title" title="맡겨 둔 동안에도 과정이 보입니다">
-          보는 화면과 바꾸는 명령이 나뉘어 있어, 지켜보는 동안 작업을 건드리지
-          않습니다.
+          대시보드에서 에이전트가 맡은 일과 실제 화면이 바뀌는 과정을
+          지켜보세요.
         </Head>
         <ul className="lp-watch">
           {watch.map((w) => (
-            <li
-              key={w.title}
-              className="lp-watch-item lp-reveal"
-              data-tone={w.tone}
-            >
-              <span className="lp-watch-icon">{w.icon}</span>
+            <li key={w.title} className="lp-watch-item lp-reveal">
+              <img
+                className="lp-watch-icon"
+                src={w.icon}
+                alt=""
+                width="72"
+                height="72"
+              />
               <h3 className="lp-h4">{w.title}</h3>
               <p className="lp-body">{w.body}</p>
             </li>
           ))}
           <li className="lp-reveal">
-            <a className="lp-watch-cta" href="/dashboard">
-              <span className="lp-watch-cta-title">
-                지금 돌아가는 프로젝트를 바로 봅니다
-              </span>
+            <a className="lp-watch-item lp-watch-cta" href="/dashboard">
+              <img
+                className="lp-watch-icon"
+                src={studioIcon}
+                alt=""
+                width="72"
+                height="72"
+              />
+              <h3 className="lp-h4">제작 스튜디오</h3>
+              <p className="lp-body">
+                담당 캐릭터가 작업에 맞춰 움직입니다. 검토 대기 중인
+                프로젝트에서는 작업 기록도 다시 볼 수 있어요.
+              </p>
               <span className="lp-watch-cta-go">
                 대시보드 열기{" "}
                 <ArrowRight className="icon icon-sm" aria-hidden />
-              </span>
-              <span className="lp-watch-cta-cast" aria-hidden>
-                <Character id="pm" />
-                <Character id="look" delay={0.5} />
               </span>
             </a>
           </li>
@@ -850,7 +777,7 @@ const faq: { q: string; a: string }[] = [
   },
   {
     q: "그림 속 캐릭터는 실제 에이전트인가요?",
-    a: "알약·네모·공·세모 캐릭터는 상담 에이전트, 브로커, Claude PM, 이미지 서브에이전트이고, 차트 팻말을 든 하늘색 로봇과 방패를 든 파란 로봇은 SEO·보안 서브에이전트입니다. 붓·연필·돋보기·로켓을 든 로봇 넷은 PM 한 명이 거치는 단계(방향, 첫 화면, 검수, 전체 페이지)를 그린 것으로, 따로 실행되는 에이전트가 아닙니다.",
+    a: "보라색 구름은 상담, 초록색 새싹은 브로커, 주황색 별은 Claude PM, 노란 고양이는 이미지 제작을 맡아요. 차트를 든 하늘색 꽃과 방패를 든 파란 곰은 SEO와 보안을 점검합니다. 붓·연필·돋보기·로켓을 든 네 캐릭터는 PM 한 명이 차례로 진행하는 작업 단계를 보여 줍니다. 대시보드의 제작 스튜디오에서는 PM이 맡은 여러 역할과 진행 보고를 각 캐릭터의 동작으로 구분합니다.",
   },
 ];
 
@@ -899,6 +826,7 @@ function Closing(props: { onStart: () => void; readOnly: boolean }) {
     <section className="lp-close" aria-labelledby="lp-close-title">
       <div className="lp-wrap">
         <div className="lp-close-band lp-reveal">
+          <img className="lp-rainbow" src={layer("rainbow")} alt="" />
           <h2 id="lp-close-title" className="lp-close-title">
             오늘 만들 홈페이지,
             <br />
@@ -916,13 +844,13 @@ function Closing(props: { onStart: () => void; readOnly: boolean }) {
             ))}
           </div>
           {props.readOnly ? (
-            <a className="lp-btn lp-btn-coral lp-btn-lg" href="/dashboard">
+            <a className="lp-btn lp-btn-primary lp-btn-lg" href="/dashboard">
               대시보드 열기 <ArrowRight className="icon" aria-hidden />
             </a>
           ) : (
             <button
               type="button"
-              className="lp-btn lp-btn-coral lp-btn-lg"
+              className="lp-btn lp-btn-primary lp-btn-lg"
               onClick={props.onStart}
             >
               첫 문장 쓰러 가기 <Sparkles className="icon" aria-hidden />
@@ -939,11 +867,7 @@ function Footer(props: { version?: string }) {
     <footer className="lp-foot">
       <div className="lp-wrap lp-foot-in">
         <p className="lp-foot-brand">
-          <span className="lp-mark lp-mark-sm" aria-hidden>
-            <i />
-            <i />
-          </span>
-          <b>Homepage Broker</b>
+          <Brand />
           {props.version && <span className="num"> v{props.version}</span>}
           <span className="muted">
             {" "}
@@ -972,9 +896,15 @@ export function Landing() {
   const readOnly = health.data?.read_only === true;
   const motion = useMotion();
   const [text, setText] = useState("");
-  const [pick, setPick] = useState(1);
+  const [pick, setPick] = useState(-1);
   const box = useRef<HTMLTextAreaElement>(null);
   useReveal();
+  // The initial fragment can be resolved before React mounts the sections.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id && !window.scrollY)
+      document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
+  }, []);
   // Chips and the closing button bring the reader back to the box.
   function toBox(fill?: string) {
     if (fill !== undefined) setText(fill);
@@ -985,14 +915,13 @@ export function Landing() {
   function onPick(i: number) {
     setPick(i);
     if (!readOnly) toBox(sites[i].text);
+    else document.getElementById("studio")?.scrollIntoView();
   }
   return (
     <>
       <Header canRequest={canRequest} />
       <main id="main" tabIndex={-1}>
         <Hero
-          data={showcase.data}
-          error={showcase.error}
           text={text}
           setText={setText}
           box={box}
@@ -1001,6 +930,12 @@ export function Landing() {
           onPick={onPick}
           motion={motion}
         />
+        <Studio
+          selected={pick >= 0}
+          site={sites[pick < 0 ? sites.length - 1 : pick]}
+          motion={motion}
+        />
+        <LiveLine data={showcase.data} error={showcase.error} />
         <Team />
         <Flow />
         <Showcase

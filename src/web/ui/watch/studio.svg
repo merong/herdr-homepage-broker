@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>제작 스튜디오</title>
+  <defs>
+    <linearGradient id="body" x2=".27" y2="1"><stop stop-color="#9faafa"/><stop offset="1" stop-color="#4f60d7"/></linearGradient>
+    <linearGradient id="top" x2=".2" y2="1"><stop stop-color="#52679f"/><stop offset="1" stop-color="#212f65"/></linearGradient>
+    <radialGradient id="gold" cx=".38" cy=".12" r=".84"><stop stop-color="#ffed9c"/><stop offset=".53" stop-color="#ffc242"/><stop offset="1" stop-color="#ff832a"/></radialGradient>
+    <path id="star" d="M64 42q4-7 9 0l5 9 10 2q7 2 2 8l-7 8 1 10q1 8-6 5l-10-4-9 4q-8 3-6-6l1-10-7-7q-5-7 3-8l9-2Z"/>
+  </defs>
+  <ellipse cx="49" cy="85" rx="37" ry="4" fill="#40548b" opacity=".12"/>
+  <rect x="9" y="35" width="68" height="46" rx="10" fill="#384cae"/>
+  <rect x="9" y="31" width="68" height="47" rx="9" fill="url(#body)"/>
+  <path d="M9 31h68v13H9z" fill="url(#top)"/>
+  <path d="M15 31h11l8 13H23zm23 0h11l8 13H46zm23 0h11l5 8v5h-8z" fill="#fff"/>
+  <g transform="rotate(-15 10 32)">
+    <rect x="9" y="17" width="68" height="14" rx="4" fill="url(#top)"/>
+    <path d="M23 17h11l-8 14H15zm23 0h11l-8 14H38zm23 0h8v5l-5 9H61z" fill="#fbfaff"/>
+  </g>
+  <path d="M22 56h16m-16 10h12" stroke="#e6edff" stroke-width="4" stroke-linecap="round"/>
+  <use href="#star" fill="#da6122" y="2"/>
+  <use href="#star" fill="url(#gold)"/>
+  <ellipse cx="61" cy="62" rx="2.5" ry="3.5" fill="#562c24"/><ellipse cx="75" cy="62" rx="2.5" ry="3.5" fill="#562c24"/>
+  <path d="M65 66q3 4 6 0" stroke="#562c24" stroke-linecap="round" stroke-width="2.2"/>
+</svg>

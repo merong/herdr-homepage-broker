@@ -523,6 +523,22 @@
               "tasks": {
                 "type": "array"
               },
+              "active_roles": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "pm",
+                    "developer",
+                    "designer",
+                    "image",
+                    "look",
+                    "seo",
+                    "security"
+                  ]
+                },
+                "uniqueItems": true,
+                "maxItems": 7
+              },
               "result": {
                 "type": "string",
                 "minLength": 1,

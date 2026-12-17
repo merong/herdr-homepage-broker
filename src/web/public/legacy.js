@@ -5,6 +5,8 @@
   const hash = location.hash;
   const own = [
     "#main",
+    "#studio",
+    "#ask",
     "#team",
     "#examples",
     "#showcase",

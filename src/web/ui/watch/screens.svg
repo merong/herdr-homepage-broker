@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>진행 단계와 스크린샷</title>
+  <defs>
+    <linearGradient id="frame" x2=".35" y2="1"><stop stop-color="#c9ffea"/><stop offset="1" stop-color="#42c9ae"/></linearGradient>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7fc5ff"/><stop offset="1" stop-color="#d2eeff"/></linearGradient>
+    <linearGradient id="hill" x2=".85" y2="1"><stop stop-color="#4ae0b1"/><stop offset="1" stop-color="#159995"/></linearGradient>
+    <clipPath id="photo"><rect x="23" y="27" width="57" height="34" rx="6"/></clipPath>
+  </defs>
+  <ellipse cx="47" cy="85" rx="33" ry="4" fill="#40548b" opacity=".11"/>
+  <g transform="rotate(-12 42 42)">
+    <rect x="9" y="12" width="63" height="60" rx="11" fill="#339ca1"/>
+    <rect x="9" y="9" width="63" height="60" rx="11" fill="url(#frame)"/>
+    <path d="M13 26v-6q0-7 8-7h35" stroke="#eefff8" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(6 50 50)">
+    <rect x="16" y="23" width="71" height="58" rx="11" fill="#88b7cf"/>
+    <rect x="16" y="20" width="71" height="58" rx="11" fill="#fbfeff" stroke="#cfebed" stroke-width="1.4"/>
+    <g clip-path="url(#photo)">
+      <path d="M23 27h57v34H23z" fill="url(#sky)"/>
+      <circle cx="65" cy="37" r="6.5" fill="#ffcf50"/>
+      <path d="M19 60 36 43q4-5 9 0l21 22H20" fill="#66c4a1"/>
+      <path d="M39 63 57 46q5-5 10 0l17 14v7H39" fill="url(#hill)"/>
+      <path d="M23 49q12-2 26 3t31 6v6H23" fill="#98edb5"/>
+    </g>
+    <path d="M26 69h12m7 0h12" stroke="#28b497" stroke-width="5" stroke-linecap="round"/>
+    <path d="M64 69h12" stroke="#d3dfee" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <path d="m80 6 3.3 8.2L91 17l-7.7 3.2L80 28l-3.5-7.8L69 17l7.5-2.8z" fill="#ffc537"/>
+</svg>

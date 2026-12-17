@@ -1,5 +1,15 @@
 export const roles = ["pm", "developer", "designer"] as const;
 export type Role = (typeof roles)[number];
+// Display roles in a native PM's milestone report. These never grant an
+// assignment, create a worker, or change who can report for the task.
+export const workRoles = [
+  ...roles,
+  "image",
+  "look",
+  "seo",
+  "security",
+] as const;
+export type WorkRole = (typeof workRoles)[number];
 export type Status =
   | "queued"
   | "starting"
@@ -71,6 +81,7 @@ export interface Task {
     | "cancelled";
   attempt: number;
   assignment_id: string | null;
+  active_roles?: WorkRole[];
   result?: string;
   updated_at?: string;
   event_ids: Record<string, string>;

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/bundle.css" />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/chat.css" />
+    <link rel="stylesheet" href="/work.css" />
     <link rel="stylesheet" href="/ui/chat-kit.css" />
     <script src="/icons.js" defer></script>
     <script src="/ui/components.js" defer></script>
@@ -22,7 +23,7 @@
     <a class="skip" href="#content">본문으로 이동</a>
     <header class="toolbar app-toolbar">
       <a class="toolbar-brand" href="/" title="랜딩 페이지로"
-        >Homepage Broker</a
+        ><span id="brand-mascot" aria-hidden="true"></span>Homepage Broker</a
       >
       <span class="badge badge-muted badge-mono">homepage</span>
       <span class="toolbar-sep"></span>
@@ -57,6 +58,18 @@
       </button>
       <span class="toolbar-sep"></span>
       <button
+        id="theme-toggle"
+        class="icon-btn"
+        type="button"
+        aria-label="다크 모드"
+        title="다크 모드"
+        aria-pressed="false"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.7 13A9 9 0 0 1 11 3.3 9 9 0 1 0 20.7 13Z" />
+        </svg>
+      </button>
+      <button
         id="help-open"
         class="icon-btn"
         data-icon="help"
@@ -72,7 +85,17 @@
     </header>
     <div class="app-body">
       <aside class="app-sidebar" aria-label="프로젝트 목록">
-        <div class="sidebar-top">
+        <button
+          id="projects-toggle"
+          aria-expanded="false"
+          aria-controls="project-filters project-list"
+        >
+          프로젝트 목록
+          <svg class="icon icon-sm" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div class="sidebar-top" id="project-filters">
           <label class="search-field" for="search"
             ><span data-icon="search" class="icon-slot"></span
             ><input

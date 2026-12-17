@@ -68,6 +68,7 @@ export function diffEvents(
           title: t.title,
           status: t.status,
           result: t.result,
+          active_roles: t.active_roles,
         });
     }
     for (const q of r.questions) {

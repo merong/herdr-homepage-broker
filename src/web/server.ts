@@ -81,6 +81,9 @@ export function webSnapshot(s: Snapshot) {
         role: t.role,
         status: t.status,
         attempt: t.attempt,
+        active_roles: t.status === "running" ? t.active_roles : undefined,
+        media_active:
+          t.status === "running" && p.active_media_tasks.includes(t.task_id),
         depends_on: t.depends_on,
         writes: t.writes,
         result: t.result ?? null,
@@ -344,6 +347,8 @@ export class Dashboard {
       ["/dashboard", "dashboard.html", html],
       ["/legacy.js", "legacy.js", js],
       ["/landing.css", "landing.css", css],
+      ["/media/meeting.webm", "media/meeting.webm", "video/webm"],
+      ["/media/meeting.webp", "media/meeting.webp", "image/webp"],
       ["/theme.js", "theme.js", js],
       ["/icons.js", "icons.js", js],
       ["/app.js", "app.js", js],
@@ -353,6 +358,7 @@ export class Dashboard {
       ["/bundle.css", "bundle.css", css],
       ["/app.css", "app.css", css],
       ["/chat.css", "chat.css", css],
+      ["/work.css", "work.css", css],
       ["/ui/components.js", "ui/components.js", js],
       // The chat kit's Tailwind output, built with the bundle (kit.css).
       ["/ui/chat-kit.css", "ui/chat-kit.css", css],
@@ -536,7 +542,39 @@ export class Dashboard {
     }
     const asset = assets.get(route ?? "");
     if (asset) {
-      res.writeHead(200, { "Content-Type": asset.type });
+      const size = asset.body.length;
+      // The studio film is a single local asset. Browsers request a slice
+      // for metadata and seeking, even for short silent clips.
+      if (asset.type === "video/webm") {
+        res.setHeader("Accept-Ranges", "bytes");
+        const range = req.method === "GET" && req.headers.range;
+        const match = range && /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (match && (match[1] || match[2])) {
+          const start = match[1]
+            ? Number(match[1])
+            : Math.max(0, size - Number(match[2]));
+          const end =
+            match[1] && match[2]
+              ? Math.min(size - 1, Number(match[2]))
+              : size - 1;
+          if (start > end) {
+            res.writeHead(416, { "Content-Range": `bytes */${size}` });
+            res.end();
+            return;
+          }
+          res.writeHead(206, {
+            "Content-Type": asset.type,
+            "Content-Range": `bytes ${start}-${end}/${size}`,
+            "Content-Length": end - start + 1,
+          });
+          res.end(asset.body.subarray(start, end + 1));
+          return;
+        }
+      }
+      res.writeHead(200, {
+        "Content-Type": asset.type,
+        "Content-Length": size,
+      });
       res.end(req.method === "HEAD" ? undefined : asset.body);
       return;
     }

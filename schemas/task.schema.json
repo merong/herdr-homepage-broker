@@ -40,6 +40,22 @@
           "task_id": {
             "type": "string"
           },
+          "active_roles": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pm",
+                "developer",
+                "designer",
+                "image",
+                "look",
+                "seo",
+                "security"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 7
+          },
           "role": {
             "enum": [
               "pm",

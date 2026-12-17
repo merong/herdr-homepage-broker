@@ -125,6 +125,7 @@ export async function assignment(
               "progress (optional):",
               envelope(token, a.seq + 1, {
                 kind: "progress",
+                active_roles: ["pm"],
                 result: "REPLACE_WITH_ONE_LINE_FACT",
               }),
             ),
@@ -135,9 +136,10 @@ export async function assignment(
           ]
         : [
             json(
-              "progress (at each milestone):",
+              'progress (at each milestone): Replace active_roles with the FULL list still underway now. Use "pm" (planning), "designer" (visual direction), "developer" (implementation), "image" (image jobs), "look" (screen checks), "seo" and "security" (review). Report changes when jobs start and finish. For example ["image","developer"] while building with images in flight, ["seo","security"] during both reviews, [] if waiting. Do not list finished or planned work.',
               envelope(token, a.seq + 1, {
                 kind: "progress",
+                active_roles: [t.task_id === "direction" ? "designer" : t.role],
                 result: "REPLACE_WITH_ONE_LINE_FACT",
               }),
             ),

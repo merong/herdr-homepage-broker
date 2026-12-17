@@ -8,6 +8,8 @@ import { Structure } from "./Structure";
 import { Landing } from "./Landing";
 import { Concept } from "./Concept";
 import { Questions } from "./Questions";
+import { Character } from "./agents/Character";
+import { WorkStudio } from "./studio/WorkStudio";
 // Built by @tailwindcss/vite into ui/chat-kit.css (only dashboard.html links
 // it); in this IIFE build the CSS is extracted, never injected at runtime.
 import "./chat/ui/kit.css";
@@ -15,6 +17,7 @@ import "./chat/ui/kit.css";
 const components: Record<string, ComponentType<any>> = {
   TerminalThumb,
   StageBar,
+  WorkStudio,
   RunSummary,
   DetailSections,
   ShotStrip,
@@ -80,6 +83,10 @@ declare global {
   }
 }
 window.BrokerUI = { slot, begin, end };
+
+const mascot = document.getElementById("brand-mascot");
+if (mascot)
+  createRoot(mascot).render(createElement(Character, { role: "concept" }));
 
 // The landing page (`/`) has no plain-JS shell: it mounts itself here. The
 // static fallback inside #landing stays only when this bundle fails to load.

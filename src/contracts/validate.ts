@@ -1,5 +1,5 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { Command, Checkpoint, fail } from "./types.js";
+import { Command, Checkpoint, fail, workRoles } from "./types.js";
 export const ajv = new Ajv2020({ allErrors: true, strict: false });
 export const commandSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -50,6 +50,12 @@ const inputs = {
   properties: { prd: document, design: document },
 };
 const capability = { agent_id: string, token: string };
+export const activitySchema = {
+  type: "array",
+  items: { enum: workRoles },
+  uniqueItems: true,
+  maxItems: workRoles.length,
+};
 const payload = (required: string[], properties: Record<string, unknown>) => ({
   type: "object",
   additionalProperties: false,
@@ -103,6 +109,7 @@ export const payloadSchemas: Record<string, any> = {
         ],
       },
       tasks: { type: "array" },
+      active_roles: activitySchema,
       result: string,
       question_kind: {
         enum: ["execution_choice", "requirements_change", "terminal_action"],

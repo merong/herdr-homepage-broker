@@ -1,9 +1,9 @@
 import type { RoleId } from "../../../concept/catalog";
-import { Character } from "./huddle/Character";
+import { Character } from "../agents/Character";
 import { WASH } from "./huddle/roles";
 import { cn } from "./ui/utils";
 
-// A role's face (design-2 spec 3.1): motion-1's Character with crop="head"
+// A role's face (design-2 spec 3.1): the shared Character with crop="head"
 // cut into a circle on WASH[role] (var(--hud-wash-<role>), chat.css).
 //   idle     the plain face, blinking
 //   thinking a focused face, a three-dot bubble at the top right (28 px and

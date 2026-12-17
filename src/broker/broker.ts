@@ -491,6 +491,16 @@ export class Broker {
           herdr: r.herdr,
           preview: r.preview,
           tasks: r.tasks,
+          // Count only explicitly assigned, outstanding media work. No job
+          // identifiers, request arguments or provider results go to the UI.
+          active_media_tasks: r.media
+            .filter(
+              (j) =>
+                j.task_id &&
+                !j.poll_error &&
+                ["pending", "running"].includes(j.status),
+            )
+            .map((j) => j.task_id as string),
           agents: r.agents.map(({ token, ...a }) => a),
           operations: r.operations.map(({ request, ...o }) => o),
           stall: stallOf(r, this.stallMinutes),
@@ -1049,6 +1059,7 @@ export class Broker {
         if (!a.herdr.started) continue;
         if (t.attempt === 0 || t.status === "retrying") t.attempt++;
         t.assignment_id = randomUUID();
+        delete t.active_roles;
         t.status = "running";
         a.task_id = t.task_id;
         a.status = "working";

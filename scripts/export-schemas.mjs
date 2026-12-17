@@ -1,5 +1,8 @@
 import fs from "node:fs";
-import { fullCommandSchema } from "../dist/src/contracts/validate.js";
+import {
+  activitySchema,
+  fullCommandSchema,
+} from "../dist/src/contracts/validate.js";
 const common = {
   schema_version: { const: 1 },
   revision: { type: "integer", minimum: 1 },
@@ -105,6 +108,7 @@ const outputs = {
           ],
           properties: {
             task_id: { type: "string" },
+            active_roles: activitySchema,
             role: { enum: ["pm", "developer", "designer"] },
             status: {
               enum: [

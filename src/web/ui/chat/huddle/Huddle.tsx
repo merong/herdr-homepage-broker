@@ -15,9 +15,9 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type RefObject,
 } from "react";
-import { Character, HEAD_HEIGHT } from "./Character";
+import { useReducedMotion, useShown } from "../../motion";
+import { Character, headHeight } from "../../agents/Character";
 import {
   AGREE_AT,
   DEPTH,
@@ -91,50 +91,6 @@ const sameSnap = (a: Snap, b: Snap) =>
   a.members.join() === b.members.join() &&
   JSON.stringify(a.lines) === JSON.stringify(b.lines);
 
-function useReducedMotion(force?: boolean) {
-  const query = "(prefers-reduced-motion: reduce)";
-  const [sys, setSys] = useState(
-    () => typeof matchMedia === "function" && matchMedia(query).matches,
-  );
-  useEffect(() => {
-    if (typeof matchMedia !== "function") return;
-    const mq = matchMedia(query);
-    const on = () => setSys(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return force ?? sys;
-}
-
-// In view and the tab shown.
-function useShown(ref: RefObject<HTMLElement | null>) {
-  const [shown, setShown] = useState(
-    () => document.visibilityState !== "hidden",
-  );
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let inView = true;
-    let tab = document.visibilityState !== "hidden";
-    const update = () => setShown(inView && tab);
-    const io = new IntersectionObserver((es) => {
-      inView = es[es.length - 1].isIntersecting;
-      update();
-    });
-    io.observe(el);
-    const onVis = () => {
-      tab = document.visibilityState !== "hidden";
-      update();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      io.disconnect();
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [ref]);
-  return shown;
-}
-
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const NONE: readonly string[] = [];
 
@@ -144,7 +100,7 @@ const NONE: readonly string[] = [];
 function band(members: RoleId[], spots: Record<string, Spot>) {
   const heads = members.map((r) => {
     const d = DEPTH[spots[r].depth];
-    const head = (HEAD_HEIGHT[ROLES[r].shape] / 120) * d.k;
+    const head = (headHeight(r) / 120) * d.k;
     return `calc(${d.raise} * var(--h) + ${head.toFixed(3)} * var(--cs))`;
   });
   heads.push("calc(var(--db) - var(--floor) + var(--dh))");
@@ -236,7 +192,7 @@ function headVars(role: RoleId, spot: Place) {
   const t = ROLES[role].tone;
   return {
     ...spotVars(spot),
-    "--ha": (HEAD_HEIGHT[ROLES[role].shape] / 120).toFixed(3),
+    "--ha": (headHeight(role) / 120).toFixed(3),
     "--tone": t.tone,
     "--tone-dk": t.dark,
     "--tone-lt": t.light,

@@ -1,4 +1,4 @@
-import type { ArmPose, Emote, Mood } from "./Character";
+import type { ArmPose, Emote, Mood } from "../../agents/Character";
 import { isRole, type RoleId } from "./roles";
 
 // The Huddle's choreography as data: where everyone stands (layout) and the
@@ -27,31 +27,28 @@ export const DEPTH = [
 const SIDE: Record<number, [number, 0 | 1 | 2][]> = {
   1: [[0.44, 0]],
   2: [
-    [0.62, 0],
-    [0.27, 2],
+    [0.68, 0],
+    [0.36, 2],
   ],
   3: [
-    [0.56, 0],
-    [0.28, 2],
-    [0.84, 1],
+    [0.58, 0],
+    [0.32, 2],
+    [0.85, 1],
   ],
 };
 
 // Members alternate left and right in join order: 상담 left, PM(총괄) right,
 // then the rest. Two people face each other across the document; six stand
 // around it in an open ring.
-// How far each member's widest pose reaches from the middle of its box, left
-// and right, in box widths (the box is 120 wide; props stick out of it: the
-// designer's palette on the left, SEO's sign and security's shield on the
-// right). Measured over every pose and the ends of every motion, plus 0.01.
-// Huddle steps a member in from the stage edge when its reach would cross it.
+// Maximum reach in stage widths, including a raised paw or angled tool.
+// The holding paw is on the viewer's right for the entire team.
 export const REACH: Record<RoleId, { l: number; r: number }> = {
-  concept: { l: 0.52, r: 0.52 },
-  pm: { l: 0.57, r: 0.58 },
-  designer: { l: 0.73, r: 0.69 },
-  developer: { l: 0.56, r: 0.56 },
-  seo: { l: 0.6, r: 0.79 },
-  security: { l: 0.6, r: 0.73 },
+  concept: { l: 0.54, r: 0.56 },
+  pm: { l: 0.53, r: 0.62 },
+  designer: { l: 0.5, r: 0.55 },
+  developer: { l: 0.52, r: 0.56 },
+  seo: { l: 0.5, r: 0.56 },
+  security: { l: 0.51, r: 0.56 },
 };
 
 export function layout(members: RoleId[]): Record<string, Spot> {

@@ -472,6 +472,13 @@ function stat(label, value, sub, tone, iconName) {
   return s;
 }
 
+function workStudio(p) {
+  return slot(`studio:${p.project_id}:${p.run_id}`, "WorkStudio", {
+    project: p,
+    unavailable: offline || !!snapshot.runtime_error || snapshot.storage_fault,
+  });
+}
+
 function liveCard(p) {
   const card = el("article", "live-card");
   if (p.stall || openQuestions(p).length) card.dataset.tone = "warn";
@@ -513,7 +520,7 @@ function liveCard(p) {
       "shots-slot",
     ),
   );
-  card.append(top, stages, split);
+  card.append(top, stages, workStudio(p), split);
   if (openQuestions(p).length) {
     const q = el("div", "card-section");
     const note = el("div", "note");
@@ -836,6 +843,7 @@ function renderDetail(p) {
       }),
     );
   parts.push(
+    workStudio(p),
     slot(`sections:${p.project_id}`, "DetailSections", { project: p }),
   );
   $("view").replaceChildren(...parts);
@@ -1026,6 +1034,9 @@ function acceptSnapshot(data, via) {
     revision: undefined,
     projects: data.projects.map((p) => ({
       ...p,
+      // Observations alone increment project revisions. Reparenting the
+      // cards on each heartbeat would restart the puppets' animations.
+      revision: undefined,
       agents: p.agents.map((a) => ({
         ...a,
         runtime: { ...a.runtime, observed_at: undefined },
@@ -1035,6 +1046,7 @@ function acceptSnapshot(data, via) {
   snapshot = data;
   transport = via;
   lastSuccess = Date.now();
+  const reconnected = offline;
   offline = false;
   document.querySelectorAll("[data-execution-control]").forEach((b) => {
     b.disabled = !snapshot.execution_enabled || !!b.dataset.blocked;
@@ -1046,13 +1058,15 @@ function acceptSnapshot(data, via) {
     via === "stream" ? "실시간 연결" : "자동 갱신 중",
   );
   $("error").hidden = true;
-  if (next !== signature) {
+  if (reconnected || next !== signature) {
     signature = next;
     render();
   }
 }
 function markOffline() {
+  const changed = !offline;
   offline = true;
+  if (changed) render();
   document
     .querySelectorAll("[data-execution-control]")
     .forEach((b) => (b.disabled = true));
@@ -1091,6 +1105,13 @@ document.querySelectorAll("[data-icon]").forEach((node) => {
   );
 });
 $("search").oninput = render;
+const projectsToggle = $("projects-toggle");
+projectsToggle.onclick = () => {
+  projectsToggle.setAttribute(
+    "aria-expanded",
+    String(projectsToggle.getAttribute("aria-expanded") !== "true"),
+  );
+};
 document.querySelectorAll("[data-filter]").forEach((b) => {
   b.onclick = () => {
     filter = b.dataset.filter;
@@ -1120,8 +1141,10 @@ try {
 } catch {}
 render();
 window.addEventListener("hashchange", () => {
+  projectsToggle.setAttribute("aria-expanded", "false");
   render();
   $("content").scrollTop = 0;
+  if (matchMedia("(max-width: 1099px)").matches) window.scrollTo(0, 0);
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) void refresh();

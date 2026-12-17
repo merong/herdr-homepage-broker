@@ -11,30 +11,30 @@
 
   /* shadcn 기본 변수 */
   --background: #ffffff; /* 대화 기록 바탕 */
-  --foreground: #1b1b1f;
+  --foreground: #192945;
   --card: #ffffff;
-  --card-foreground: #1b1b1f;
+  --card-foreground: #192945;
   --popover: #ffffff;
-  --popover-foreground: #1b1b1f;
-  --primary: #1b1b1f; /* 잉크: 주 버튼, 고른 칩, 진행 막대 */
+  --popover-foreground: #192945;
+  --primary: #192945; /* 잉크: 주 버튼, 고른 칩, 진행 막대 */
   --primary-foreground: #fafafa;
-  --secondary: #f2f2f4;
-  --secondary-foreground: #1b1b1f;
-  --muted: #f4f4f6;
-  --muted-foreground: #66666f;
-  --accent: #f0f0f3; /* 포인터를 올린 바탕 */
-  --accent-foreground: #1b1b1f;
+  --secondary: #eff4fb;
+  --secondary-foreground: #192945;
+  --muted: #f4f8fd;
+  --muted-foreground: #5d6e89;
+  --accent: #e9f1ff; /* 포인터를 올린 바탕 */
+  --accent-foreground: #192945;
   --destructive: #c8312b;
-  --border: #e6e6ea;
-  --input: #d9d9de;
-  --ring: #0a72e6; /* 포커스 링(대시보드와 같은 파랑) */
+  --border: #dfe7f4;
+  --input: #d1dced;
+  --ring: #315fe1; /* 포커스 링(대시보드와 같은 파랑) */
   --radius: 0.75rem;
 
   /* 위젯 표면의 층 */
-  --panel: #f7f7f8; /* 컨셉 카드 열 */
+  --panel: #f5f8ff; /* 컨셉 카드 열 */
   --panel-card: #ffffff; /* 카드 열 안의 묶음 */
-  --bubble: #f0f0f3; /* 사용자 말풍선 */
-  --bubble-foreground: #1b1b1f;
+  --bubble: #e9f1ff; /* 사용자 말풍선 */
+  --bubble-foreground: #192945;
   --composer: #ffffff;
   --composer-shadow:
     0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px -8px rgb(0 0 0 / 0.12);
@@ -48,15 +48,15 @@
   --warning-soft: #fbf2e0;
   --danger: #c8312b;
   --danger-soft: #fdeeed;
-  --live: #1b1b1f; /* 진행 중(쓰는 중·업데이트 중)의 점과 막대 */
+  --live: #192945; /* 진행 중(쓰는 중·업데이트 중)의 점과 막대 */
 
   /* 여섯 배역의 캐릭터 톤(테마 무관) */
   --role-concept: #b39bde;
   --role-concept-dark: #947bb0;
-  --role-pm: #86b589;
-  --role-pm-dark: #618c69;
-  --role-designer: #eb8268;
-  --role-designer-dark: #b9625c;
+  --role-pm: #ff8742;
+  --role-pm-dark: #b95124;
+  --role-designer: #f77d9b;
+  --role-designer-dark: #b94367;
   --role-developer: #f1c050;
   --role-developer-dark: #d99a3c;
   --role-seo: #86d1fe;
