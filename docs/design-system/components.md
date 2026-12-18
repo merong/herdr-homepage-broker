@@ -506,8 +506,8 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 | 머리 `.pslot-head` | 방식 배지 + pane 이름(`.pslot-name.mono`, 12px/600) |
 | 상태 줄 `.pslot-line` | 왼쪽 상태(`.pslot-state`: 7px 점 + 글자, `data-tone="warn"`은 `--attn-text`, `danger`는 `--danger-text`), 오른쪽 경과(`.pslot-time`, "12분째", 1분이 안 되면 "방금") |
 | 화면 `.pslot-view` | 터미널 썸네일(`.tthumb[data-size="pool"]`, 11절). 그 실행의 최근 스크린샷이 있으면 오른쪽 위에 폭 40%·16:10으로 겹칩니다(`.pslot-shot`, `1px --term-line`, `--shadow-2`, `pointer-events: none`) |
-| 꼬리 `.pslot-foot` | 맡은 프로젝트(`.pslot-project`, 12px/500, 말줄임) + 태스크 ID나 실행 상태(`.pslot-task`, 11.5px `--text-3`) |
-| 이유 `.pslot-reason` | 브로커가 그 칸에 보낸 문장(`reason`)이 있을 때만. 칸 맨 아래에 그대로 적습니다(11.5px `--attn-text`, 줄바꿈 허용, `app.css:2431-2438`) |
+| 꼬리 `.pslot-foot` | 맡은 프로젝트(`.pslot-project`, 12px/500, 말줄임) + 태스크 ID나 실행 상태(`.pslot-task`, 11.5px `--text-3`). 실행을 맡지 않고 셸만 있는 칸은 둘째 줄이 "셸 대기 · 배정되면 에이전트 시작"(`data-standby`, 줄바꿈 허용)이고, 풀 현황 패널의 칩에서는 "셸 대기" |
+| 이유 `.pslot-reason` | 브로커가 그 칸에 보낸 문장(`reason`)이 있을 때만. 칸 맨 아래에 그대로 적습니다(11.5px `--attn-text`, 줄바꿈 허용, `app.css:2435-2442`) |
 
 상태(`data-display`)와 표시:
 

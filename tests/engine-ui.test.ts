@@ -8,6 +8,7 @@ import { fixture, FakeHerdr, agyInstalled } from "./helpers.js";
 import { current } from "../src/domain/engine.js";
 import { Broker } from "../src/broker/broker.js";
 import { poolTiming } from "../src/pool/manager.js";
+import { POOL_DEFAULTS } from "../src/config.js";
 import {
   ENGINES,
   burst,
@@ -756,8 +757,8 @@ test("U10 execution dialog: the other engine makes a new queued run through the 
   }
 });
 
-// The pool of U13. `warm: false` is written out until the default is off.
-const POOL = { claude: 2, agy: 0, warm: false };
+// The pool of U13: two Claude panes, standby agents as the config defaults.
+const POOL = { claude: 2, agy: 0, warm: POOL_DEFAULTS.warm };
 
 // ---- U11: the pool answers of the real web server, read by the screen ----
 test("U11 a pane waiting for a person and a pool the broker cannot refresh: the real answers carry the sentence and the mark, and the screen reads both", async () => {
@@ -1164,7 +1165,8 @@ test("U13 a free pane that holds only a shell waits ready: counted as 대기, an
     other: 0,
   });
 
-  // The real server with a pool that is not kept warm.
+  // The real server with a pool as the defaults make it: not kept warm.
+  assert.equal(POOL_DEFAULTS.warm, false);
   const timing = { ...poolTiming };
   Object.assign(poolTiming, {
     exitWaitMs: 60,
