@@ -1820,9 +1820,7 @@
                             ><span class="dot" data-state="ok"></span>대기</span
                           ></span
                         >
-                        <span class="pool-project pool-free"
-                          >에이전트 idle</span
-                        >
+                        <span class="pool-project pool-free">셸 대기</span>
                       </li>
                       <li
                         class="pool-slot"
@@ -2020,7 +2018,9 @@
                   <div class="pslot-foot">
                     <span class="pslot-project pslot-free"
                       >맡은 프로젝트 없음</span
-                    ><span class="pslot-task">에이전트 idle</span>
+                    ><span class="pslot-task" data-standby="true"
+                      >셸 대기 · 배정되면 에이전트 시작</span
+                    >
                   </div>
                 </li>
                 <li class="pslot" data-display="needs_input">
@@ -2095,12 +2095,15 @@
                 칸 하나가 pane 하나입니다. 작업 중인 칸만 썸네일을 살려 두고,
                 응답 대기·응답 없음은 칸 테두리를
                 <span class="mono">--attn-border</span>로 두릅니다. 쓸 수 없는
-                방식의 칸은 점선으로 남기고 이유를 적습니다. 브로커가 그 칸에
-                문장을 보내면(<span class="mono">reason</span>) 칸 맨 아래에
-                그대로 적습니다(<span class="mono">.pslot-reason</span>). 실제
-                화면에서는 실행의 최근 스크린샷이 썸네일 오른쪽 위에 작게
-                겹치고(<span class="mono">.pslot-shot</span>), 프로젝트를 맡은
-                칸은 통째로 그 실행 화면 링크입니다.
+                방식의 칸은 점선으로 남기고 이유를 적습니다. 실행을 맡지 않은
+                칸은 셸만 있는 채로 기다리고("셸 대기"), 에이전트는 배정될 때
+                시작합니다. 브로커가 그 칸에 문장을 보내면(<span class="mono"
+                  >reason</span
+                >) 칸 맨 아래에 그대로 적습니다(<span class="mono"
+                  >.pslot-reason</span
+                >). 실제 화면에서는 실행의 최근 스크린샷이 썸네일 오른쪽 위에
+                작게 겹치고(<span class="mono">.pslot-shot</span>), 프로젝트를
+                맡은 칸은 통째로 그 실행 화면 링크입니다.
               </p>
             </div>
           </section>

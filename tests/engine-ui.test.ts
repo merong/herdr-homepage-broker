@@ -14,6 +14,9 @@ import {
   coverRound,
   dropScreen,
   durationText,
+  freeLine,
+  SHELL_STANDBY,
+  shellStandby,
   engineOf,
   inactiveSlots,
   maxParallel,
@@ -753,6 +756,9 @@ test("U10 execution dialog: the other engine makes a new queued run through the 
   }
 });
 
+// The pool of U13. `warm: false` is written out until the default is off.
+const POOL = { claude: 2, agy: 0, warm: false };
+
 // ---- U11: the pool answers of the real web server, read by the screen ----
 test("U11 a pane waiting for a person and a pool the broker cannot refresh: the real answers carry the sentence and the mark, and the screen reads both", async () => {
   // Pure readers first: older answers without the two fields change nothing.
@@ -1113,4 +1119,95 @@ test("U12 the big terminal's label follows the display word, and a changed pane 
   const app = await fs.readFile("src/web/public/app.js", "utf8");
   assert.match(app, /if \(reconnected \|\| attached\) linkEpoch\+\+;/);
   assert.match(app, /link: linkEpoch,/);
+});
+
+test("U13 a free pane that holds only a shell waits ready: counted as 대기, and its agent line says the agent starts when a run is seated", async () => {
+  const cell = (more: object = {}) => ({
+    slot_id: "claude-1",
+    engine: "claude",
+    seq: 1,
+    state: "idle",
+    display: "idle",
+    agent_status: "unknown",
+    project_id: null,
+    run_id: null,
+    ...more,
+  });
+  // Herdr names no agent in a shell pane: "unknown", or "none" from an
+  // older broker. Either is the normal waiting state.
+  assert.equal(shellStandby(cell()), true);
+  assert.equal(shellStandby(cell({ agent_status: "none" })), true);
+  assert.equal(freeLine(cell()), SHELL_STANDBY);
+  assert.equal(SHELL_STANDBY, "셸 대기 · 배정되면 에이전트 시작");
+  assert.equal(freeLine(cell(), true), "셸 대기");
+  // A standby agent that is there keeps its word.
+  assert.equal(freeLine(cell({ agent_status: "idle" })), "에이전트 idle");
+  assert.equal(freeLine(cell({ agent_status: "blocked" })), "에이전트 blocked");
+  // Not ready, being replaced, or holding a run: not the shell wait.
+  for (const more of [
+    { display: "needs_input" },
+    { state: "resetting", display: "resetting" },
+    { state: "lost", display: "stopped" },
+    { state: "assigned", display: "working", project_id: "A" },
+  ]) {
+    assert.equal(shellStandby(cell(more)), false, JSON.stringify(more));
+    assert.equal(freeLine(cell(more)), "에이전트 알 수 없음");
+  }
+  assert.equal(freeLine(cell({ agent_status: undefined })), null);
+  // A broker that sends no display word: the stored state decides.
+  assert.equal(shellStandby(cell({ display: undefined })), true);
+  assert.deepEqual(poolCounts([cell(), cell({ slot_id: "claude-2" })]), {
+    total: 2,
+    idle: 2,
+    assigned: 0,
+    attention: 0,
+    other: 0,
+  });
+
+  // The real server with a pool that is not kept warm.
+  const timing = { ...poolTiming };
+  Object.assign(poolTiming, {
+    exitWaitMs: 60,
+    pollMs: 5,
+    retryMs: 0,
+    checkMs: 0,
+    shellWaitMs: 200,
+  });
+  const f = await fixture();
+  f.config.web = { enabled: true, port: 0 };
+  f.config.allowExecution = true; // the pool is filled only then; Herdr is the test double
+  f.config.pool = POOL;
+  const b = new Broker(f.config, new FakeHerdr(f.config));
+  await b.start(false);
+  clearInterval(b.timer);
+  try {
+    for (let round = 0; round < 3; round++)
+      for (let i = 0; i < 60 && (await b.pool.maintain(true)); i++);
+    const url = b.dashboard!.url!;
+    const pool = JSON.parse((await get(`${url}/api/pool`)).body);
+    const slots = poolSlots(pool);
+    assert.equal(slots.length, 2);
+    for (const x of slots) {
+      assert.deepEqual([x.state, x.display, x.reason], ["idle", "idle", null]);
+      assert.ok(["unknown", "none"].includes(x.agent_status!), x.agent_status!);
+      assert.equal(freeLine(x), SHELL_STANDBY);
+    }
+    assert.equal(poolSummary(slots), "대기 2 · 사용 중 0");
+    const checks = (await get(`${url}/api/checks`)).body;
+    assert.ok(
+      checks.includes(
+        '"claude":{"configured":2,"total":2,"idle":2,"in_use":0}',
+      ),
+      checks,
+    );
+    const bundle = (await get(`${url}/ui/components.js`)).body;
+    assert.ok(bundle.includes(SHELL_STANDBY));
+    const page = (await get(`${url}/design-system`)).body;
+    assert.ok(page.includes(SHELL_STANDBY));
+    assert.equal(page.includes("에이전트 idle"), false);
+  } finally {
+    await b.close();
+    await fs.rm(f.root, { recursive: true, force: true });
+    Object.assign(poolTiming, timing);
+  }
 });

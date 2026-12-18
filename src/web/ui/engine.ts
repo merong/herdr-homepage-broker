@@ -411,6 +411,43 @@ export function poolScreens(data: unknown): Map<string, PoolScreen> {
 export const screensEvery = (slots: readonly PoolSlot[], failed: boolean) =>
   !failed && slots.some((s) => slotDisplay(s) === "working") ? 4000 : 30000;
 
+// ---- a free pane's agent line ----
+// Herdr's word for the agent in the pane, as the inspector shows it.
+export const AGENT_NAMES: Record<string, string> = {
+  working: "working",
+  busy: "working",
+  idle: "idle",
+  done: "done",
+  blocked: "blocked",
+  stopped: "정지",
+  unknown: "알 수 없음",
+  none: "없음",
+};
+// A pool that is not kept warm holds a shell in each free pane and starts the
+// agent when a run is seated. Herdr has no agent to name there ("unknown", or
+// "none" from older brokers); that is the pane's normal waiting state, not
+// something unknown, so the line says what will happen.
+export const SHELL_STANDBY = "셸 대기 · 배정되면 에이전트 시작";
+export const SHELL_STANDBY_SHORT = "셸 대기";
+export const shellStandby = (
+  s: Pick<PoolSlot, "state" | "display" | "project_id" | "agent_status">,
+) =>
+  !s.project_id &&
+  s.state === "idle" &&
+  slotDisplay(s) === "idle" &&
+  (s.agent_status === "unknown" || s.agent_status === "none");
+// What a pane without a run says about its agent; null when the broker sent
+// nothing. The panel's chips are narrow and take the short form.
+export function freeLine(
+  s: Pick<PoolSlot, "state" | "display" | "project_id" | "agent_status">,
+  short = false,
+) {
+  if (shellStandby(s)) return short ? SHELL_STANDBY_SHORT : SHELL_STANDBY;
+  return s.agent_status
+    ? `에이전트 ${AGENT_NAMES[s.agent_status] ?? s.agent_status}`
+    : null;
+}
+
 // The screens are read again at once when a pane may have been replaced or
 // taken: its state, display word or generation changed.
 export const screensKey = (slots: readonly PoolSlot[]) =>

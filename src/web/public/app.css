@@ -2425,6 +2425,10 @@ a.pslot-project:focus-visible::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* "셸 대기 · 배정되면 에이전트 시작" is a sentence, not an ID: it wraps. */
+.pslot-task[data-standby] {
+  white-space: normal;
+}
 .pslot-time {
   flex: none;
 }

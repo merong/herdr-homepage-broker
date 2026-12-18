@@ -10,6 +10,9 @@ import {
   burst,
   DISPLAY_NAMES,
   dropScreen,
+  freeLine,
+  SHELL_STANDBY,
+  shellStandby,
   poolActive,
   sinceText,
   ENGINE_SHORT,
@@ -39,18 +42,6 @@ import {
   type SlotDisplay,
 } from "./engine.js";
 
-// Herdr's word for the agent in the pane, as the inspector shows it.
-const agentNames: Record<string, string> = {
-  working: "working",
-  busy: "working",
-  idle: "idle",
-  done: "done",
-  blocked: "blocked",
-  stopped: "정지",
-  unknown: "알 수 없음",
-  // The pane holds a shell and no agent (a pool that is not kept warm).
-  none: "없음",
-};
 const dots: Record<string, string> = {
   idle: "ok",
   assigned: "running",
@@ -103,10 +94,11 @@ function Slot(props: { slot: PoolSlot; known: Set<string> }) {
           </span>
         )
       ) : (
-        <span className="pool-project pool-free">
-          {s.agent_status
-            ? `에이전트 ${agentNames[s.agent_status] ?? s.agent_status}`
-            : "맡은 프로젝트 없음"}
+        <span
+          className="pool-project pool-free"
+          title={shellStandby(s) ? SHELL_STANDBY : undefined}
+        >
+          {freeLine(s, true) ?? "맡은 프로젝트 없음"}
         </span>
       )}
     </li>
@@ -443,14 +435,16 @@ function PaneCell(props: {
         ) : (
           <span className="pslot-project pslot-free">맡은 프로젝트 없음</span>
         )}
-        <span className="pslot-task" title={s.task?.title}>
+        <span
+          className="pslot-task"
+          title={s.task?.title}
+          data-standby={shellStandby(s) || undefined}
+        >
           {s.task
             ? s.task.task_id
             : s.project_id
               ? (statusNames[s.run_status ?? ""] ?? s.run_status ?? "")
-              : s.agent_status
-                ? `에이전트 ${agentNames[s.agent_status] ?? s.agent_status}`
-                : ""}
+              : (freeLine(s) ?? "")}
         </span>
       </div>
       {slotReason(s) && <p className="pslot-reason">{slotReason(s)}</p>}
