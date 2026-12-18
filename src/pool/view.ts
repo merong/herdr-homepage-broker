@@ -131,7 +131,10 @@ export function poolView(
     const open = !!r?.questions.some((q) => q.status !== "answered");
     // A free slot whose standby agent did not come up is not shown (or
     // counted) as waiting ready: someone may have to look at it.
-    const failed = !p && slot.state === "idle" ? slot.error : undefined;
+    // Only with `warm` on: without it a free pane holds a shell and nothing
+    // was to start there, whatever an earlier setting left in `error`.
+    const failed =
+      !p && slot.state === "idle" && c.pool?.warm ? slot.error : undefined;
     const display: SlotDisplay =
       slot.state === "creating" || slot.state === "resetting"
         ? "resetting"

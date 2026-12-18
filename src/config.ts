@@ -12,7 +12,10 @@ import {
 } from "./contracts/types.js";
 // Five panes per engine wait in the homepage session; how many build at once
 // is maxProjects, not the pool size.
-export const POOL_DEFAULTS = { claude: 5, agy: 5, warm: true };
+// `warm` is off by default: the panes are made ahead and hold a shell only;
+// an agent is started when a run is seated. Switching it on keeps a standby
+// agent in every free pane (it shows that the CLI starts and is logged in).
+export const POOL_DEFAULTS = { claude: 5, agy: 5, warm: false };
 export const defaultConfigFile = () =>
   path.join(
     process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
