@@ -671,7 +671,12 @@
     } catch (e) {
       if (e.code && !unknownResult.includes(e.code)) {
         forget();
-        say(`새 실행을 만들지 못했습니다: ${e.message}`);
+        // A broker from before variants answers this route with not_found.
+        say(
+          e.code === "not_found"
+            ? "이 브로커는 다시 만들기를 아직 지원하지 않습니다. 브로커를 업데이트한 뒤 다시 시도하세요."
+            : `새 실행을 만들지 못했습니다: ${e.message}`,
+        );
         if (e.code === "engine_unavailable") {
           engineAt = 0;
           void loadEngines();
