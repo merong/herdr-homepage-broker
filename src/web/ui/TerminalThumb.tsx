@@ -148,7 +148,7 @@ function plan(id: string) {
 }
 
 // Trailing blank rows would push the last output off the bottom-anchored view.
-function trim(lines: Line[]) {
+export function trim(lines: Line[]) {
   let n = lines.length;
   while (n > 0 && lines[n - 1].every((s) => !s.text.trim())) n--;
   return lines.slice(0, n);
@@ -252,7 +252,11 @@ function useTerminal(
 
 // The pane screen at its own width, scaled to the box and anchored to the
 // bottom so the latest output (Claude Code's input box) stays in view.
-function Layer(props: { lines: Line[]; fade: boolean; onShown: () => void }) {
+export function Layer(props: {
+  lines: Line[];
+  fade: boolean;
+  onShown: () => void;
+}) {
   const pre = useRef<HTMLPreElement>(null);
   useLayoutEffect(() => {
     const el = pre.current;

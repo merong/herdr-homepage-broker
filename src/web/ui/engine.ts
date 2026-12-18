@@ -150,3 +150,201 @@ export function coverRound<T extends RoundRef>(
     ? { round: final, final: true }
     : { round: rounds.at(-1)!, final: false };
 }
+
+// ---- pane 풀 ----
+// The broker keeps panes ready per engine (claude-1…, neon-1…) and hands a
+// run one of them. A snapshot from a broker without the pool has no `pool`
+// and no `slot_id`; every reader below takes that as "nothing to show".
+export interface PoolSlot {
+  slot_id: string;
+  engine: string;
+  seq: number;
+  state: string;
+  project_id: string | null;
+  run_id: string | null;
+  agent_status?: string | null;
+  // The fuller shape of GET /api/pool (engine-pool.md 9.1). All optional: the
+  // first pool snapshots carried only the fields above.
+  display?: string;
+  run_status?: string | null;
+  task?: { task_id: string; title?: string } | null;
+  since?: string | null;
+  changed_at?: string | null;
+  shot?: { path: string; mtime: string } | null;
+}
+export interface Pool {
+  max_parallel?: unknown;
+  running?: unknown;
+  queue?: { waiting?: unknown; by_engine?: Record<string, unknown> } | null;
+  engines?: Record<
+    string,
+    {
+      available?: boolean;
+      reason?: string | null;
+      size?: number;
+      configured?: number;
+    }
+  > | null;
+  slots?: unknown;
+}
+
+// How many projects are made at once: the pool's limit, 2 without a pool.
+export function maxParallel(pool: Pool | null | undefined) {
+  const n = pool?.max_parallel;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 2;
+}
+
+export function poolSlots(
+  pool: Pool | null | undefined,
+  engine?: Engine,
+): PoolSlot[] {
+  const slots = Array.isArray(pool?.slots) ? (pool.slots as PoolSlot[]) : [];
+  return slots
+    .filter(
+      (s) =>
+        !!s &&
+        typeof s.slot_id === "string" &&
+        (!engine || engineOf(s) === engine),
+    )
+    .sort(
+      (a, b) =>
+        ENGINES.indexOf(engineOf(a)) - ENGINES.indexOf(engineOf(b)) ||
+        (Number(a.seq) || 0) - (Number(b.seq) || 0) ||
+        a.slot_id.localeCompare(b.slot_id),
+    );
+}
+
+export const SLOT_STATES: Record<string, string> = {
+  creating: "만드는 중",
+  idle: "대기",
+  assigned: "사용 중",
+  resetting: "초기화 중",
+  lost: "연결 끊김",
+};
+export const slotState = (state: string) => SLOT_STATES[state] ?? state;
+
+// 대기 / 사용 중 / 그 밖(만드는 중·초기화 중·연결 끊김).
+export function poolCounts(slots: readonly PoolSlot[]) {
+  const idle = slots.filter((s) => s.state === "idle").length;
+  const assigned = slots.filter((s) => s.state === "assigned").length;
+  return {
+    total: slots.length,
+    idle,
+    assigned,
+    other: slots.length - idle - assigned,
+  };
+}
+export function poolSummary(slots: readonly PoolSlot[]) {
+  const c = poolCounts(slots);
+  return [
+    `대기 ${c.idle}`,
+    `사용 중 ${c.assigned}`,
+    c.other ? `준비 중·끊김 ${c.other}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// ---- 제작 풀 화면 (#/pool) ----
+// One word per pane for the screen. The broker sends `display`; a snapshot
+// without it falls back to the stored state.
+export type SlotDisplay =
+  | "idle"
+  | "resetting"
+  | "working"
+  | "needs_input"
+  | "stalled"
+  | "stopped";
+export const DISPLAY_NAMES: Record<SlotDisplay, string> = {
+  idle: "대기",
+  resetting: "초기화 중",
+  working: "작업 중",
+  needs_input: "응답 대기·승인 필요",
+  stalled: "응답 없음",
+  stopped: "종료됨",
+};
+export function slotDisplay(
+  s: Pick<PoolSlot, "state" | "display">,
+): SlotDisplay {
+  if (s.display && s.display in DISPLAY_NAMES) return s.display as SlotDisplay;
+  if (s.state === "creating" || s.state === "resetting") return "resetting";
+  if (s.state === "lost") return "stopped";
+  return s.state === "assigned" ? "working" : "idle";
+}
+
+// 동시 제작 n/max and the queue length for the head of the page. `running`
+// falls back to the projects that hold an execution slot; a queue the broker
+// didn't send stays unknown (null).
+export function poolLoad(
+  pool: Pool | null | undefined,
+  projects: readonly { slot?: unknown }[],
+) {
+  const count = (v: unknown) =>
+    typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+  const by = pool?.queue?.by_engine ?? {};
+  return {
+    running: count(pool?.running) ?? projects.filter((p) => p.slot).length,
+    max: maxParallel(pool),
+    waiting: count(pool?.queue?.waiting),
+    byEngine: ENGINES.map((e) => [e, count(by[e]) ?? 0] as const),
+  };
+}
+
+// An engine this server can't run has no panes; the page still draws the
+// configured number of cells for it, turned off, with the reason.
+export const slotPrefix: Record<Engine, string> = {
+  claude: "claude",
+  agy: "neon",
+};
+export function inactiveSlots(pool: Pool | null | undefined, engine: Engine) {
+  const info = pool?.engines?.[engine];
+  if (!info || info.available !== false || poolSlots(pool, engine).length)
+    return [];
+  const n = Number.isInteger(info.configured)
+    ? Math.min(Math.max(info.configured!, 0), 16)
+    : 0;
+  return Array.from({ length: n }, (_, i) => `${slotPrefix[engine]}-${i + 1}`);
+}
+
+// GET /api/pool/screens: every pane's visible screen in one answer, each with
+// the fields of the project terminal route. Read as a list or as an object
+// keyed by slot ID, under `screens` or `slots`.
+export interface PoolScreen {
+  slot_id: string;
+  available: boolean;
+  text?: string;
+  read_at?: string;
+  reason?: string;
+}
+export function poolScreens(data: unknown): Map<string, PoolScreen> {
+  const out = new Map<string, PoolScreen>();
+  const body = data as { screens?: unknown; slots?: unknown } | null;
+  const raw = body?.screens ?? body?.slots;
+  const entries: [unknown, unknown][] = Array.isArray(raw)
+    ? raw.map((x) => [(x as PoolScreen | null)?.slot_id, x])
+    : raw && typeof raw === "object"
+      ? Object.entries(raw)
+      : [];
+  for (const [id, x] of entries) {
+    if (typeof id !== "string" || !id || !x || typeof x !== "object") continue;
+    const v = x as Partial<PoolScreen>;
+    const ok = v.available === true && typeof v.text === "string";
+    out.set(id, {
+      slot_id: id,
+      available: ok,
+      text: ok ? v.text : undefined,
+      read_at: typeof v.read_at === "string" ? v.read_at : undefined,
+      reason: ok
+        ? undefined
+        : typeof v.reason === "string"
+          ? v.reason
+          : "read_failed",
+    });
+  }
+  return out;
+}
+
+// How often the page asks for the screens: every few seconds while a pane is
+// working, slowly while all of them wait (or the last read failed).
+export const screensEvery = (slots: readonly PoolSlot[], failed: boolean) =>
+  !failed && slots.some((s) => slotDisplay(s) === "working") ? 4000 : 30000;

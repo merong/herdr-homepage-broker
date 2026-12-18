@@ -10,6 +10,7 @@ import { Concept } from "./Concept";
 import { Questions } from "./Questions";
 import { RequestRuns } from "./Runs";
 import { Compare } from "./Compare";
+import { PoolPage, PoolPanel } from "./Pool";
 import { Character } from "./agents/Character";
 import { WorkStudio } from "./studio/WorkStudio";
 // Built by @tailwindcss/vite into ui/chat-kit.css (only dashboard.html links
@@ -31,6 +32,8 @@ const components: Record<string, ComponentType<any>> = {
   Questions,
   RequestRuns,
   Compare,
+  PoolPanel,
+  PoolPage,
 };
 
 // The plain-JS shell rebuilds its DOM on every snapshot. Each React part lives
