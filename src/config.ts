@@ -1,7 +1,14 @@
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { Config, fail } from "./contracts/types.js";
+import {
+  AGY_DEFAULTS,
+  Config,
+  agyEffort,
+  agyModels,
+  agyModes,
+  fail,
+} from "./contracts/types.js";
 export const defaultConfigFile = () =>
   path.join(
     process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
@@ -49,7 +56,24 @@ export async function config(file?: string): Promise<Config> {
     maxProjects: 2,
     maxPreviews: 2,
     web: { enabled: true, port: 7318, ...user.web },
+    agy: { ...AGY_DEFAULTS, ...user.agy },
   };
+  // Only the listed Neon models and modes; a typo never becomes a fallback.
+  if (
+    (user.agy !== undefined &&
+      (!user.agy ||
+        typeof user.agy !== "object" ||
+        Array.isArray(user.agy) ||
+        Object.keys(user.agy).some(
+          (key) => !["model", "mode"].includes(key),
+        ))) ||
+    !agyModels.includes(c.agy!.model) ||
+    !agyModes.includes(c.agy!.mode)
+  )
+    fail(
+      "invalid_config",
+      `agy accepts model: ${agyModels.join(" | ")} and mode: ${agyModes.join(" | ")}`,
+    );
   if (
     (user.web !== undefined &&
       (!user.web ||
@@ -150,6 +174,12 @@ export function actionGuard(c: Config) {
   )
     fail("session_mismatch", "Open this action in the homepage session");
 }
+// The agy run's model, mode and effort. Config objects built without
+// config() (tests) get the defaults.
+export const agySettings = (c: Config) => {
+  const agy = { ...AGY_DEFAULTS, ...c.agy };
+  return { ...agy, effort: agyEffort(agy.model) };
+};
 export const stateDir = (c: Config) =>
   path.join(c.stateRoot, "sessions/homepage");
 export const brokerSocket = (c: Config) =>

@@ -225,6 +225,9 @@ export class Store {
         resume_required: r.resume_required,
         execution_requested: !!r.execution_requested,
         orchestration: r.orchestration ?? null,
+        // Present only on agy runs and variants; other files stay as before.
+        ...(r.engine ? { engine: r.engine } : {}),
+        ...(p.variant ? { variant: p.variant } : {}),
         slot_reserved: r.slot,
         operations: r.operations.map(({ request, ...op }) => op),
       },
@@ -232,6 +235,7 @@ export class Store {
       "agents.json": {
         ...common,
         orchestration_mode: r.orchestration?.mode ?? "legacy",
+        ...(r.engine ? { engine: r.engine } : {}),
         agents: r.agents.map(({ token, seq, ...a }) => ({
           ...a,
           project_id: p.project_id,

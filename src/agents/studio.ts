@@ -126,7 +126,7 @@ async function loginShellTools(
 
 // The concept chat runs Claude from the broker itself: the broker PATH first
 // (like `claude mcp list`), then the PM pane's login shell.
-export async function findCommand(name: "claude", env = process.env) {
+export async function findCommand(name: "claude" | "agy", env = process.env) {
   return (
     (await onPath(name, env)) ?? (await loginShellTools(env, [name]))?.[name]
   );

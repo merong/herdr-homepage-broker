@@ -33,7 +33,8 @@
         "preview-stop",
         "media-request",
         "media-status",
-        "reconcile"
+        "reconcile",
+        "variant"
       ]
     },
     "project_id": {
@@ -123,6 +124,43 @@
                     }
                   }
                 }
+              },
+              "engine": {
+                "enum": [
+                  "claude",
+                  "agy"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "variant"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "engine"
+            ],
+            "properties": {
+              "engine": {
+                "enum": [
+                  "claude",
+                  "agy"
+                ]
               }
             }
           }

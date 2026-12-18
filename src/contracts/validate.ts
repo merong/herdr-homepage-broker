@@ -1,5 +1,13 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { Command, Checkpoint, fail, workRoles } from "./types.js";
+import {
+  Command,
+  Checkpoint,
+  agyEffort,
+  agyModels,
+  engines,
+  fail,
+  workRoles,
+} from "./types.js";
 export const ajv = new Ajv2020({ allErrors: true, strict: false });
 export const commandSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -26,6 +34,7 @@ export const commandSchema = {
         "media-request",
         "media-status",
         "reconcile",
+        "variant",
       ],
     },
     project_id: { type: "string", pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" },
@@ -63,7 +72,13 @@ const payload = (required: string[], properties: Record<string, unknown>) => ({
   properties,
 });
 export const payloadSchemas: Record<string, any> = {
-  submit: payload(["directory", "inputs"], { directory: string, inputs }),
+  submit: payload(["directory", "inputs"], {
+    directory: string,
+    inputs,
+    engine: { enum: engines },
+  }),
+  // A new project from an existing project's request; project_id is the source.
+  variant: payload(["engine"], { engine: { enum: engines } }),
   status: payload([], {}),
   answer: payload(["request_id", "response"], {
     request_id: string,
@@ -141,7 +156,7 @@ export const fullCommandSchema = {
       required:
         type === "status"
           ? []
-          : ["submit", "execution-status"].includes(type)
+          : ["submit", "execution-status", "variant"].includes(type)
             ? ["project_id"]
             : ["project_id", "run_id"],
       properties: { payload: schema },
@@ -193,6 +208,16 @@ export function checkpoint(value: any): Checkpoint {
       !p.runs.some((r: any) => r.run_id === p.current_run_id)
     )
       fail("invalid_checkpoint", "Invalid project record");
+    if (
+      p.variant !== undefined &&
+      (typeof p.variant?.request_id !== "string" ||
+        !p.variant.request_id ||
+        !Number.isSafeInteger(p.variant.seq) ||
+        p.variant.seq < 1 ||
+        typeof p.variant.source?.project_id !== "string" ||
+        typeof p.variant.source?.run_id !== "string")
+    )
+      fail("invalid_checkpoint", "Invalid variant record");
     for (const r of p.runs) {
       if (
         !statuses.includes(r.status) ||
@@ -214,6 +239,13 @@ export function checkpoint(value: any): Checkpoint {
               typeof r.orchestration.requested_at !== "string")))
       )
         fail("invalid_checkpoint", "Invalid orchestration authority");
+      // An agy run is one PM in the claude-native shape; nothing else may
+      // carry an engine other than claude.
+      if (
+        (r.engine !== undefined && !engines.includes(r.engine)) ||
+        (r.engine === "agy" && r.orchestration?.mode !== "claude-native")
+      )
+        fail("invalid_checkpoint", "Invalid run engine");
       if (
         r.herdr?.session_name !== "homepage" ||
         !Array.isArray(r.agents) ||
@@ -234,8 +266,11 @@ export function checkpoint(value: any): Checkpoint {
         r.agents.some(
           (a: any) =>
             !["pm", "developer", "designer"].includes(a.role) ||
-            a.model !== "claude-opus-5-5" ||
-            a.effort !== "high" ||
+            // Fixed per engine: Claude Opus 5.5 high, or a listed Neon model
+            // whose suffix is its effort. No other value is accepted.
+            (r.engine === "agy"
+              ? !agyModels.includes(a.model) || a.effort !== agyEffort(a.model)
+              : a.model !== "claude-opus-5-5" || a.effort !== "high") ||
             typeof a.token !== "string",
         )
       )

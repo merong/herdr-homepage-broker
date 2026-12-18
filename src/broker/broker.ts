@@ -16,7 +16,9 @@ import {
   Project,
   Run,
   Operation,
+  Engine,
   Fault,
+  engineOf,
   fail,
   terminal,
   now,
@@ -39,6 +41,9 @@ import { Herdr, HerdrRejected, Lines, Observer } from "../herdr/transport.js";
 import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
+import { agyArgs, agyPrompt } from "../agents/agy.js";
+import { requireEngine } from "../agents/engines.js";
+import { initializeVariant, projectDirectory } from "../projects/manage.js";
 import { Mcp, field } from "../media/mcp.js";
 import {
   recheckPreview,
@@ -93,6 +98,7 @@ export class Broker {
             this.config,
             p.directory,
             current(p).orchestration?.mode ?? "legacy",
+            engineOf(current(p)),
           );
         for (const r of p.runs) {
           for (const a of r.agents) a.runtime.fresh = false;
@@ -241,6 +247,14 @@ export class Broker {
       return { ...old.result, projection_pending: this.store.pending };
     }
     let result: any;
+    if (c.type === "variant") {
+      result = await this.variant(c, digest);
+      return {
+        ...result,
+        projection_pending: this.store.pending,
+        revision: this.store.state.revision,
+      };
+    }
     if (c.type === "execute") {
       const { r } = target(this.store.state, c);
       if (r.herdr.workspace_id) await this.observe(await this.herdr.snapshot());
@@ -260,11 +274,13 @@ export class Broker {
               .map((v) => `${v.label}: ${v.detail}`),
           ].join("\n"),
         );
-      await this.mcp?.connect();
+      // An agy run never uses the broker's Higgsfield connection.
+      if (engineOf(r) !== "agy") await this.mcp?.connect();
       await prepareRuntime(
         this.config,
         this.store.state.projects[c.project_id!].directory,
         r.orchestration?.mode ?? "legacy",
+        engineOf(r),
       );
       const next = structuredClone(this.store.state);
       if (c.payload.action === "resume")
@@ -425,6 +441,9 @@ export class Broker {
       next.commands[c.command_id] = { hash: digest, result };
       await this.store.commit(next);
     } else {
+      // Refused before anything is written for a project this server cannot run.
+      if (c.type === "submit" && c.payload.engine)
+        await requireEngine(this.config, c.payload.engine);
       // Validate and mutate a clone so a refused command cannot leak partial state changes.
       const next = structuredClone(this.store.state);
       result = await mutate(next, c, this.config);
@@ -433,6 +452,7 @@ export class Broker {
           this.config,
           next.projects[c.project_id!].directory,
           current(next.projects[c.project_id!]).orchestration?.mode ?? "legacy",
+          engineOf(current(next.projects[c.project_id!])),
         );
       next.commands[c.command_id] = { hash: digest, result };
       await this.store.commit(next);
@@ -442,6 +462,95 @@ export class Broker {
       projection_pending: this.store.pending,
       revision: this.store.state.revision,
     };
+  }
+  // 새 실행(variant): another project from the same PRD/design, queued only.
+  // The source project is read (its current run's input snapshots) and never
+  // written; the new project's ID is `<request_id>--<engine>-<seq>` under
+  // projectsRoot, where the original counts as claude 1.
+  async variant(c: Command, digest: string) {
+    const state = this.store.state;
+    const source = state.projects[required(c, "project_id")];
+    if (!source) fail("unknown_project", "프로젝트를 찾을 수 없습니다.");
+    const engine: Engine = c.payload.engine;
+    await requireEngine(this.config, engine);
+    const from = current(source);
+    let documents: Record<string, Buffer>;
+    try {
+      documents = await readInputs(from.inputs);
+    } catch {
+      fail(
+        "inputs_missing",
+        "원본 실행의 입력 문서 사본이 없거나 내용이 바뀌어 새 실행을 만들 수 없습니다.",
+      );
+    }
+    const request_id = source.variant?.request_id ?? source.project_id;
+    const taken = Object.values(state.projects)
+      .filter(
+        (p) =>
+          (p.variant?.request_id ?? p.project_id) === request_id &&
+          engineOf(current(p)) === engine,
+      )
+      .map((p) => p.variant?.seq ?? 1);
+    let made: Awaited<ReturnType<typeof initializeVariant>> | undefined;
+    let project_id = "";
+    let seq = Math.max(0, ...taken);
+    // A number whose ID or folder already belongs to something else is
+    // skipped; a folder this same command made earlier is taken up again.
+    for (let tries = 0; !made && tries < 50; tries++) {
+      project_id = `${request_id}--${engine}-${++seq}`;
+      if (state.projects[project_id]) continue;
+      try {
+        projectDirectory(this.config, project_id);
+      } catch {
+        fail(
+          "invalid_request",
+          "요청 ID 가 길어 새 실행의 ID 를 만들 수 없습니다(64자 제한).",
+        );
+      }
+      try {
+        made = await initializeVariant(this.config, {
+          project_id,
+          owner: c.command_id,
+          documents,
+        });
+      } catch (e: any) {
+        if (!["directory_exists", "init_conflict"].includes(e.code)) throw e;
+      }
+    }
+    if (!made) fail("invalid_request", "새 실행의 폴더를 만들 수 없습니다.");
+    const next = structuredClone(state);
+    const submitted = await mutate(
+      next,
+      {
+        schema_version: 1,
+        command_id: c.command_id,
+        type: "submit",
+        project_id,
+        payload: {
+          directory: made.directory,
+          inputs: made.inputs,
+          ...(engine === "agy" ? { engine } : {}),
+        },
+      },
+      this.config,
+    );
+    next.projects[project_id].variant = {
+      request_id,
+      seq,
+      source: { project_id: source.project_id, run_id: from.run_id },
+    };
+    await prepareRuntime(this.config, made.directory, "claude-native", engine);
+    const result = {
+      project_id,
+      run_id: submitted.run_id,
+      status: submitted.status,
+      request_id,
+      engine,
+      seq,
+    };
+    next.commands[c.command_id] = { hash: digest, result };
+    await this.store.commit(next);
+    return result;
   }
   async executionStatus(project: string) {
     const p = this.store.state.projects[project];
@@ -485,6 +594,8 @@ export class Broker {
           resume_required: r.resume_required,
           execution_requested: !!r.execution_requested,
           orchestration: r.orchestration ?? null,
+          engine: engineOf(r),
+          variant: p.variant ?? null,
           reason: r.reason,
           input_required: r.questions.some((q) => q.status !== "answered"),
           input_requests: r.questions,
@@ -675,9 +786,13 @@ export class Broker {
   }
   async setup(p: Project, r: Run) {
     if (!this.config.allowExecution) return;
+    // An agy run starts the agy CLI: no Claude plugin, no project .claude and
+    // no Higgsfield connection. It is refused here when agy cannot run.
+    const agy = engineOf(r) === "agy";
+    if (agy) await requireEngine(this.config, "agy");
     // Checked before any Herdr dispatch; native PMs never launch without it.
     const plugin =
-      r.orchestration?.mode === "claude-native"
+      !agy && r.orchestration?.mode === "claude-native"
         ? await studioPlugin()
         : undefined;
     // The project .claude the native PM will read is prepared before Herdr too.
@@ -687,9 +802,10 @@ export class Broker {
       this.config,
       p.directory,
       current(p).orchestration?.mode ?? "legacy",
+      engineOf(r),
     );
     // Explicit stdio remains supported; otherwise Claude reuses its installed MCP.
-    await this.mcp?.connect();
+    if (!agy) await this.mcp?.connect();
     if (!r.herdr.workspace_id) {
       const label = `homepage:${p.project_id}:${r.run_id}`;
       await this.operation(
@@ -746,7 +862,9 @@ export class Broker {
     }
     for (const a of requiredAgents(r)) {
       if (a.herdr.started) continue;
-      const prompt = await rolePrompt(this.config, p, r, a);
+      const prompt = agy
+        ? await agyPrompt(this.config, p, r)
+        : await rolePrompt(this.config, p, r, a);
       const systemFile = path.join(
         p.directory,
         ".herdr/runs",
@@ -778,17 +896,19 @@ export class Broker {
             "start",
             name,
             "--kind",
-            "claude",
+            agy ? "agy" : "claude",
             "--pane",
             a.herdr.pane_id,
             "--timeout",
             "30000",
             "--",
-            ...claudeArgs(
-              plugin ? undefined : systemFile,
-              !this.config.mcp,
-              plugin?.path,
-            ),
+            ...(agy
+              ? agyArgs(this.config, p, r)
+              : claudeArgs(
+                  plugin ? undefined : systemFile,
+                  !this.config.mcp,
+                  plugin?.path,
+                )),
           ]),
         (v) => {
           if (
