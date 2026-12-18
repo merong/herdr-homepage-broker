@@ -7,7 +7,8 @@
     "running",
     "queue",
     "engines",
-    "slots"
+    "slots",
+    "stale"
   ],
   "properties": {
     "workspace_id": {
@@ -15,6 +16,15 @@
         "string",
         "null"
       ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stale": {
+      "type": "boolean"
     },
     "max_parallel": {
       "type": "integer",
@@ -146,7 +156,8 @@
           "task",
           "since",
           "changed_at",
-          "shot"
+          "shot",
+          "reason"
         ],
         "properties": {
           "slot_id": {
@@ -233,6 +244,12 @@
             ]
           },
           "changed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
             "type": [
               "string",
               "null"

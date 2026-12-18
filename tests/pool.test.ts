@@ -13,7 +13,15 @@ import { hash } from "../src/storage/store.js";
 import { request } from "../src/broker/client.js";
 import { brokerSocket } from "../src/config.js";
 import { Command } from "../src/contracts/types.js";
-import { POOL_LABEL, poolDir, poolTiming } from "../src/pool/manager.js";
+import {
+  POOL_LABEL,
+  poolDir,
+  poolRoot,
+  poolTiming,
+} from "../src/pool/manager.js";
+import { publicPool } from "../src/pool/view.js";
+import { herdrPathWarning } from "../src/config.js";
+import { agyProbe, resetEngines } from "../src/agents/engines.js";
 import { SCREEN_ROUTES, poolLines } from "../src/pool/view.js";
 import { readEvents } from "../src/storage/events.js";
 import { studio } from "../src/agents/studio.js";
@@ -49,9 +57,11 @@ async function start(
     f,
     h,
     b,
-    // Runs pool upkeep until there is nothing left to do.
+    // Runs pool upkeep until there is nothing left to do. Three rounds: a
+    // pane a run holds is given up only after three snapshots without it.
     fill: async () => {
-      for (let i = 0; i < 60 && (await s.b.pool.maintain(true)); i++);
+      for (let round = 0; round < 3; round++)
+        for (let i = 0; i < 60 && (await s.b.pool.maintain(true)); i++);
     },
     ticks: async (n = 4) => {
       for (let i = 0; i < n; i++) await s.b.tick();
@@ -142,6 +152,8 @@ test("Q01 pool sizes and the parallel limits come from the config and nothing ou
 
 test("Q02 the pool is filled one step at a time: a workspace, a tab per slot in its own folder, a standby agent", async () => {
   const s = await start({ claude: 2, agy: 2, warm: true });
+  // These checks need a Herdr that reports agent sessions (0.9.5 does not).
+  s.h.sessions = true;
   try {
     // One step per call, so a command never waits behind the whole fill.
     assert.equal(await s.b.pool.maintain(true), true);
@@ -281,6 +293,8 @@ test("Q02 the pool is filled one step at a time: a workspace, a tab per slot in 
 
 test("Q03 a queued run is seated in a free slot: the old agent exits, cd, a new agent with the run's arguments, then the prompt", async () => {
   const s = await start();
+  // These checks need a Herdr that reports agent sessions (0.9.5 does not).
+  s.h.sessions = true;
   try {
     await s.fill();
     const before = s.slot("claude-1").agent_session;
@@ -357,6 +371,8 @@ test("Q03 a queued run is seated in a free slot: the old agent exits, cd, a new 
 
 test("Q04 an agent that reports the session of the generation before gets no prompt: the tab is replaced, then the run is stopped", async () => {
   const s = await start({ claude: 1, agy: 0, warm: true });
+  // These checks need a Herdr that reports agent sessions (0.9.5 does not).
+  s.h.sessions = true;
   try {
     await s.fill();
     const old = { ...s.slot("claude-1") };
@@ -384,6 +400,7 @@ test("Q04 an agent that reports the session of the generation before gets no pro
 
     // Second project: the session really is reused.
     const t = await start({ claude: 1, agy: 0, warm: true });
+    t.h.sessions = true;
     try {
       await t.fill();
       const first = t.slot("claude-1").pane_id;
@@ -581,6 +598,8 @@ test("Q06 a cancelled run gives its slot back: the pane is not closed, it is res
 
 test("Q07 feedback keeps the project's slot for the next run and resets it before that run starts", async () => {
   const s = await start();
+  // These checks need a Herdr that reports agent sessions (0.9.5 does not).
+  s.h.sessions = true;
   try {
     await s.fill();
     await s.b.handle(s.f.submit("A"));
@@ -717,8 +736,11 @@ test("Q09 a slot whose pane vanished pauses its run, is rebuilt, and leftovers w
       [r.status, r.resume_required, r.reason],
       ["paused", true, "resource_missing"],
     );
-    assert.equal(r.agents[0].herdr.pane_id, undefined);
+    // One snapshot without the pane stops the run but does not give the
+    // slot up yet (Q21); after three it is made again.
+    assert.equal(s.slot("claude-1").project_id, "A");
     await s.fill();
+    assert.equal(s.run("A").agents[0].herdr.pane_id, undefined);
     assert.deepEqual(
       [s.slot("claude-1").state, s.slot("claude-1").project_id],
       ["idle", undefined],
@@ -1117,7 +1139,9 @@ test("Q12 web: pool status, every screen in one request and one slot's terminal,
       "queue",
       "running",
       "slots",
+      "stale",
     ]);
+    assert.equal(pool.stale, false);
     assert.deepEqual(pool.engines, {
       claude: { available: true, reason: null, size: 2, configured: 2 },
       agy: {
@@ -1138,6 +1162,7 @@ test("Q12 web: pool status, every screen in one request and one slot's terminal,
       "display",
       "engine",
       "project_id",
+      "reason",
       "run_id",
       "run_status",
       "seq",
@@ -1217,7 +1242,6 @@ test("Q12 web: pool status, every screen in one request and one slot's terminal,
     assert.deepEqual(Object.keys(term).sort(), [
       "agent_id",
       "available",
-      "pane_id",
       "panes",
       "project_id",
       "read_at",
@@ -1306,6 +1330,14 @@ test("Q12 web: pool status, every screen in one request and one slot's terminal,
         agy: { configured: 1, total: 0, idle: 0, in_use: 0 },
       },
     });
+    // A pane whose standby agent waits for a person is not counted as idle,
+    // like the summary line and `display`.
+    s.pane("claude-2").agent_status = "blocked";
+    await s.b.pool.maintain(true);
+    assert.equal((await get("/api/pool")).body.slots[1].display, "needs_input");
+    assert.equal((await get("/api/checks")).body.pool.engines.claude.idle, 0);
+    s.pane("claude-2").agent_status = "idle";
+    await s.b.pool.maintain(true);
     const boot = (await get("/api/bootstrap")).body;
     const focus = await fetch(url + "/api/projects/focus", {
       method: "POST",
@@ -1463,6 +1495,784 @@ test("Q14 보내기 전 확인: a slot pane that changes hands in the middle of 
       s.h.trace.filter((x) => x.pane === pane && x.name === "agent start")
         .length,
       1,
+    );
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q15 an agy slot is reset like a Claude one: /exit, cd, a new agy with the run's settings; the tab is replaced only when it does not leave", async () => {
+  const s = await start({ claude: 0, agy: 2, warm: true });
+  const undo = agyInstalled();
+  try {
+    await s.fill();
+    assert.deepEqual(
+      s.b.store.state.pool!.slots.map((x) => [x.slot_id, x.state]),
+      [
+        ["neon-1", "idle"],
+        ["neon-2", "idle"],
+      ],
+    );
+    const submit = (id: string) => {
+      const c = s.f.submit(id);
+      c.payload.engine = "agy";
+      return c;
+    };
+    await s.b.handle(submit("G"));
+    await s.ticks();
+    const slot = s.slot("neon-1"),
+      p = s.b.store.state.projects.G;
+    assert.equal(s.run("G").status, "running");
+    assert.equal(slot.project_id, "G");
+    // The same pane throughout: no tab was made or closed for the reset.
+    const calls = s.h.trace.filter((x) => x.pane === slot.pane_id).slice(-5);
+    assert.deepEqual(
+      calls.map((x) => x.name),
+      ["agent prompt", "pane run", "pane.clear", "agent start", "agent prompt"],
+    );
+    assert.equal(calls[0].args[3], "/exit");
+    assert.equal(calls[1].args[3], `cd ${shellQuote(p.directory)} && clear`);
+    assert.equal(s.h.apis.filter((x) => x[0] === "tab.close").length, 0);
+    const argv = calls[3].args.slice(calls[3].args.indexOf("--") + 1);
+    assert.deepEqual(argv.slice(0, 5), [
+      "--model",
+      "gemini-4-neon-high",
+      "--mode",
+      "auto",
+      "--settings",
+    ]);
+    // Trusted in the project folder now, not in the slot's neutral folder.
+    assert.deepEqual(JSON.parse(argv[5]).trustedWorkspaces, [p.directory]);
+    assert.equal(calls[3].args[calls[3].args.indexOf("--kind") + 1], "agy");
+
+    // An agy that does not leave: a new tab takes the slot's place.
+    s.h.exitWorks = false;
+    const old = { ...s.slot("neon-2") };
+    await s.b.handle(submit("H"));
+    await s.ticks();
+    const second = s.slot("neon-2");
+    assert.equal(s.run("H").status, "running");
+    assert.notEqual(second.pane_id, old.pane_id);
+    assert.equal(
+      s.h.tabs.some((t) => t.tab_id === old.tab_id),
+      false,
+    );
+    assert.equal(
+      s.h.trace.some((x) => x.pane === old.pane_id && x.name === "pane run"),
+      false,
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    undo();
+    await s.close();
+  }
+});
+
+// Same Herdr session, new broker: every run in flight comes back paused.
+async function restart(s: Awaited<ReturnType<typeof start>>) {
+  await s.b.close();
+  const b = new Broker(s.f.config, s.h);
+  await b.start(false);
+  clearInterval(b.timer);
+  s.b = b;
+}
+const count = (s: Awaited<ReturnType<typeof start>>, method: string) =>
+  s.h.apis.filter((x) => x[0] === method).length;
+
+test("Q16 a pool that cannot be kept does not stop the tick: other runs go on, the failure is shown and tried again only after a pause", async () => {
+  const s = await start({ claude: 1, agy: 0, warm: false });
+  try {
+    poolTiming.retryMs = 60_000;
+    const real = s.h.cli.bind(s.h);
+    let refuse = true,
+      tries = 0;
+    s.h.cli = async (args: string[]) => {
+      if (refuse && args[1] === "create" && args.includes(POOL_LABEL)) {
+        tries++;
+        throw new HerdrRejected("workspace_rejected", "refused");
+      }
+      return real(args);
+    };
+    // A legacy three-pane run has nothing to do with the pool.
+    await s.b.handle(s.f.submit("L"));
+    legacyTeam(s.run("L"));
+    await s.b.save(s.b.store.state.projects.L);
+    await s.ticks(10);
+    assert.equal(s.run("L").status, "running");
+    assert.equal(tries, 1);
+    assert.equal(s.b.store.state.pool, undefined);
+    const view = s.b.status().pool;
+    assert.equal(view.error, "workspace_rejected");
+    assert.ok(poolLines(view).some((l) => l.includes("workspace_rejected")));
+    // The whole dashboard is not marked as broken for it.
+    assert.equal(s.b.status().runtime_error, null);
+    // Once Herdr takes the call the pool is filled and the code is gone.
+    refuse = false;
+    poolTiming.retryMs = 0;
+    (s.b.pool as any).notBefore.clear();
+    await s.ticks(4);
+    assert.equal(s.slot("claude-1").state, "idle");
+    assert.equal(s.b.status().pool.error, null);
+    // Anything else upkeep throws is kept the same way; the tick goes on.
+    const step = s.b.pool.step;
+    s.b.pool.step = async () => {
+      throw Object.assign(new Error("lost"), { code: "herdr_timeout" });
+    };
+    await s.b.handle(s.f.submit("M"));
+    legacyTeam(s.run("M"));
+    await s.b.save(s.b.store.state.projects.M);
+    await s.ticks();
+    assert.equal(s.run("M").status, "running");
+    assert.equal(s.b.status().pool.error, "herdr_timeout");
+    s.b.pool.step = step;
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    poolTiming.retryMs = 0;
+    await s.close();
+  }
+});
+
+test("Q17 a pane that cannot be reset: the run is tried three times with a pause in between, then stopped with a reason a person can read", async () => {
+  const s = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    await s.fill();
+    const real = s.h.cli.bind(s.h);
+    let broken = true,
+      runs = 0;
+    s.h.cli = async (args: string[]) => {
+      if (broken && args[0] === "pane" && args[1] === "run") {
+        runs++;
+        throw new Error("pane run lost");
+      }
+      return real(args);
+    };
+    poolTiming.retryMs = 60_000;
+    const tabs = count(s, "tab.create");
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks(8);
+    // One attempt. Then the run waits in the queue, and the pane that is in
+    // an unknown state is not made again at once either.
+    assert.equal(runs, 1);
+    assert.deepEqual([s.run("A").status, s.run("A").slot], ["queued", false]);
+    const lost = s.b.store.state.pool!.slots.filter((x) => x.state === "lost");
+    assert.equal(lost.length, 1);
+    assert.equal(typeof lost[0].error, "string");
+    assert.equal(count(s, "tab.create"), tabs);
+    // With the pause over it is tried twice more and then stopped.
+    poolTiming.retryMs = 0;
+    (s.b.pool as any).notBefore.clear();
+    await s.ticks(30);
+    assert.equal(runs, 3);
+    const r = s.run("A");
+    assert.deepEqual(
+      [r.status, r.resume_required, r.reason, r.slot],
+      ["paused", true, "pool_reset_failed", false],
+    );
+    assert.equal(r.agents[0].herdr.pane_id, undefined);
+    // Three failed panes were made again, not one per tick.
+    assert.ok(count(s, "tab.create") - tabs <= 3);
+    assert.equal(
+      s.b.store.state.pool!.slots.every((x) => x.project_id === undefined),
+      true,
+    );
+    // The reason reaches the readiness answer and the dashboard's own table.
+    const ready = await s.b.executionStatus("A");
+    assert.equal(ready.action, "resume");
+    const warning = ready.warnings.find((w) => w.code === "pool_reset_failed");
+    assert.match(warning!.detail, /초기화하지 못해/);
+    assert.equal(
+      s.b.status().projects.find((p) => p.project_id === "A")!.reason,
+      "pool_reset_failed",
+    );
+    assert.match(
+      await fs.readFile("src/web/public/app.js", "utf8"),
+      /pool_reset_failed:\s+"[^"]*초기화하지 못해/,
+    );
+    // Fixed: a resume is seated, and the count starts over.
+    broken = false;
+    await s.b.handle(execute(s.b.store.state.projects.A));
+    await s.ticks(6);
+    assert.equal(s.run("A").status, "running");
+    assert.equal(
+      (await s.b.executionStatus("A")).warnings.some(
+        (w) => w.code === "pool_reset_failed",
+      ),
+      false,
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    poolTiming.retryMs = 0;
+    await s.close();
+  }
+});
+
+test("Q18 a stopped run that lost its pane does not keep the next run from the pane made in its place", async () => {
+  const s = await start({ claude: 1, agy: 0, warm: true });
+  try {
+    await s.fill();
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks();
+    await s.h.api("tab.close", { tab_id: s.slot("claude-1").tab_id });
+    await s.b.tick();
+    await s.fill();
+    // A is paused, still holds its build reservation, and has no pane.
+    assert.deepEqual(
+      [s.run("A").status, s.run("A").slot, s.run("A").resume_required],
+      ["paused", true, true],
+    );
+    assert.deepEqual(
+      [s.slot("claude-1").state, s.slot("claude-1").project_id],
+      ["idle", undefined],
+    );
+    await s.b.handle(s.f.submit("B"));
+    await s.ticks(6);
+    assert.equal(s.run("B").status, "running");
+    assert.equal(s.slot("claude-1").project_id, "B");
+    assert.equal(s.run("A").status, "paused");
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q19 a stopped run's pane is taken only while its PM is at rest: reviewed runs first, then paused ones, never one that works or waits at a prompt", async () => {
+  const s = await start({ claude: 1, agy: 0, warm: true });
+  try {
+    await s.fill();
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks();
+    const pane = s.pane("claude-1");
+    // The broker restarts: A is paused, its PM goes on working.
+    await restart(s);
+    assert.deepEqual(
+      [s.run("A").status, s.run("A").reason],
+      ["paused", "broker_restarted"],
+    );
+    pane.agent_status = "working";
+    const closed = count(s, "tab.close"),
+      mark = s.h.trace.length;
+    await s.b.handle(s.f.submit("B"));
+    await s.ticks(6);
+    assert.deepEqual([s.run("B").status, s.run("B").slot], ["queued", false]);
+    assert.equal(s.slot("claude-1").project_id, "A");
+    pane.agent_status = "blocked";
+    await s.ticks(4);
+    assert.equal(s.run("B").status, "queued");
+    // A state Herdr cannot name counts only when the pane is at its shell.
+    pane.agent_status = "unknown";
+    await s.ticks(4);
+    assert.equal(s.run("B").status, "queued");
+    // Nothing was sent to A's pane and no tab was closed meanwhile.
+    assert.deepEqual(
+      s.h.trace.slice(mark).filter((x) => x.pane === pane.pane_id),
+      [],
+    );
+    assert.equal(count(s, "tab.close"), closed);
+    assert.equal(s.b.status().pool.queue.waiting, 1);
+    // The PM comes to rest: now B gets the pane.
+    pane.agent_status = "idle";
+    await s.ticks(6);
+    assert.equal(s.run("B").status, "running");
+    assert.equal(s.slot("claude-1").project_id, "B");
+    assert.deepEqual(
+      [s.run("A").status, s.run("A").agents[0].herdr.pane_id],
+      ["paused", undefined],
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+
+    // Order. P was seated first and is paused, W is paused with a working
+    // PM, R was seated last and is delivered for review.
+    const t = await start({ claude: 3, agy: 0, warm: true }, (c) => {
+      c.maxProjects = 6;
+    });
+    try {
+      await t.fill();
+      for (const id of ["P", "W", "R"]) {
+        await t.b.handle(t.f.submit(id));
+        await t.ticks();
+      }
+      const slotOf = (id: string) =>
+        t.b.store.state.pool!.slots.find((x) => x.project_id === id)!;
+      const held = Object.fromEntries(
+        ["P", "W", "R"].map((id) => [id, slotOf(id).slot_id]),
+      );
+      for (const id of ["P", "W"])
+        Object.assign(t.run(id), {
+          status: "paused",
+          resume_required: true,
+          reason: "broker_restarted",
+        });
+      t.pane(held.W).agent_status = "working";
+      const r = t.run("R");
+      r.status = "review_pending";
+      r.slot = false;
+      for (const task of r.tasks) task.status = "completed";
+      // P's slot was left in `resetting` by a broker that died seating it.
+      slotOf("P").state = "resetting";
+      // A shell whose state Herdr cannot name: found by its foreground process.
+      // (Herdr 0.9.5: no `agent` key on such a pane.)
+      delete t.pane(held.P).agent;
+      t.pane(held.P).agent_status = "unknown";
+      await t.b.save();
+      assert.equal(checkpoint(t.b.store.state, 6), t.b.store.state);
+      await t.b.handle(t.f.submit("X"));
+      await t.ticks(6);
+      assert.equal(slotOf("X").slot_id, held.R);
+      await t.b.handle(t.f.submit("Y"));
+      await t.ticks(6);
+      assert.equal(slotOf("Y").slot_id, held.P);
+      await t.b.handle(t.f.submit("Z"));
+      await t.ticks(6);
+      assert.equal(t.run("Z").status, "queued");
+      assert.equal(slotOf("W").slot_id, held.W);
+      assert.deepEqual(
+        ["X", "Y", "P", "W", "R"].map((id) => t.run(id).status),
+        ["running", "running", "paused", "paused", "review_pending"],
+      );
+      assert.equal(checkpoint(t.b.store.state, 6), t.b.store.state);
+    } finally {
+      await t.close();
+    }
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q20 a run from before the pool whose agent never started and whose pane is gone: the resume sends that pane nothing and is seated in a slot", async () => {
+  const s = await start({ claude: 0, agy: 0, warm: true }, (c) => {
+    c.maxProjects = 4;
+  });
+  try {
+    // S works in a workspace of its own. P got a pane there, but its agent
+    // start was refused.
+    await s.b.handle(s.f.submit("S"));
+    await s.ticks();
+    await s.b.handle(s.f.submit("P"));
+    const real = s.h.cli.bind(s.h);
+    s.h.cli = async (args: string[]) => {
+      if (args[0] === "agent" && args[1] === "start")
+        throw new HerdrRejected("agent_start_rejected", "rejected");
+      return real(args);
+    };
+    await s.ticks(3);
+    s.h.cli = real;
+    const before = {
+      P: { ...s.run("P").agents[0].herdr },
+      S: { ...s.run("S").agents[0].herdr },
+    };
+    assert.deepEqual(
+      [s.run("P").status, before.P.started, typeof before.P.pane_id],
+      ["paused", undefined, "string"],
+    );
+    assert.equal(before.S.started, true);
+    // The Herdr session is recreated: both pane IDs are other terminals' now.
+    for (const pane of s.h.panes) pane.terminal_id = "someone-else";
+    await s.b.tick();
+    assert.equal(s.run("S").reason, "resource_owner_mismatch");
+    // 0.14.0 with a pool.
+    s.f.config.pool = { claude: 1, agy: 0, warm: true };
+    await s.fill();
+    const mark = s.h.trace.length;
+    const sent = (pane: string) =>
+      s.h.trace.slice(mark).filter((x) => x.pane === pane);
+    await s.b.handle(execute(s.b.store.state.projects.P));
+    await s.ticks(5);
+    const p = s.run("P");
+    assert.equal(p.status, "running");
+    assert.equal(p.agents[0].herdr.slot_id, "claude-1");
+    assert.equal(p.herdr.workspace_id, s.b.store.state.pool!.workspace_id);
+    assert.deepEqual(sent(before.P.pane_id!), []);
+    assert.deepEqual(s.on(p.agents[0].herdr.pane_id!).slice(-2), [
+      "agent start",
+      "agent prompt",
+    ]);
+    // An agent that did start is not dropped like that: its run stays
+    // stopped until a person looks (migrate pool), as before.
+    await assert.rejects(() => s.b.handle(execute(s.b.store.state.projects.S)));
+    await s.ticks(3);
+    assert.equal(s.run("S").status, "paused");
+    assert.equal(s.run("S").agents[0].herdr.pane_id, before.S.pane_id);
+    assert.deepEqual(sent(before.S.pane_id!), []);
+    assert.equal(checkpoint(s.b.store.state, 4), s.b.store.state);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q21 a pane a run holds is given up only after three snapshots in a row without it, and a leftover tab is looked at again before it is closed", async () => {
+  const s = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    await s.fill();
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks();
+    const held = { ...s.slot("claude-1") };
+    const real = s.h.snapshot.bind(s.h);
+    const made = count(s, "tab.create");
+    // The run keeps its slot, its pane and its tab, and goes on.
+    const still = () =>
+      assert.deepEqual(
+        [
+          s.slot("claude-1").state,
+          s.slot("claude-1").project_id,
+          s.slot("claude-1").pane_id,
+          s.run("A").status,
+          s.h.tabs.some((t) => t.tab_id === held.tab_id),
+        ],
+        ["assigned", "A", held.pane_id, "running", true],
+      );
+    // Herdr answers with an empty snapshot twice (as right after its start).
+    s.h.snapshot = async () => ({
+      panes: [],
+      agents: [],
+      workspaces: [],
+      tabs: [],
+    });
+    await s.b.pool.maintain(true);
+    await s.b.pool.maintain(true);
+    still();
+    // No second pool workspace was made either.
+    assert.equal(s.h.workspaces.length, 1);
+    assert.equal(count(s, "tab.create"), made);
+    // (The waiting slot was given up at once and is simply made again.)
+    assert.equal(s.slot("claude-2").state, "lost");
+    s.h.snapshot = real;
+    await s.fill();
+    still();
+    assert.equal(s.slot("claude-2").state, "idle");
+    // One pane missing: the count starts over each time it is seen again.
+    const hide = async () => {
+      const v = await real();
+      const keep = (x: any) => x.pane_id !== held.pane_id;
+      return {
+        ...v,
+        panes: v.panes.filter(keep),
+        agents: v.agents.filter(keep),
+      };
+    };
+    s.h.snapshot = hide;
+    await s.b.pool.maintain(true);
+    await s.b.pool.maintain(true);
+    s.h.snapshot = real;
+    await s.b.pool.maintain(true);
+    s.h.snapshot = hide;
+    await s.b.pool.maintain(true);
+    await s.b.pool.maintain(true);
+    still();
+    // The third in a row: the run is stopped and loses only its pane.
+    await s.b.pool.maintain(true);
+    assert.equal(s.slot("claude-1").project_id, undefined);
+    assert.deepEqual(
+      [
+        s.run("A").status,
+        s.run("A").reason,
+        s.run("A").agents[0].herdr.pane_id,
+      ],
+      ["paused", "resource_missing", undefined],
+    );
+    s.h.snapshot = real;
+    await s.fill();
+
+    // A tab with a slot label and no slot record is closed, but not on the
+    // word of one snapshot: it is read again right before.
+    const stray = (
+      await s.h.api("tab.create", {
+        workspace_id: s.b.store.state.pool!.workspace_id,
+        cwd: "/",
+        label: "claude-2 · old",
+      })
+    ).tab.tab_id;
+    let reads = 0;
+    s.h.snapshot = async () => {
+      const v = await real();
+      return reads++
+        ? { ...v, tabs: v.tabs.filter((t: any) => t.tab_id !== stray) }
+        : v;
+    };
+    const before = count(s, "tab.close");
+    await s.b.pool.maintain(true);
+    assert.equal(reads, 2);
+    assert.equal(count(s, "tab.close"), before);
+    assert.ok(s.h.tabs.some((t) => t.tab_id === stray));
+    s.h.snapshot = real;
+    await s.fill();
+    assert.equal(
+      s.h.tabs.some((t) => t.tab_id === stray),
+      false,
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q22 a tick does not wait for the engine probe, a standby start gets 15 s, and the session a pane showed before its reset counts as the old one", async () => {
+  const s = await start({ claude: 1, agy: 1, warm: true });
+  const undo = agyInstalled();
+  try {
+    // The probe hangs (a login shell that is slow to answer).
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    agyProbe.find = async () => {
+      await gate;
+      return "/opt/test/agy";
+    };
+    resetEngines();
+    const raced = await Promise.race([
+      s.ticks(6).then(() => "done"),
+      new Promise((r) => setTimeout(() => r("held"), 5000)),
+    ]);
+    assert.equal(raced, "done");
+    assert.deepEqual(
+      s.b.store.state.pool!.slots.map((x) => [x.slot_id, x.state]),
+      [["claude-1", "idle"]],
+    );
+    release();
+    await new Promise((r) => setTimeout(r, 30));
+    await s.ticks(6);
+    assert.deepEqual(
+      s.b.store.state.pool!.slots.map((x) => [x.slot_id, x.state]),
+      [
+        ["claude-1", "idle"],
+        ["neon-1", "idle"],
+      ],
+    );
+    const standby = s.h.calls.filter((x) => x[1] === "start");
+    assert.equal(standby.length, 2);
+    for (const call of standby)
+      assert.equal(call[call.indexOf("--timeout") + 1], "15000");
+
+    // The PM in the pane began a session of its own after the slot was
+    // recorded, and it does not really leave: Herdr reports that session for
+    // the agent started next.
+    const old = { ...s.slot("claude-1") };
+    const pane = s.pane("claude-1");
+    s.h.sessions = true;
+    pane.agent_session = { source: "fake", kind: "id", value: "its-own" };
+    assert.notEqual(old.agent_session, "its-own");
+    s.h.keepSession = true;
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks(4);
+    assert.equal(s.run("A").status, "running");
+    assert.notEqual(s.slot("claude-1").pane_id, old.pane_id);
+    // The old pane was asked to leave and got no other prompt.
+    assert.deepEqual(
+      s.h.calls
+        .filter((x) => x[1] === "prompt" && x[2] === old.pane_id)
+        .map((x) => x[3]),
+      ["/exit"],
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    undo();
+    await s.close();
+  }
+});
+
+test("Q23 the first tab of a new pool workspace that fails its reset is closed by its ID once another tab exists, and only while it still holds its terminal", async () => {
+  for (const moved of [false, true]) {
+    const s = await start({ claude: 2, agy: 0, warm: false });
+    try {
+      // The label cannot be set and the reset fails once: the tab keeps the
+      // name Herdr gave it ("1"), which the label sweep does not match.
+      s.h.failApi.add("tab.rename");
+      const real = s.h.cli.bind(s.h);
+      let broken = true;
+      s.h.cli = async (args: string[]) => {
+        if (broken && args[0] === "pane" && args[1] === "run") {
+          broken = false;
+          if (moved)
+            s.h.panes.find((x) => x.pane_id === args[2]).terminal_id =
+              "someone-else";
+          throw new Error("pane run lost");
+        }
+        return real(args);
+      };
+      await s.fill();
+      const first = s.h.tabs.find((t) => t.label === "1");
+      assert.deepEqual(
+        s.b.store.state.pool!.slots.map((x) => [x.slot_id, x.state]),
+        [
+          ["claude-1", "idle"],
+          ["claude-2", "idle"],
+        ],
+      );
+      if (moved) {
+        // Another terminal's by now: left alone.
+        assert.ok(first);
+        assert.equal(s.h.tabs.length, 3);
+      } else {
+        assert.equal(first, undefined);
+        assert.equal(s.h.tabs.length, 2);
+        assert.equal(s.h.workspaces.length, 1);
+      }
+      assert.equal(
+        s.b.store.state.pool!.slots.every((x) =>
+          s.h.tabs.some((t) => t.tab_id === x.tab_id),
+        ),
+        true,
+      );
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Q24 Claude waiting at its folder trust prompt: the slot says so in Korean, nothing is typed into the pane, it is looked at again only every five minutes or on pool ensure, and a run that meets the prompt is stopped with that reason", async () => {
+  const s = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    s.h.trustPrompt = true;
+    await s.fill();
+    const root = poolRoot(s.f.config);
+    const view = s.b.status().pool;
+    assert.deepEqual(
+      view.slots.map((x) => [x.state, x.error, x.display, x.agent_status]),
+      [
+        ["idle", "trust_required", "needs_input", "blocked"],
+        ["idle", "trust_required", "needs_input", "blocked"],
+      ],
+    );
+    // The operator's sentence names the folder; the browser's does not.
+    assert.match(view.slots[0].reason!, /폴더 신뢰 확인이 필요합니다/);
+    assert.ok(view.slots[0].reason!.includes(root));
+    const web = publicPool(view);
+    assert.match(web.slots[0].reason!, /폴더 신뢰 확인이 필요합니다/);
+    assert.equal(JSON.stringify(web).includes(s.f.config.stateRoot), false);
+    assert.ok(poolLines(view).some((l) => l.includes(root)));
+    // The prompt is a person's: once it is up, nothing more goes to that
+    // pane, neither a prompt nor a key nor a command.
+    assert.equal(
+      s.h.trace.some((x) => /prompt|send/.test(x.name)),
+      false,
+    );
+    for (const slot of s.b.store.state.pool!.slots)
+      assert.equal(s.on(slot.pane_id).at(-1), "agent start");
+    const starts = () => s.h.calls.filter((x) => x[1] === "start").length;
+    const tabs = () => count(s, "tab.create");
+    assert.equal(starts(), 2);
+    // Not made again while nobody has answered.
+    const made = tabs();
+    await s.ticks(8);
+    await s.fill();
+    assert.deepEqual([starts(), tabs()], [2, made]);
+    // `pool ensure` looks now: one pane is made again, finds the prompt
+    // again, and the rest wait with it.
+    await s.b.pool.ensure(5000);
+    assert.deepEqual([starts(), tabs()], [3, made + 1]);
+    assert.equal(s.slot("claude-1").error, "trust_required");
+    await s.ticks(4);
+    assert.deepEqual([starts(), tabs()], [3, made + 1]);
+    // The account trusts the folder now: the next look passes, and the other
+    // slot follows at once.
+    s.h.trustPrompt = false;
+    await s.b.pool.ensure(5000);
+    assert.deepEqual(
+      s.b
+        .status()
+        .pool.slots.map((x) => [x.error, x.display, x.reason, x.agent_status]),
+      [
+        [null, "idle", null, "idle"],
+        [null, "idle", null, "idle"],
+      ],
+    );
+    assert.equal(starts(), 5);
+
+    // A person may also answer in the pane itself: the agent goes on, and
+    // the next look finds it ready without making anything.
+    const t = await start({ claude: 1, agy: 0, warm: true });
+    try {
+      t.h.trustPrompt = true;
+      await t.fill();
+      assert.equal(t.slot("claude-1").error, "trust_required");
+      t.pane("claude-1").agent_status = "idle";
+      const before = count(t, "tab.create");
+      await t.b.pool.ensure(5000);
+      assert.equal(t.slot("claude-1").error, undefined);
+      assert.equal(count(t, "tab.create"), before);
+      // With `warm` off no standby agent is expected: its old code goes.
+      t.pane("claude-1").agent_status = "blocked";
+      t.slot("claude-1").error = "agent_not_ready";
+      t.f.config.pool!.warm = false;
+      await t.b.pool.maintain(true);
+      assert.equal(t.slot("claude-1").error, undefined);
+    } finally {
+      await t.close();
+    }
+
+    // A run whose own start meets the prompt (its project folder).
+    const u = await start({ claude: 1, agy: 0, warm: false });
+    try {
+      await u.fill();
+      u.h.trustPrompt = true;
+      await u.b.handle(u.f.submit("A"));
+      await u.ticks(8);
+      const r = u.run("A");
+      assert.deepEqual(
+        [r.status, r.resume_required, r.reason],
+        ["paused", true, "trust_required"],
+      );
+      // Sent once, never again, and no prompt followed it.
+      assert.equal(u.h.calls.filter((x) => x[1] === "start").length, 1);
+      assert.equal(u.h.calls.filter((x) => x[1] === "prompt").length, 0);
+      assert.equal(r.operations.at(-1)!.status, "unknown");
+      const ready = await u.b.executionStatus("A");
+      assert.match(
+        ready.warnings.find((w) => w.code === "trust_required")!.detail,
+        /프로젝트 폴더의 신뢰 확인이 필요합니다/,
+      );
+      assert.match(
+        await fs.readFile("src/web/public/app.js", "utf8"),
+        /trust_required:\s+"프로젝트 폴더의 신뢰 확인이 필요합니다/,
+      );
+      assert.equal(checkpoint(u.b.store.state), u.b.store.state);
+    } finally {
+      await u.close();
+    }
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q25 while Herdr cannot be read the pool view says it is stale, and doctor's path check knows where Herdr keeps its socket", async () => {
+  const s = await start({ claude: 1, agy: 0, warm: true });
+  try {
+    await s.fill();
+    assert.equal(s.b.status().pool.stale, false);
+    const real = s.h.snapshot.bind(s.h);
+    s.h.snapshot = async () => {
+      throw new Error("no session");
+    };
+    await s.b.tick();
+    const view = s.b.status().pool;
+    assert.equal(view.stale, true);
+    assert.equal(publicPool(view).stale, true);
+    // The last known state is still shown, marked as such.
+    assert.equal(view.slots[0].display, "idle");
+    assert.ok(poolLines(view).some((l) => l.includes("마지막으로 확인한")));
+    s.h.snapshot = real;
+    await s.b.tick();
+    assert.equal(s.b.status().pool.stale, false);
+
+    // HERDR_CONFIG_PATH moves Herdr's config file only; its sockets stay
+    // under $XDG_CONFIG_HOME/herdr.
+    assert.equal(herdrPathWarning({}), null);
+    assert.equal(
+      herdrPathWarning({
+        HERDR_CONFIG_PATH: "/tmp/x/herdr/config.toml",
+        XDG_CONFIG_HOME: "/tmp/x",
+      }),
+      null,
+    );
+    assert.match(
+      herdrPathWarning({ HERDR_CONFIG_PATH: "/tmp/x/herdr/config.toml" })!,
+      /XDG_CONFIG_HOME/,
+    );
+    assert.match(
+      herdrPathWarning({
+        HERDR_CONFIG_PATH: "/tmp/x/herdr/config.toml",
+        XDG_CONFIG_HOME: "/tmp/y",
+      })!,
+      /XDG_CONFIG_HOME/,
     );
   } finally {
     await s.close();

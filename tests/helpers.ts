@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { Config, Command } from "../src/contracts/types.js";
+import { Config, Command, Fault } from "../src/contracts/types.js";
 import { hash } from "../src/storage/store.js";
 import { Herdr } from "../src/herdr/transport.js";
 import { agyProbe, resetEngines } from "../src/agents/engines.js";
@@ -110,8 +110,16 @@ export class FakeHerdr extends Herdr {
   paneText = new Map<string, string>();
   reads: string[][] = [];
   // Pane pool double: tabs, socket API calls, and how agents in pool panes
-  // (the ones made by tab.create, which carry an `agent` field) behave.
+  // (the ones made by tab.create and the pool workspace's first pane) behave.
+  // Shapes follow Herdr 0.9.5 as the QA run recorded it: a pane at its shell
+  // has no `agent` key and status "unknown", a new tab is labelled with its
+  // number, `pane run` prints nothing, and no agent_session is reported
+  // unless a test sets `sessions`.
   tabs: any[] = [];
+  shells = new Set<string>(); // panes whose foreground process is modelled
+  sessions = false; // agent start reports an agent_session (real Herdr: none)
+  // Claude stops at its folder trust prompt: the start comes back not ready.
+  trustPrompt = false;
   apis: [string, any][] = [];
   exitWorks = true; // "/exit" returns the pane to its shell
   keepSession = false; // agent start reports the session of the agent before
@@ -134,7 +142,7 @@ export class FakeHerdr extends Herdr {
       const tab = {
         tab_id: `${params.workspace_id}:t${n}`,
         workspace_id: params.workspace_id,
-        label: params.label ?? "",
+        label: params.label ?? String(n),
       };
       const pane = {
         workspace_id: params.workspace_id,
@@ -142,12 +150,12 @@ export class FakeHerdr extends Herdr {
         terminal_id: "term" + n,
         tab_id: tab.tab_id,
         cwd: params.cwd,
-        agent: null,
         agent_status: "unknown",
         interactive_ready: true,
       };
       this.tabs.push(tab);
       this.panes.push(pane);
+      this.shells.add(pane.pane_id);
       return { type: "tab_created", tab, root_pane: pane };
     }
     if (method === "tab.close") {
@@ -163,7 +171,7 @@ export class FakeHerdr extends Herdr {
     if (method === "pane.process_info") {
       const pane = this.panes.find((p) => p.pane_id === params.pane_id);
       // Only pool panes model their foreground process.
-      if (pane && "agent" in pane) {
+      if (pane && this.shells.has(pane.pane_id)) {
         const pid = pane.agent ? 2 : 1;
         return {
           type: "pane_process_info",
@@ -194,7 +202,7 @@ export class FakeHerdr extends Herdr {
       tabs: this.tabs,
     };
   }
-  async cli(args: string[]) {
+  async cli(args: string[]): Promise<any> {
     this.calls.push(args);
     this.trace.push({
       name: args.slice(0, 2).join(" "),
@@ -219,10 +227,12 @@ export class FakeHerdr extends Herdr {
         workspace_id,
         label: args[args.indexOf("--label") + 1],
       };
-      const tab = { tab_id: pane.tab_id, workspace_id, label: "" };
+      const tab = { tab_id: pane.tab_id, workspace_id, label: "1" };
       // The pool's own workspace starts as a plain shell, like a new tab.
-      if (workspace.label === "homepage:pool")
-        Object.assign(pane, { agent: null, agent_status: "unknown" });
+      if (workspace.label === "homepage:pool") {
+        pane.agent_status = "unknown";
+        this.shells.add(pane.pane_id);
+      }
       this.panes.push(pane);
       this.workspaces.push(workspace);
       this.tabs.push(tab);
@@ -242,23 +252,48 @@ export class FakeHerdr extends Herdr {
       const pane = this.panes.find(
         (x) => x.pane_id === args[args.indexOf("--pane") + 1],
       );
-      if (pane && "agent" in pane)
+      if (pane && this.shells.has(pane.pane_id)) {
+        const kind = args[args.indexOf("--kind") + 1];
+        if (this.trustPrompt && kind === "claude") {
+          Object.assign(pane, {
+            agent: kind,
+            name: args[2],
+            agent_status: "blocked",
+            launch_pending: true,
+          });
+          this.paneText.set(
+            pane.pane_id,
+            " Accessing workspace:\n\n " +
+              pane.cwd +
+              "\n\n Quick safety check: Is this a project you created or one you trust?\n\n \u276f No, exit\n   Yes, I trust this folder\n\n enter to confirm \u00b7 esc to cancel",
+          );
+          throw new Fault("agent_not_ready", "agent did not become ready");
+        }
         Object.assign(pane, {
-          agent: args[args.indexOf("--kind") + 1],
+          agent: kind,
           name: args[2],
           agent_status: "idle",
-          agent_session:
+        });
+        if (this.sessions)
+          pane.agent_session =
             this.keepSession && pane.agent_session
               ? pane.agent_session
-              : { source: "fake", agent: "x", kind: "id", value: "sess" + n },
-        });
+              : { source: "fake", agent: "x", kind: "id", value: "sess" + n };
+      }
       return { agent: pane, argv: args.slice(args.indexOf("--") + 1) };
     }
     if (args[0] === "agent" && args[1] === "prompt") {
       if (this.failPrompt) throw new Error("provider accepted but reply lost");
       const pane = this.panes.find((x) => x.pane_id === args[2]);
-      if (pane && "agent" in pane && args[3] === "/exit" && this.exitWorks)
-        Object.assign(pane, { agent: null, agent_status: "unknown" });
+      if (
+        pane &&
+        this.shells.has(pane.pane_id) &&
+        args[3] === "/exit" &&
+        this.exitWorks
+      ) {
+        delete pane.agent;
+        pane.agent_status = "unknown";
+      }
       return { agent: pane };
     }
     if (args[0] === "pane" && args[1] === "run") {
@@ -266,7 +301,8 @@ export class FakeHerdr extends Herdr {
       if (!pane) throw new Error("pane not found");
       const cd = /^cd '?([^']+?)'? && clear$/.exec(args[3]);
       if (cd) pane.cwd = cd[1];
-      return { type: "ok" };
+      // Herdr prints nothing for a `pane run` that worked.
+      return null;
     }
     if (args[0] === "notification" && args[1] === "show")
       return { type: "notification_shown" };

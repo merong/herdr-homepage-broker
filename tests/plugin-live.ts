@@ -1,3 +1,9 @@
+// Real Herdr: this talks to the `homepage` session of this account. To run it
+// against a separate Herdr server, set XDG_CONFIG_HOME as well as
+// HERDR_CONFIG_PATH: Herdr keeps a session's socket under
+// $XDG_CONFIG_HOME/herdr, and HERDR_CONFIG_PATH moves its config file only.
+// With HERDR_CONFIG_PATH alone the `herdr --session homepage` calls below
+// reach the real session (`doctor` warns about that combination).
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";

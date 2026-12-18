@@ -107,6 +107,19 @@ export async function executionReadiness(
     if (ext.warning)
       warnings.push({ code: "extensions_missing", detail: ext.warning });
   }
+  // Why the run stopped, where the person about to resume it reads.
+  if (r.resume_required && r.reason === "trust_required")
+    warnings.push({
+      code: "trust_required",
+      detail:
+        "프로젝트 폴더의 신뢰 확인이 필요합니다. 이 서버 계정으로 그 폴더에서 claude 를 한 번 실행해 신뢰를 수락한 뒤 다시 재개하세요.",
+    });
+  if (r.resume_required && r.reason === "pool_reset_failed")
+    warnings.push({
+      code: "pool_reset_failed",
+      detail:
+        "제작 pane 을 세 번 연속 초기화하지 못해 멈췄습니다. Herdr homepage 세션의 제작 풀 상태를 확인한 뒤 다시 재개하세요.",
+    });
   for (const file of engine === "agy" ? [] : injectedSkills(config, mode)) {
     try {
       if (!(await fs.stat(file)).isFile()) throw new Error("not a file");

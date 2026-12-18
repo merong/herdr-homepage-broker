@@ -119,13 +119,18 @@ export class Herdr {
       throw new Fault("read_failed", "Herdr CLI did not return pane text");
     }
   }
-  async cli(args: string[], timeout = 40000) {
+  async cli(args: string[], timeout = 40000): Promise<any> {
     try {
       const { stdout } = await exec(
         this.config.herdrBin,
         ["--session", "homepage", ...args],
         { env: this.env(), timeout, maxBuffer: 4 * 1024 * 1024 },
       );
+      // `herdr pane run` prints nothing when it succeeds (Herdr 0.9.5: exit
+      // code 0, stdout and stderr empty). That is its confirmation. Any other
+      // command that prints nothing stays an unknown outcome.
+      if (args[0] === "pane" && args[1] === "run" && !stdout.trim())
+        return null;
       const data = JSON.parse(stdout);
       if (data.error)
         throw new Fault(

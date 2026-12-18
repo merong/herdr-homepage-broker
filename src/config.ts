@@ -18,6 +18,21 @@ export const defaultConfigFile = () =>
     process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
     "herdr-homepage/config.json",
   );
+// Herdr keeps a session's socket under $XDG_CONFIG_HOME/herdr whatever
+// HERDR_CONFIG_PATH says (that variable moves the config file only), while
+// this broker derives the socket path from HERDR_CONFIG_PATH. When the two
+// point at different folders the socket API and the `herdr --session` CLI
+// would talk to different sessions: `doctor` says so.
+export function herdrPathWarning(env: NodeJS.ProcessEnv = process.env) {
+  if (!env.HERDR_CONFIG_PATH) return null;
+  const home = path.join(
+    env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
+    "herdr",
+  );
+  return path.dirname(path.resolve(env.HERDR_CONFIG_PATH)) === home
+    ? null
+    : "HERDR_CONFIG_PATH 는 Herdr 의 설정 파일만 옮깁니다. Herdr 는 세션 소켓을 XDG_CONFIG_HOME 아래 herdr 폴더에 두므로, 세션을 따로 두려면 XDG_CONFIG_HOME 도 그 상위 폴더로 함께 지정하세요. 지금 조합에서는 브로커의 소켓 호출과 herdr 명령이 서로 다른 세션을 볼 수 있습니다.";
+}
 export async function config(file?: string): Promise<Config> {
   const root =
     process.env.HOMEPAGE_STATE_DIR ??

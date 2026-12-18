@@ -42,8 +42,14 @@ import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
 import { agyArgs, agyPrompt, agyRun, agyTools } from "../agents/agy.js";
-import { PoolManager, followRun } from "../pool/manager.js";
-import { migratePool } from "../pool/migrate.js";
+import {
+  PoolManager,
+  TRUST,
+  followRun,
+  poolRoot,
+  pooled,
+} from "../pool/manager.js";
+import { dropDead, migratePool } from "../pool/migrate.js";
 import { poolView } from "../pool/view.js";
 import { engineStatus, requireEngine } from "../agents/engines.js";
 import { initializeVariant, projectDirectory } from "../projects/manage.js";
@@ -288,7 +294,8 @@ export class Broker {
       };
     }
     if (c.type === "execute") {
-      const { r } = target(this.store.state, c);
+      const { p, r } = target(this.store.state, c);
+      await this.unseat(p, r);
       if (r.herdr.workspace_id) await this.observe(await this.herdr.snapshot());
       const readiness = await this.executionStatus(required(c, "project_id"));
       if (readiness.action !== c.payload.action)
@@ -502,6 +509,26 @@ export class Broker {
       revision: this.store.state.revision,
     };
   }
+  // A run of a pooled engine that still names a workspace of its own from
+  // before the pool, whose agents never started and whose pane is gone or is
+  // another terminal's by now, can only stop again on resume (보내기 전 확인
+  // refuses that pane, rightly). Nothing is sent to the pane: the dead
+  // references are dropped, exactly as `migrate pool` would, and the resume
+  // is seated in a pool slot. A started agent, a run with an operation of
+  // unknown outcome, a legacy run and an engine without a pool are left as
+  // they are.
+  private async unseat(p: Project, r: Run) {
+    if (
+      !pooled(this.config, r) ||
+      this.pool.uses(r) ||
+      terminal.has(r.status) ||
+      unknown(r) ||
+      r.agents.some((a) => a.herdr.started)
+    )
+      return;
+    if (!dropDead(r, await this.herdr.snapshot()).changed) return;
+    await this.save(p);
+  }
   // `migrate pool`: see src/pool/migrate.ts. A dry run commits nothing and is
   // not recorded, so the same request can be sent again for real.
   // 방식 확인은 큐 밖에서. The engine check a command will make (a login
@@ -695,6 +722,9 @@ export class Broker {
         engines: this.pool.engines,
         live: this.pool.live,
         stallMinutes: this.stallMinutes,
+        error: this.pool.error,
+        stale: this.pool.stale,
+        root: poolRoot(this.config),
       }),
       projects: ps.map((p) => {
         const r = current(p);
@@ -1104,13 +1134,29 @@ export class Broker {
             a.waiting_reason = null;
           },
         );
-      let started = await launch();
+      // Claude can stop at its "trust this folder?" prompt for the project
+      // folder. That is a person's to answer: the run stops with a reason
+      // that says so, and nothing is sent again (the journal entry stays an
+      // operation of unknown outcome, as for any start that did not confirm).
+      const trusted = async (e: any): Promise<never> => {
+        if (
+          e?.code === "agent_not_ready" &&
+          a.herdr.pane_id &&
+          (await this.pool.trustAsked(a.herdr.pane_id))
+        )
+          fail(
+            TRUST,
+            "프로젝트 폴더의 신뢰 확인이 필요합니다. 이 서버 계정으로 그 폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.",
+          );
+        throw e;
+      };
+      let started = await launch().catch(trusted);
       // Nothing from the run before may reach this one. If Herdr reports the
       // agent session of the slot's last generation, that agent never left:
       // it gets no prompt, the tab is replaced and the agent started again.
       if (slot && !this.pool.confirm(slot, started)) {
         await this.pool.harden(p, r, slot);
-        started = await launch();
+        started = await launch().catch(trusted);
         if (!this.pool.confirm(slot, started)) {
           a.herdr.started = false;
           await this.save(p);
@@ -1192,7 +1238,15 @@ export class Broker {
     if (this.closing || this.store.failed) return;
     if (this.store.pending) await this.store.projectAll();
     // Pool upkeep first: lost slots are noticed before anything is seated.
-    await this.pool.maintain();
+    // A failure there (the pool workspace cannot be made, Herdr refuses a
+    // call) is kept for the pool view and must not stop the rest of the
+    // tick: runs that do not use the pool are served all the same.
+    try {
+      await this.pool.maintain();
+    } catch (e: any) {
+      if (this.store.failed) return;
+      this.pool.fault(e);
+    }
     const entries = Object.values(this.store.state.projects).map((p) => ({
       p,
       r: current(p),
@@ -1419,9 +1473,16 @@ export class Broker {
     if (this.config.allowExecution) {
       let slots = entries.filter((x) => x.r.slot).length;
       // Runs that hold a reservation but are not seated yet take a pane too.
+      // Not a stopped run: it is seated only after a resume, which sends it
+      // through this queue again.
       const seated = { claude: 0, agy: 0 };
       for (const { r } of entries)
-        if (r.slot && this.pool.uses(r) && !this.pool.slotOf(r.run_id))
+        if (
+          r.slot &&
+          !r.resume_required &&
+          this.pool.uses(r) &&
+          !this.pool.slotOf(r.run_id)
+        )
           seated[engineOf(r)]++;
       for (const { p, r } of entries
         .filter(
@@ -1435,6 +1496,8 @@ export class Broker {
         // A pooled run also needs a pane of its engine: its own slot, a free
         // one, or one that can be reclaimed. Otherwise it keeps waiting while
         // runs of the other engine may start.
+        // After a failed reset the same run waits before it is tried again.
+        if (this.pool.uses(r) && !this.pool.ready(r)) continue;
         if (this.pool.uses(r) && !this.pool.slotOf(r.run_id)) {
           const engine = engineOf(r);
           if (this.pool.capacity(engine) - seated[engine] <= 0) continue;

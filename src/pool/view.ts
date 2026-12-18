@@ -32,6 +32,10 @@ export interface SlotView {
   since: string | null; // when it took this run
   changed_at: string | null;
   shot: { path: string; mtime: string } | null; // filled by withShots()
+  // A Korean sentence when a person has to do something for this slot (the
+  // standby Claude waits at its folder trust prompt), else null. The CLI's
+  // names the folder; the web's does not.
+  reason: string | null;
   // Operator fields: the CLI shows them, the web leaves them out.
   pane_id: string | null;
   tab_id: string | null;
@@ -52,7 +56,21 @@ export interface PoolView {
   queue: { waiting: number; by_engine: Record<Engine, number> };
   engines: Record<Engine, EngineView>;
   slots: SlotView[];
+  // True while Herdr's snapshot cannot be read: the slots then show the
+  // last known state.
+  stale: boolean;
+  // Operator field, left out for the web: the code of the last upkeep failure
+  // that is not one slot's (e.g. the pool workspace could not be made).
+  error: string | null;
 }
+// Fixed sentences for a slot whose standby Claude waits at the folder trust
+// prompt. A person answers that prompt once for the account; the broker
+// never does.
+export const TRUST_REQUIRED = "trust_required";
+export const trustReason = (root?: string) =>
+  root
+    ? `폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 ${root} 폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.`
+    : "폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 제작 풀 폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.";
 export interface PoolContext {
   // Whether each engine can run now; unknown counts as available.
   engines?: Partial<
@@ -61,6 +79,10 @@ export interface PoolContext {
   // What Herdr last showed in each slot's pane.
   live?: Map<string, { agent_status: string; changed_at: string }>;
   stallMinutes?: number;
+  error?: string | null;
+  stale?: boolean;
+  // <stateRoot>/pool, for the operator's sentences only.
+  root?: string;
 }
 const current = (p: Checkpoint["projects"][string]) =>
   p.runs.find((r) => r.run_id === p.current_run_id)!;
@@ -131,6 +153,8 @@ export function poolView(
         slot.changed_at ??
         null,
       shot: null,
+      reason:
+        slot.error === TRUST_REQUIRED && !p ? trustReason(ctx.root) : null,
       pane_id: slot.pane_id || null,
       tab_id: slot.tab_id || null,
       terminal_id: slot.terminal_id || null,
@@ -153,6 +177,8 @@ export function poolView(
     },
     engines: { claude: engine("claude"), agy: engine("agy") },
     slots,
+    stale: ctx.stale ?? false,
+    error: ctx.error ?? null,
   };
 }
 
@@ -167,6 +193,8 @@ export const emptyPool = (maxProjects = 2): PoolView => ({
     agy: { available: true, reason: null, size: 0, configured: 0 },
   },
   slots: [],
+  stale: false,
+  error: null,
 });
 
 // Adds each seated run's newest look screenshot (desktop first screen). The
@@ -193,11 +221,15 @@ export async function withShots<T extends PoolView>(
 
 // What a browser gets: no Herdr identifiers.
 export function publicPool(view: PoolView) {
-  const { workspace_id, ...rest } = view;
+  const { workspace_id, error: _error, ...rest } = view;
   return {
     ...rest,
     slots: view.slots.map(
-      ({ pane_id, tab_id, terminal_id, generation, error, ...slot }) => slot,
+      ({ pane_id, tab_id, terminal_id, generation, error, ...slot }) => ({
+        ...slot,
+        // The sentence without the folder: no path leaves for a browser.
+        reason: slot.reason ? trustReason() : null,
+      }),
     ),
   };
 }
@@ -227,6 +259,11 @@ export function poolLines(view: PoolView) {
         : `${name}  사용할 수 없음 (설정 ${info.configured})`,
     );
   }
+  if (view.stale)
+    lines.push("Herdr 상태를 읽지 못해 마지막으로 확인한 상태입니다.");
+  if (view.error) lines.push(`풀 유지 오류  ${view.error}`);
+  const trust = view.slots.find((s) => s.reason);
+  if (trust) lines.push(trust.reason!);
   for (const s of view.slots)
     if (s.project_id || s.display !== "idle")
       lines.push(

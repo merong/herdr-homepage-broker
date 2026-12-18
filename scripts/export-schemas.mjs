@@ -309,14 +309,16 @@ const outputs = {
   },
   // 풀 현황: `pool status`, GET /api/pool and the snapshot's `pool`. The web
   // leaves out the Herdr identifiers (workspace_id, pane_id, tab_id,
-  // terminal_id, generation, error).
+  // terminal_id, generation) and both error codes (the pool's and a slot's).
   pool: {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title: "Pane pool view",
     type: "object",
-    required: ["max_parallel", "running", "queue", "engines", "slots"],
+    required: ["max_parallel", "running", "queue", "engines", "slots", "stale"],
     properties: {
       workspace_id: { type: ["string", "null"] },
+      error: { type: ["string", "null"] },
+      stale: { type: "boolean" },
       max_parallel: { type: "integer", minimum: 1, maximum: 16 },
       running: { type: "integer", minimum: 0 },
       queue: {
@@ -374,6 +376,7 @@ const outputs = {
             "since",
             "changed_at",
             "shot",
+            "reason",
           ],
           properties: {
             slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
@@ -410,6 +413,7 @@ const outputs = {
             },
             since: { type: ["string", "null"] },
             changed_at: { type: ["string", "null"] },
+            reason: { type: ["string", "null"] },
             shot: {
               oneOf: [
                 { type: "null" },
