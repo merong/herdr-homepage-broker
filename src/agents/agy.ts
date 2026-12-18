@@ -3,7 +3,7 @@ import { Config, Project, Run } from "../contracts/types.js";
 import { atomic } from "../storage/store.js";
 import { agySettings } from "../config.js";
 import { brokerCli, shellQuote } from "./native.js";
-import { lookScript, studio } from "./studio.js";
+import { lookScript, studio, studioPython } from "./studio.js";
 
 // agy 방식(agy 터미널 + Gemini Neon)의 PM 시작 인자와 지침.
 //
@@ -21,22 +21,39 @@ export const agyLook = () => path.join(studio.dir, lookScript);
 const references = () =>
   path.join(studio.dir, "skills/homepage-studio/references");
 
+// Outside the sandbox agy's shell has another PATH, where a bare `python3`
+// is a Python without Playwright (seen 2026-12-18). The look command and its
+// rule therefore start with the absolute python3 of the PM pane's login
+// shell. Test seam.
+export const agyTools = { python: () => studioPython() };
+// First words of the look command: "<python3> <look.py>". Without a resolved
+// python3 it stays the bare name (readiness already warns that it is missing).
+export const agyLookWords = (python: string | null) =>
+  [python ?? "python3", agyLook()] as const;
+
 // The paths whose commands agy must run without asking. One that needs
 // quoting gets no rule (it could not match) and is reported instead.
-export function agyPaths(p: Project, r: Run) {
+export function agyPaths(p: Project, r: Run, python: string | null) {
   const cli = path.join(runDirectory(p, r), "broker-cli");
-  const look = agyLook();
-  return { cli, look, unquotable: [cli, look].filter((f) => !agyPlain(f)) };
+  const [py, look] = agyLookWords(python);
+  return {
+    cli,
+    py,
+    look,
+    unquotable: [cli, look, py].filter((f) => !agyPlain(f)),
+  };
 }
 
 // Readiness warning (never a blocker): with such a path the PM is asked to
 // approve each broker report or screenshot run in its pane.
-export function agyPathWarning(p: Project, r: Run) {
-  const { cli, look, unquotable } = agyPaths(p, r);
+export function agyPathWarning(p: Project, r: Run, python: string | null) {
+  const { cli, py, look, unquotable } = agyPaths(p, r, python);
   if (!unquotable.length) return null;
   const what = [
     unquotable.includes(cli) ? "보고 명령" : "",
-    unquotable.includes(look) ? "화면 캡처 명령" : "",
+    unquotable.includes(look) || unquotable.includes(py)
+      ? "화면 캡처 명령"
+      : "",
   ]
     .filter(Boolean)
     .join("과 ");
@@ -46,14 +63,14 @@ export function agyPathWarning(p: Project, r: Run) {
 // Session-only settings: the run's folder is trusted and exactly the two
 // commands the PM cannot work without are allowed. Nothing is written to the
 // user's ~/.gemini settings, and --dangerously-skip-permissions is never used.
-export function agySessionSettings(p: Project, r: Run) {
-  const { cli, look } = agyPaths(p, r);
+export function agySessionSettings(p: Project, r: Run, python: string | null) {
+  const { cli, py, look } = agyPaths(p, r, python);
   return {
     trustedWorkspaces: [p.directory],
     permissions: {
       allow: [
         ...(agyPlain(cli) ? [`command(${cli})`] : []),
-        ...(agyPlain(look) ? [`command(python3 ${look})`] : []),
+        ...(agyPlain(look) && agyPlain(py) ? [`command(${py} ${look})`] : []),
         // Plain reference documents outside the workspace, read only.
         `read_file(${references()})`,
       ],
@@ -61,7 +78,12 @@ export function agySessionSettings(p: Project, r: Run) {
   };
 }
 
-export const agyArgs = (c: Config, p: Project, r: Run) => {
+export const agyArgs = (
+  c: Config,
+  p: Project,
+  r: Run,
+  python: string | null,
+) => {
   const { model, mode } = agySettings(c);
   return [
     "--model",
@@ -69,19 +91,24 @@ export const agyArgs = (c: Config, p: Project, r: Run) => {
     "--mode",
     mode,
     "--settings",
-    JSON.stringify(agySessionSettings(p, r)),
+    JSON.stringify(agySessionSettings(p, r, python)),
   ];
 };
 
 // Written to the run folder before agy starts; the first prompt only says
 // "read this file", so the long text never enters argv.
-export async function agyPrompt(c: Config, p: Project, r: Run) {
+export async function agyPrompt(
+  c: Config,
+  p: Project,
+  r: Run,
+  python: string | null,
+) {
   const dir = runDirectory(p, r);
   const guide = path.join(dir, "homepage-orchestration.md");
   const { model, effort } = agySettings(c);
   const cli = agyWord(await brokerCli(c, dir));
   // <preview URL> and <round> stay outside any quoted part.
-  const look = `python3 ${agyWord(agyLook())} <preview URL> ${agyWord(path.join(dir, "reports/look"))}/<round>`;
+  const look = `${agyLookWords(python).map(agyWord).join(" ")} <preview URL> ${agyWord(path.join(dir, "reports/look"))}/<round>`;
   const refs = references();
   const shared = `# Homepage: one Herdr PM builds the site (agy, Gemini Neon)
 
@@ -95,7 +122,7 @@ Three questions decide every judgment:
 3. Why press this CTA? Is the reason on screen right before the button?
 
 ## Commands that run outside the sandbox
-This session may run shell commands in a sandbox where sockets, the local network and browsers are blocked. The broker CLI (Unix socket), look.py (Chromium) and anything that reaches the localhost preview fail there with a permission error. Run these outside the sandbox from the first try:
+This session may run shell commands in a sandbox where sockets, the local network and browsers are blocked. The broker CLI (Unix socket), look.py (Chromium) and anything that reaches the localhost preview fail there with a permission error. Run these outside the sandbox from the first try (run_command with BypassSandbox: true):
 - ${cli} ... (every broker call)
 - ${look.split(" <")[0]} ... (screenshots)
 Type each of them exactly as written in this guide and in the task files, starting with the same words and without adding quotes, variables, cd, env prefixes, pipes or && chains: they are pre-approved only in that literal form. If a permission prompt still appears, wait for the operator to answer it in this pane; do not look for another way to run the command. Do not probe the preview with curl or a browser of your own; look.py is the check.
@@ -156,7 +183,7 @@ If the direction was wrong, change it here; later tasks do not change it much.
 - Accessibility basics: alt text, form labels, keyboard focus, sufficient contrast, reduced-motion support. The first-screen copy (h1, price, CTA) is visible within a second, without JavaScript and with reduced motion.
 
 ## Look loop
-Run outside the sandbox: ${look} (add --reduced-motion when a step asks). It writes desktop.png, desktop-full.png, mobile.png, mobile-full.png, parts/ slices of the full pages and issues.json, and prints a short summary. Open the screenshots and judge them yourself; fix what you see rather than writing long reports. If look.py says Playwright is missing, do not install it; send one progress report saying screenshots are unavailable and continue with the checks you can run.
+Run outside the sandbox (BypassSandbox: true), with this exact python3 path and no other interpreter: ${look} (add --reduced-motion when a step asks). It writes desktop.png, desktop-full.png, mobile.png, mobile-full.png, parts/ slices of the full pages and issues.json, and prints a short summary. Open the screenshots and judge them yourself; fix what you see rather than writing long reports. If look.py says Playwright is missing, do not install it; send one progress report saying screenshots are unavailable and continue with the checks you can run.
 
 ## Preview
 Start the preview in the first-screen task as soon as the first screen renders, and keep it serving the final source until the run ends. Only the broker starts it (preview-start); do not leave a server of your own running.

@@ -41,7 +41,7 @@ import { Herdr, HerdrRejected, Lines, Observer } from "../herdr/transport.js";
 import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
-import { agyArgs, agyPrompt } from "../agents/agy.js";
+import { agyArgs, agyPrompt, agyTools } from "../agents/agy.js";
 import { requireEngine } from "../agents/engines.js";
 import { initializeVariant, projectDirectory } from "../projects/manage.js";
 import { Mcp, field } from "../media/mcp.js";
@@ -868,10 +868,12 @@ export class Broker {
         );
       }
     }
+    // Resolved once, so the guide and the allow rule name the same python3.
+    const python = agy ? await agyTools.python() : null;
     for (const a of requiredAgents(r)) {
       if (a.herdr.started) continue;
       const prompt = agy
-        ? await agyPrompt(this.config, p, r)
+        ? await agyPrompt(this.config, p, r, python)
         : await rolePrompt(this.config, p, r, a);
       const systemFile = path.join(
         p.directory,
@@ -911,7 +913,7 @@ export class Broker {
             "30000",
             "--",
             ...(agy
-              ? agyArgs(this.config, p, r)
+              ? agyArgs(this.config, p, r, python)
               : claudeArgs(
                   plugin ? undefined : systemFile,
                   !this.config.mcp,

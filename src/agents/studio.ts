@@ -132,13 +132,40 @@ export async function findCommand(name: "claude" | "agy", env = process.env) {
   );
 }
 
-// Advisory only: never installs or blocks. look.py needs Python Playwright;
-// cwebp is optional because images.md falls back to macOS sips.
+// The python3 the PM pane's login shell would run, as an absolute path. The
+// agy PM runs look.py with this path: outside its sandbox a bare `python3`
+// resolves through another PATH, to a Python without Playwright.
+export async function studioPython(env = process.env) {
+  const shell = await loginShellTools(env);
+  return (shell ? shell.python3 : await onPath("python3", env)) ?? null;
+}
+
+// look.py launches headless Chromium. Importing the module proves nothing
+// about the browser download: a Playwright upgrade asks for a new build that
+// is not in the cache. Nothing is launched here; only the paths are checked.
+// Playwright 1.49+ runs headless through the separate headless shell.
+const browserProbe = `import os, re
+from importlib.metadata import version
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    exe = p.chromium.executable_path
+ok = os.path.exists(exe)
+v = [int(x) for x in re.findall(r"\\d+", version("playwright"))[:2]]
+m = re.search(r"^(.*)[/\\\\]chromium-(\\d+)[/\\\\]", exe)
+if m and v >= [1, 49]:
+    ok = os.path.isdir(os.path.join(m.group(1), "chromium_headless_shell-" + m.group(2)))
+print("__homepage_browser=" + ("ok" if ok else "missing"))
+`;
+
+// Advisory only: never installs or blocks. look.py needs Python Playwright
+// and its Chromium; cwebp is optional because images.md falls back to macOS
+// sips.
 export async function studioTools(env = process.env) {
   const shell = await loginShellTools(env);
   const python = shell ? shell.python3 : await onPath("python3", env);
   const cwebp = shell ? shell.cwebp : await onPath("cwebp", env);
-  let playwright = false;
+  let playwright = false,
+    browser = true;
   if (python)
     try {
       await exec(python, ["-c", "import playwright.sync_api"], {
@@ -148,7 +175,22 @@ export async function studioTools(env = process.env) {
       });
       playwright = true;
     } catch {}
-  const missing = playwright ? [] : ["python3 playwright"];
+  if (python && playwright)
+    try {
+      // Only a clear "missing" answer warns; a probe that fails or says
+      // nothing leaves the browser unreported.
+      const { stdout } = await exec(python, ["-c", browserProbe], {
+        cwd: "/",
+        env,
+        timeout: 10000,
+      });
+      browser = !/^__homepage_browser=missing$/m.test(stdout);
+    } catch {}
+  const missing = !playwright
+    ? ["python3 playwright"]
+    : browser
+      ? []
+      : ["playwright chromium"];
   const resolved_by = shell ? "login-shell" : "path";
   const where = shell
     ? `PM pane과 같은 로그인 셸(${env.SHELL})에서 확인한 python3: ${python ?? "없음"}.`
@@ -159,7 +201,7 @@ export async function studioTools(env = process.env) {
     missing,
     optional_missing: cwebp ? [] : ["cwebp"],
     warning: missing.length
-      ? `homepage-studio 보조 도구가 없습니다: ${missing.join(", ")}. ${where} 실행은 막지 않지만 PM이 look.py로 화면을 캡처하지 못해 스크린샷 확인 단계가 생략될 수 있습니다. 도구는 자동으로 설치하지 않습니다. 설치 예: python3 -m pip install playwright && python3 -m playwright install chromium`
+      ? `homepage-studio 보조 도구가 없습니다: ${missing.join(", ")}. ${where} 실행은 막지 않지만 PM이 look.py로 화면을 캡처하지 못해 스크린샷 확인 단계가 생략될 수 있습니다. 도구는 자동으로 설치하지 않습니다. 설치 예: ${playwright ? "" : "python3 -m pip install playwright && "}python3 -m playwright install chromium`
       : null,
   };
 }

@@ -12,13 +12,21 @@ import { hash } from "../src/storage/store.js";
 import { Command } from "../src/contracts/types.js";
 import {
   agyArgs,
+  agyLook,
+  agyPathWarning,
   agyPlain,
   agySessionSettings,
   agyWord,
 } from "../src/agents/agy.js";
 import { agyProbe, engineStatus, resetEngines } from "../src/agents/engines.js";
 import { lookScript, studio } from "../src/agents/studio.js";
-import { fixture, FakeHerdr, agyInstalled, cmd } from "./helpers.js";
+import {
+  fixture,
+  FakeHerdr,
+  agyInstalled,
+  cmd,
+  TEST_PYTHON,
+} from "./helpers.js";
 
 // V## = 제작 방식(engine)과 새 실행(variant).
 async function start(execute = false, web = false) {
@@ -359,7 +367,7 @@ test("V04 an agy run starts agy with its model, mode and session settings and no
     assert.deepEqual(Object.keys(settings.permissions), ["allow"]);
     assert.deepEqual(settings.permissions.allow, [
       `command(${cli})`,
-      `command(python3 ${look})`,
+      `command(${TEST_PYTHON} ${look})`,
       `read_file(${path.join(studio.dir, "skills/homepage-studio/references")})`,
     ]);
     for (const rule of settings.permissions.allow)
@@ -397,10 +405,13 @@ test("V04 an agy run starts agy with its model, mode and session settings and no
     );
     assert.match(guide, /generate_image/);
     assert.match(guide, /outside the sandbox/);
+    assert.match(guide, /BypassSandbox: true/);
+    // Never a bare python3 for look.py: it resolves to another interpreter.
+    assert.equal(guide.includes(` python3 ${look}`), false);
     assert.ok(guide.includes(`${cli} report --file <JSON command file>`));
     assert.ok(
       guide.includes(
-        `python3 ${look} <preview URL> ${dir}/reports/look/<round>`,
+        `${TEST_PYTHON} ${look} <preview URL> ${dir}/reports/look/<round>`,
       ),
     );
     assert.ok(guide.includes(r.inputs.prd.path));
@@ -532,14 +543,35 @@ test("V05 agy settings follow the configured model and mode, and a path that nee
       [r.agents[0].model, r.agents[0].effort],
       ["gemini-4-neon-xhigh", "xhigh"],
     );
-    const argv = agyArgs(s.f.config, state.projects.S, r);
+    const argv = agyArgs(s.f.config, state.projects.S, r, TEST_PYTHON);
     assert.deepEqual(argv.slice(0, 4), [
       "--model",
       "gemini-4-neon-xhigh",
       "--mode",
       "accept-edits",
     ]);
-    const settings = agySessionSettings(state.projects.S, r);
+    const settings = agySessionSettings(state.projects.S, r, TEST_PYTHON);
+    // python3 not found: the bare name, as before. A python3 path that needs
+    // quotes: no look rule at all, and the readiness warning names it.
+    const g = current(state.projects.G);
+    assert.ok(
+      agySessionSettings(state.projects.G, g, null).permissions.allow.includes(
+        `command(python3 ${agyLook()})`,
+      ),
+    );
+    assert.equal(
+      agySessionSettings(
+        state.projects.G,
+        g,
+        "/Users/a b/bin/python3",
+      ).permissions.allow.filter((x) => x.startsWith("command(")).length,
+      1,
+    );
+    assert.match(
+      agyPathWarning(state.projects.G, g, "/Users/a b/bin/python3")!,
+      /화면 캡처 명령마다 승인을 요청합니다/,
+    );
+    assert.equal(agyPathWarning(state.projects.G, g, TEST_PYTHON), null);
     assert.deepEqual(settings.trustedWorkspaces, [spaced]);
     // The wrapper path has a space: no rule for it, look.py keeps its rule.
     assert.equal(

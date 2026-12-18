@@ -5,6 +5,7 @@ import { Config, Command } from "../src/contracts/types.js";
 import { hash } from "../src/storage/store.js";
 import { Herdr } from "../src/herdr/transport.js";
 import { agyProbe, resetEngines } from "../src/agents/engines.js";
+import { agyTools } from "../src/agents/agy.js";
 // Studio tool discovery would otherwise run the developer's login shell.
 delete process.env.SHELL;
 // Extension checks would otherwise read the developer's installed store.
@@ -12,6 +13,10 @@ process.env.HOMEPAGE_EXTENSIONS_DIR = `/private/tmp/hp-no-extensions-${process.p
 // The engine check would otherwise run the developer's agy and herdr.
 // Default: no agy on this server. agyInstalled() makes it available.
 agyProbe.find = async () => undefined;
+// The agy look command names an absolute python3; fixed here so the generated
+// guide and allow rules do not depend on the developer's machine.
+export const TEST_PYTHON = "/opt/test/bin/python3";
+agyTools.python = async () => TEST_PYTHON;
 export function agyInstalled(
   models = "gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n",
 ) {

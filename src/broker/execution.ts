@@ -4,10 +4,15 @@ import { quiescent, unknown } from "../domain/engine.js";
 import { readInputs } from "../storage/store.js";
 import { Herdr } from "../herdr/transport.js";
 import { agySettings, injectedSkills } from "../config.js";
-import { agyLook, agyPathWarning } from "../agents/agy.js";
+import { agyLook, agyPathWarning, agyTools } from "../agents/agy.js";
 import { engineStatus } from "../agents/engines.js";
 import { studioPlugin, studioTools } from "../agents/studio.js";
 import { extensionStatus } from "../agents/extensions.js";
+// Playwright itself is there but its Chromium download is not.
+const toolsCode = (tools: { missing: string[] }) =>
+  tools.missing.includes("playwright chromium")
+    ? "look_browser_missing"
+    : "studio_tools_missing";
 export async function executionReadiness(
   config: Config,
   p: Project,
@@ -85,8 +90,8 @@ export async function executionReadiness(
     }
     const tools = await studioTools();
     if (tools.warning)
-      warnings.push({ code: "studio_tools_missing", detail: tools.warning });
-    const quoted = agyPathWarning(p, r);
+      warnings.push({ code: toolsCode(tools), detail: tools.warning });
+    const quoted = agyPathWarning(p, r, await agyTools.python());
     if (quoted) warnings.push({ code: "agy_path_quoted", detail: quoted });
   } else if (mode === "claude-native") {
     try {
@@ -96,7 +101,7 @@ export async function executionReadiness(
     }
     const tools = await studioTools();
     if (tools.warning)
-      warnings.push({ code: "studio_tools_missing", detail: tools.warning });
+      warnings.push({ code: toolsCode(tools), detail: tools.warning });
     const ext = await extensionStatus();
     if (ext.warning)
       warnings.push({ code: "extensions_missing", detail: ext.warning });
