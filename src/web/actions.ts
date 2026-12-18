@@ -6,13 +6,13 @@ import { brokerSocket } from "../config.js";
 // a shell command or a Herdr prompt. Actual model dispatch stays in the broker.
 export function projectCli(
   c: Config,
-  action: "init" | "submit" | "readiness" | "execute" | "answer",
+  action: "init" | "submit" | "readiness" | "execute" | "answer" | "variant",
   input: any,
 ): Promise<any> {
   return new Promise((resolve, reject) => {
     const args = [
       fileURLToPath(new URL("../cli.js", import.meta.url)),
-      ...(["execute", "answer"].includes(action)
+      ...(["execute", "answer", "variant"].includes(action)
         ? [action]
         : ["project", action]),
       "--socket",
@@ -20,9 +20,12 @@ export function projectCli(
       "--projects-root",
       c.projectsRoot!,
     ];
-    if (["init", "execute", "answer"].includes(action))
+    if (["init", "execute", "answer", "variant"].includes(action))
       args.push("--file", "-");
     else args.push("--project", input.project_id);
+    // Only the two fixed engine names ever reach argv (server.ts checks).
+    if (action === "submit" && input.engine === "agy")
+      args.push("--engine", "agy");
     const child = spawn(process.execPath, args, {
       env: {
         ...process.env,
@@ -88,7 +91,7 @@ export function projectCli(
       }
     });
     child.stdin.end(
-      ["init", "execute", "answer"].includes(action)
+      ["init", "execute", "answer", "variant"].includes(action)
         ? JSON.stringify(input)
         : undefined,
     );

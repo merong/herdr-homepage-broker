@@ -12,6 +12,8 @@ export interface ShowcaseProject {
   status: string;
   created_at: string;
   preview: { status: string; url?: string };
+  engine?: string;
+  variant?: { request_id: string } | null;
 }
 
 const ACTIVE = [
@@ -118,6 +120,9 @@ export async function showcase(
     };
     items.push({
       project_id: p.project_id,
+      // Runs of one request share request_id, so the page can group them.
+      engine: p.engine === "agy" ? "agy" : "claude",
+      request_id: p.variant?.request_id ?? p.project_id,
       name: await nameOf(p),
       status: p.status,
       created_at: p.created_at,

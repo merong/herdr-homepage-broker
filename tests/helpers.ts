@@ -4,10 +4,29 @@ import { randomUUID } from "node:crypto";
 import { Config, Command } from "../src/contracts/types.js";
 import { hash } from "../src/storage/store.js";
 import { Herdr } from "../src/herdr/transport.js";
+import { agyProbe, resetEngines } from "../src/agents/engines.js";
 // Studio tool discovery would otherwise run the developer's login shell.
 delete process.env.SHELL;
 // Extension checks would otherwise read the developer's installed store.
 process.env.HOMEPAGE_EXTENSIONS_DIR = `/private/tmp/hp-no-extensions-${process.pid}`;
+// The engine check would otherwise run the developer's agy and herdr.
+// Default: no agy on this server. agyInstalled() makes it available.
+agyProbe.find = async () => undefined;
+export function agyInstalled(
+  models = "gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n",
+) {
+  agyProbe.find = async () => "/opt/test/agy";
+  agyProbe.models = async () => models;
+  agyProbe.herdrKinds = async () =>
+    "      --kind <KIND>\n          [possible values: pi, claude, codex, agy,\n          cline]\n";
+  agyProbe.herdrIntegrations = async () =>
+    "claude: current (v11) (/x)\nantigravity-cli: current (v4) (/y)\n";
+  resetEngines();
+  return () => {
+    agyProbe.find = async () => undefined;
+    resetEngines();
+  };
+}
 export async function fixture() {
   const root = await fs.mkdtemp("/private/tmp/hp-");
   const config: Config = {

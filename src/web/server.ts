@@ -2,7 +2,8 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { Config, Fault, fail } from "../contracts/types.js";
+import { Config, Fault, engines, fail } from "../contracts/types.js";
+import { ENGINE_LABELS, engineStatus, engineView } from "../agents/engines.js";
 import { projectDirectory, projectFiles, sample } from "../projects/manage.js";
 import { projectCli } from "./actions.js";
 import { Herdr } from "../herdr/transport.js";
@@ -49,6 +50,16 @@ export function webSnapshot(s: Snapshot) {
       reason: p.reason ?? null,
       workspace_id: p.herdr.workspace_id,
       orchestration: p.orchestration ?? null,
+      // 제작 방식과 요청 묶음: runs of one request share request_id.
+      engine: p.engine ?? "claude",
+      request_id: p.variant?.request_id ?? p.project_id,
+      variant: p.variant
+        ? {
+            request_id: p.variant.request_id,
+            seq: p.variant.seq,
+            source_project_id: p.variant.source.project_id,
+          }
+        : null,
       input_required: p.input_required,
       created_at: p.created_at,
       stall: p.stall,
@@ -178,6 +189,24 @@ function conceptError(e: unknown) {
         message: "대화를 처리하지 못했습니다. 다시 시도하세요.",
       };
 }
+
+// 새 실행 만들기: fixed Korean messages; an engine_unavailable reason comes
+// from the broker's own Korean text (engines.ts) and holds no path.
+const variantErrors: Record<string, string> = {
+  invalid_request: "요청 형식이 올바르지 않습니다.",
+  invalid_project: "프로젝트 ID 형식이 올바르지 않습니다.",
+  invalid_command: "요청 형식이 올바르지 않습니다.",
+  unknown_project: "프로젝트를 찾을 수 없습니다.",
+  command_conflict:
+    "같은 요청 ID 로 다른 내용이 이미 접수됐습니다. 새로 고친 뒤 다시 시도하세요.",
+  source_conflict: "새 실행의 폴더가 다른 프로젝트와 겹칩니다.",
+  storage_unknown:
+    "브로커 상태 저장에 문제가 있어 새 실행을 만들 수 없습니다. 브로커를 점검하세요.",
+  receipt_unknown:
+    "접수 여부를 확인하지 못했습니다. 같은 요청을 다시 보내면 중복 없이 결과를 확인합니다.",
+  ECONNREFUSED: "브로커에 연결하지 못했습니다. 브로커 실행 상태를 확인하세요.",
+  ENOENT: "브로커에 연결하지 못했습니다. 브로커 실행 상태를 확인하세요.",
+};
 
 const answerErrors: Record<string, [number, string]> = {
   invalid_request: [400, "답변 요청 형식이 올바르지 않습니다."],
@@ -476,6 +505,14 @@ export class Dashboard {
     if (
       req.method === "POST" &&
       this.config &&
+      route === "/api/projects/variant"
+    ) {
+      await this.variantRoute(req, json);
+      return;
+    }
+    if (
+      req.method === "POST" &&
+      this.config &&
       [
         "/api/projects/init",
         "/api/projects/submit",
@@ -570,9 +607,15 @@ export class Dashboard {
         }
         if (
           route === "/api/projects/submit" &&
-          Object.keys(input).some((key) => key !== "project_id")
+          (Object.keys(input).some(
+            (key) => !["project_id", "engine"].includes(key),
+          ) ||
+            (input.engine !== undefined && !engines.includes(input.engine)))
         )
-          fail("invalid_request", "submit accepts only project_id");
+          fail(
+            "invalid_request",
+            "submit accepts project_id and engine: claude | agy",
+          );
         const result = await projectCli(
           this.config,
           route === "/api/projects/init" ? "init" : "submit",
@@ -669,6 +712,16 @@ export class Dashboard {
       }
       return;
     }
+    if (route === "/api/engines") {
+      // 제작 방식별 사용 가능 여부(약 60초 캐시). A read-only dashboard
+      // cannot submit, so both are off there.
+      try {
+        json(200, { engines: await this.engines() });
+      } catch {
+        json(503, { error: "engines_unavailable" });
+      }
+      return;
+    }
     if (route === "/api/mcp" || route === "/api/mcp?refresh=1") {
       json(
         200,
@@ -730,6 +783,7 @@ export class Dashboard {
             herdr,
             projects_root: c.projectsRoot,
             mcp: this.mcp.snapshot(),
+            engines: await this.engines(),
             skills_count: c.skills.length,
             model: c.model,
             effort: c.effort,
@@ -806,6 +860,81 @@ export class Dashboard {
       json(200, data);
     } catch {
       json(503, { error: "status_unavailable" });
+    }
+  }
+
+  private async engines() {
+    if (this.config) return engineView(await engineStatus(this.config));
+    const off = (name: (typeof engines)[number], model: string) => ({
+      available: false,
+      reason: "읽기 전용 화면에서는 제작을 요청할 수 없습니다.",
+      label: ENGINE_LABELS[name],
+      model,
+    });
+    return {
+      claude: off("claude", "claude-opus-5-5"),
+      agy: off("agy", "gemini-4-neon-high"),
+    };
+  }
+
+  // 새 실행 만들기: {project_id, engine, command_id} becomes the fixed
+  // `variant --file -` subcommand's stdin. The new project is queued only;
+  // starting it is the usual execute request on its own page.
+  private async variantRoute(
+    req: http.IncomingMessage,
+    json: (code: number, body: unknown) => void,
+  ) {
+    if (!this.actionAllowed(req)) {
+      json(403, { error: "action_token_required" });
+      return;
+    }
+    try {
+      let input;
+      try {
+        input = await readJson(req, 16 * 1024);
+      } catch {
+        fail("invalid_request", "Invalid variant request");
+      }
+      if (
+        !input ||
+        typeof input !== "object" ||
+        Array.isArray(input) ||
+        Object.keys(input).some(
+          (k) => !["project_id", "engine", "command_id"].includes(k),
+        ) ||
+        typeof input.project_id !== "string" ||
+        !engines.includes(input.engine) ||
+        typeof input.command_id !== "string" ||
+        !/^[a-zA-Z0-9_-]{8,128}$/.test(input.command_id)
+      )
+        fail("invalid_request", "Invalid variant request");
+      projectDirectory(this.config!, input.project_id);
+      const result = await projectCli(this.config!, "variant", {
+        schema_version: 1,
+        command_id: input.command_id,
+        type: "variant",
+        project_id: input.project_id,
+        payload: { engine: input.engine },
+      });
+      json(200, {
+        project_id: result.project_id,
+        run_id: result.run_id,
+        status: result.status,
+        request_id: result.request_id,
+        engine: result.engine,
+        seq: result.seq,
+      });
+    } catch (e: any) {
+      const code = e instanceof Fault ? e.code : "variant_failed";
+      // These two carry the broker's own Korean sentence.
+      const own = ["engine_unavailable", "inputs_missing"].includes(code);
+      json(code === "receipt_unknown" ? 502 : 409, {
+        error: code,
+        message: own
+          ? e.message
+          : (variantErrors[code] ??
+            "새 실행을 만들지 못했습니다. 상태를 새로 고친 뒤 다시 확인하세요."),
+      });
     }
   }
 

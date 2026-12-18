@@ -128,6 +128,79 @@ export async function initializeProject(c: Config, input: any) {
     runtime,
   };
 }
+// 새 실행(variant)의 폴더. The documents are the source run's input copies
+// as bytes (the broker has already checked their hashes), so nothing is read
+// from or written to the source project. `owner` is the command that makes
+// the variant: the same command may take its folder up again, any other
+// finds it taken.
+export async function initializeVariant(
+  c: Config,
+  input: {
+    project_id: string;
+    owner: string;
+    documents: Record<string, Buffer>;
+  },
+) {
+  const directory = projectDirectory(c, input.project_id);
+  await realDirectory(c.projectsRoot!);
+  const sha = {
+    prd: hash(input.documents.prd),
+    design: hash(input.documents.design),
+  };
+  const identity =
+    JSON.stringify(
+      {
+        schema_version: 1,
+        request_id: `variant-${input.owner}`,
+        hash: hash(canonical({ project_id: input.project_id, ...sha })),
+      },
+      null,
+      2,
+    ) + "\n";
+  const marker = path.join(directory, "homepage-init.json");
+  let created = false;
+  try {
+    await fs.mkdir(directory, { mode: 0o700 });
+    created = true;
+  } catch (e: any) {
+    if (e.code !== "EEXIST") throw e;
+  }
+  if ((await fs.realpath(directory)) !== directory)
+    fail("unsafe_path", "Symlink project directory refused");
+  if (!created) {
+    let old = "";
+    try {
+      old = await readRegular(marker);
+    } catch {}
+    if (old !== identity)
+      fail("directory_exists", "Existing directory belongs to something else");
+  }
+  await writeOnce(marker, identity);
+  const inputs: any = {};
+  for (const key of ["prd", "design"] as const) {
+    const file = path.join(directory, `${key}.md`);
+    try {
+      await fs.writeFile(file, input.documents[key], {
+        flag: "wx",
+        mode: 0o600,
+      });
+    } catch (e: any) {
+      if (e.code !== "EEXIST") throw e;
+      const stat = await fs.lstat(file);
+      if (
+        !stat.isFile() ||
+        stat.isSymbolicLink() ||
+        hash(await fs.readFile(file)) !== sha[key]
+      )
+        fail("init_conflict", "Existing project file differs");
+    }
+    inputs[key] = { path: file, sha256: sha[key] };
+  }
+  return {
+    directory,
+    inputs: inputs as import("../contracts/types.js").Inputs,
+  };
+}
 export async function initializedRequest(c: Config, id: string) {
   const directory = projectDirectory(c, id);
   if ((await fs.realpath(directory)) !== directory)
@@ -196,6 +269,8 @@ export async function projectFiles(p: {
         resume_required: meta.resume_required,
         execution_requested: meta.execution_requested,
         orchestration: meta.orchestration ?? null,
+        ...(meta.engine ? { engine: meta.engine } : {}),
+        ...(meta.variant ? { variant: meta.variant } : {}),
         slot_reserved: meta.slot_reserved,
         inputs: meta.inputs,
         herdr: {

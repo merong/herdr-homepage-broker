@@ -1263,9 +1263,11 @@ test("W18 showcase lists produced projects with a cover shot and nothing else", 
       "at",
       "created_at",
       "delivered",
+      "engine",
       "name",
       "preview_url",
       "project_id",
+      "request_id",
       "round",
       "rounds",
       "run_id",
@@ -1273,6 +1275,8 @@ test("W18 showcase lists produced projects with a cover shot and nothing else", 
       "stage",
       "status",
     ]);
+    // Runs are grouped by request; a project that is no variant is its own.
+    assert.deepEqual([c.engine, c.request_id], ["claude", c.project_id]);
     for (const secret of [
       f.root,
       "SECRET_PRD_BODY",

@@ -30,6 +30,12 @@
         "legacy"
       ]
     },
+    "engine": {
+      "enum": [
+        "claude",
+        "agy"
+      ]
+    },
     "agents": {
       "type": "array",
       "items": {
@@ -53,10 +59,21 @@
             ]
           },
           "model": {
-            "const": "claude-opus-5-5"
+            "enum": [
+              "claude-opus-5-5",
+              "gemini-4-neon-low",
+              "gemini-4-neon-medium",
+              "gemini-4-neon-high",
+              "gemini-4-neon-xhigh"
+            ]
           },
           "effort": {
-            "const": "high"
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
           },
           "status": {
             "enum": [
@@ -172,5 +189,88 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "engine"
+        ],
+        "properties": {
+          "engine": {
+            "const": "agy"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "orchestration_mode": {
+            "const": "claude-native"
+          },
+          "agents": {
+            "items": {
+              "oneOf": [
+                {
+                  "properties": {
+                    "model": {
+                      "const": "gemini-4-neon-low"
+                    },
+                    "effort": {
+                      "const": "low"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "model": {
+                      "const": "gemini-4-neon-medium"
+                    },
+                    "effort": {
+                      "const": "medium"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "model": {
+                      "const": "gemini-4-neon-high"
+                    },
+                    "effort": {
+                      "const": "high"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "model": {
+                      "const": "gemini-4-neon-xhigh"
+                    },
+                    "effort": {
+                      "const": "xhigh"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "agents": {
+            "items": {
+              "properties": {
+                "model": {
+                  "const": "claude-opus-5-5"
+                },
+                "effort": {
+                  "const": "high"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

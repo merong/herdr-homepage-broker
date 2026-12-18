@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { agyModels, engines } from "../dist/src/contracts/types.js";
 import {
   activitySchema,
   fullCommandSchema,
@@ -53,6 +54,24 @@ const outputs = {
       },
       artifacts: { type: "object" },
       resume_required: { type: "boolean" },
+      // Optional: absent on claude runs and on a request's original project.
+      engine: { enum: engines },
+      variant: {
+        type: "object",
+        required: ["request_id", "seq", "source"],
+        properties: {
+          request_id: { type: "string" },
+          seq: { type: "integer", minimum: 1 },
+          source: {
+            type: "object",
+            required: ["project_id", "run_id"],
+            properties: {
+              project_id: { type: "string" },
+              run_id: { type: "string" },
+            },
+          },
+        },
+      },
       orchestration: {
         oneOf: [
           { type: "null" },
@@ -136,6 +155,7 @@ const outputs = {
       "Agent read projection",
       {
         orchestration_mode: { enum: ["claude-native", "pm-led", "legacy"] },
+        engine: { enum: engines },
         agents: {
           type: "array",
           items: {
@@ -152,8 +172,9 @@ const outputs = {
             ],
             properties: {
               role: { enum: ["pm", "developer", "designer"] },
-              model: { const: "claude-opus-5-5" },
-              effort: { const: "high" },
+              // Narrowed per engine by the allOf below.
+              model: { enum: ["claude-opus-5-5", ...agyModels] },
+              effort: { enum: ["low", "medium", "high", "xhigh"] },
               status: {
                 enum: ["ready", "working", "waiting", "stopped", "failed"],
               },
@@ -186,6 +207,43 @@ const outputs = {
       if: { required: ["orchestration_mode"] },
       then: { properties: { agents: { minItems: 3 } } },
     },
+    // Fixed per engine: Claude Opus 5.5 high, or a listed Neon model whose
+    // suffix is its effort (an agy run is one PM).
+    allOf: [
+      {
+        if: {
+          required: ["engine"],
+          properties: { engine: { const: "agy" } },
+        },
+        then: {
+          properties: {
+            orchestration_mode: { const: "claude-native" },
+            agents: {
+              items: {
+                oneOf: agyModels.map((model) => ({
+                  properties: {
+                    model: { const: model },
+                    effort: { const: model.slice("gemini-4-neon-".length) },
+                  },
+                })),
+              },
+            },
+          },
+        },
+        else: {
+          properties: {
+            agents: {
+              items: {
+                properties: {
+                  model: { const: "claude-opus-5-5" },
+                  effort: { const: "high" },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
   },
   checkpoint: {
     $schema: "https://json-schema.org/draft/2020-12/schema",

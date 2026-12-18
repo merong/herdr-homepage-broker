@@ -28,6 +28,28 @@ export const terminal = new Set<Status>([
   "cancelled",
   "superseded",
 ]);
+// 제작 방식. A run without `engine` is a claude run; one run never changes it.
+export const engines = ["claude", "agy"] as const;
+export type Engine = (typeof engines)[number];
+// The only models an agy run may use; the suffix is the reasoning effort.
+export const agyModels = [
+  "gemini-4-neon-low",
+  "gemini-4-neon-medium",
+  "gemini-4-neon-high",
+  "gemini-4-neon-xhigh",
+] as const;
+export type AgyModel = (typeof agyModels)[number];
+export const agyModes = ["auto", "accept-edits"] as const;
+export type AgyMode = (typeof agyModes)[number];
+export type Effort = "low" | "medium" | "high" | "xhigh";
+export const agyEffort = (model: string) =>
+  model.slice("gemini-4-neon-".length) as Effort;
+export const AGY_DEFAULTS: { model: AgyModel; mode: AgyMode } = {
+  model: "gemini-4-neon-high",
+  mode: "auto",
+};
+export const engineOf = (r: { engine?: Engine }): Engine =>
+  r.engine ?? "claude";
 export interface Command {
   schema_version: 1;
   command_id: string;
@@ -56,7 +78,7 @@ export interface Agent {
   agent_id: string;
   role: Role;
   model: string;
-  effort: "high";
+  effort: Effort;
   status: "ready" | "working" | "waiting" | "stopped" | "failed";
   waiting_reason: string | null;
   task_id: string | null;
@@ -120,6 +142,8 @@ export interface Run {
   slot: boolean;
   resume_required: boolean;
   execution_requested?: boolean;
+  // Absent on claude runs, so their records stay exactly as before.
+  engine?: Engine;
   orchestration?:
     | { mode: "claude-native" }
     | {
@@ -149,6 +173,13 @@ export interface Project {
   revision: number;
   current_run_id: string;
   runs: Run[];
+  // Absent on the request's original project. A variant is another project
+  // made from the same PRD/design: `<request_id>--<engine>-<seq>`.
+  variant?: {
+    request_id: string;
+    seq: number;
+    source: { project_id: string; run_id: string };
+  };
 }
 export interface Checkpoint {
   schema_version: 1;
@@ -185,6 +216,7 @@ export interface Config {
   autoStart?: boolean;
   stallAfterMinutes?: number;
   web?: { enabled: boolean; port: number };
+  agy?: { model: AgyModel; mode: AgyMode };
 }
 export class Fault extends Error {
   constructor(

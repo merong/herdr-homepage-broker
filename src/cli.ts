@@ -9,7 +9,7 @@ import { config, brokerSocket, actionGuard, stateDir } from "./config.js";
 import { Broker } from "./broker/broker.js";
 import { request } from "./broker/client.js";
 import { command } from "./contracts/validate.js";
-import { Fault, fail, terminal } from "./contracts/types.js";
+import { Fault, engines, fail, terminal } from "./contracts/types.js";
 import { recoverLock, processStart } from "./storage/store.js";
 import {
   initializeProject,
@@ -22,6 +22,7 @@ import { detectMcp, Mcp } from "./media/mcp.js";
 import { board } from "./ui/board.js";
 import { studioDoctor } from "./agents/studio.js";
 import { extensionStatus, syncExtensions } from "./agents/extensions.js";
+import { engineStatus } from "./agents/engines.js";
 const exec = promisify(execFile);
 // Projects whose work an update stop would interrupt: a held slot, a run in
 // flight, an unresolved external operation, or an agent pane not yet settled.
@@ -66,6 +67,9 @@ export async function main(argv = process.argv.slice(2)) {
   const socket = opt("--socket") ?? brokerSocket(c);
   const file = opt("--file");
   const id = opt("--project");
+  const engine = opt("--engine");
+  if (engine !== undefined && !(engines as readonly string[]).includes(engine))
+    fail("usage", `--engine must be one of ${engines.join(", ")}`);
   const projectsRoot = opt("--projects-root");
   if (projectsRoot) {
     if (!path.isAbsolute(projectsRoot))
@@ -102,7 +106,10 @@ export async function main(argv = process.argv.slice(2)) {
     }
     if (!id) fail("usage", "project submit|state requires --project ID");
     if (argv[1] === "submit") {
-      output(await request(socket, await initializedRequest(c, id)));
+      // claude is the default and is sent exactly as before (no engine key).
+      const req = await initializedRequest(c, id);
+      if (engine && engine !== "claude") req.payload.engine = engine;
+      output(await request(socket, req));
       return;
     }
     if (argv[1] === "state") {
@@ -159,7 +166,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (mode === "help" || mode === "--help") {
     console.log(
-      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit|state|readiness --project ID | sample\nsubmit|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
+      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit [--engine claude|agy] |state|readiness --project ID | sample\nsubmit|variant|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
     );
     return;
   }
@@ -222,6 +229,7 @@ export async function main(argv = process.argv.slice(2)) {
       },
       studio: await studioDoctor(),
       extensions: await extensionStatus(),
+      engines: await engineStatus(c),
       state_dir: stateDir(c),
       execution_enabled: c.allowExecution,
     });

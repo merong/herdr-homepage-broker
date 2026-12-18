@@ -6,15 +6,18 @@ import {
   Checkpoint,
   Command,
   Config,
+  Engine,
   Project,
   Run,
   Task,
+  engineOf,
   fail,
   roles,
   terminal,
   now,
 } from "../contracts/types.js";
 import { ajv, required } from "../contracts/validate.js";
+import { agySettings } from "../config.js";
 import {
   canonical,
   hash,
@@ -321,7 +324,10 @@ export async function newRun(
   c: Config,
   run_id = randomUUID(),
   prepared?: Record<string, Buffer>,
+  engine: Engine = "claude",
 ): Promise<Run> {
+  // An agy run is the same single-PM, three-task shape with its own model.
+  const agy = engine === "agy" ? agySettings(c) : undefined;
   const inputs = await snapshotInputs(
     p.directory,
     run_id,
@@ -331,8 +337,8 @@ export async function newRun(
   const agents: Agent[] = (["pm"] as const).map((role) => ({
     agent_id: `${p.project_id}-${run_id.slice(0, 8)}-${role}`,
     role,
-    model: c.model,
-    effort: "high",
+    model: agy?.model ?? c.model,
+    effort: agy?.effort ?? "high",
     status: role === "pm" ? "ready" : "waiting",
     waiting_reason: role === "pm" ? null : "orchestrator",
     task_id: null,
@@ -348,6 +354,7 @@ export async function newRun(
     queue_seq: ++s.queue_seq,
     slot: false,
     resume_required: false,
+    ...(agy ? { engine } : {}),
     orchestration: {
       mode: "claude-native",
     },
@@ -356,7 +363,9 @@ export async function newRun(
       makeTask(
         "plan",
         "pm",
-        "Read PRD/design and send the homepage-studio plan (direction, first-screen, build-out). This PM session designs, writes, generates images and builds the site itself. No additional Herdr panes.",
+        agy
+          ? "Read PRD/design and send the three-task plan (direction, first-screen, build-out). This PM session designs, writes, generates images and builds the site itself. No additional Herdr panes."
+          : "Read PRD/design and send the homepage-studio plan (direction, first-screen, build-out). This PM session designs, writes, generates images and builds the site itself. No additional Herdr panes.",
       ),
     ],
     questions: [],
@@ -432,7 +441,15 @@ export async function mutate(
       current_run_id: "",
       runs: [],
     };
-    const r = await newRun(s, p, c.payload, config, intent.run_id, prepared);
+    const r = await newRun(
+      s,
+      p,
+      c.payload,
+      config,
+      intent.run_id,
+      prepared,
+      c.payload.engine ?? "claude",
+    );
     s.projects[id] = p;
     await fs.mkdir(path.join(directory, "app"), { recursive: true });
     return { project_id: id, run_id: r.run_id, status: r.status };
@@ -508,7 +525,16 @@ export async function mutate(
   }
   if (c.type === "feedback" || c.type === "apply-inputs") {
     validateReplacement(r, c);
-    const next = await newRun(s, p, c.payload, config);
+    // A project is one variant: its later runs keep the engine it began with.
+    const next = await newRun(
+      s,
+      p,
+      c.payload,
+      config,
+      undefined,
+      undefined,
+      engineOf(r),
+    );
     if (!terminal.has(r.status)) r.status = "superseded";
     r.slot = false;
     return { run_id: next.run_id, status: next.status };
