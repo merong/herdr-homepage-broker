@@ -82,7 +82,8 @@ let snapshot,
   offline = true,
   signature = "",
   lastSuccess = 0,
-  transport = "poll";
+  transport = "poll",
+  linkEpoch = 0;
 
 // All broker-provided strings become text nodes, never markup.
 function el(tag, cls, text) {
@@ -1036,6 +1037,7 @@ function renderPool() {
       pool: snapshot.pool ?? null,
       engines: engineStates(),
       projects: snapshot.projects,
+      link: linkEpoch,
     }),
   );
 }
@@ -1245,10 +1247,14 @@ function acceptSnapshot(data, via) {
     })),
   });
   snapshot = data;
+  // The broker is back, or the event stream is attached again: screens that
+  // are read on their own timer (the pool's panes) are read again now.
+  const attached = via === "stream" && transport !== "stream";
   transport = via;
   lastSuccess = Date.now();
   const reconnected = offline;
   offline = false;
+  if (reconnected || attached) linkEpoch++;
   document.querySelectorAll("[data-execution-control]").forEach((b) => {
     b.disabled = !snapshot.execution_enabled || !!b.dataset.blocked;
   });
@@ -1259,7 +1265,7 @@ function acceptSnapshot(data, via) {
     via === "stream" ? "실시간 연결" : "자동 갱신 중",
   );
   $("error").hidden = true;
-  if (reconnected || next !== signature) {
+  if (reconnected || attached || next !== signature) {
     signature = next;
     render();
   }

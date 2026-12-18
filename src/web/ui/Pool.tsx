@@ -7,7 +7,9 @@ import { EngineBadge, projectHash } from "./Runs";
 import { TerminalMirror } from "./TerminalMirror";
 import { Layer, trim } from "./TerminalThumb";
 import {
+  burst,
   DISPLAY_NAMES,
+  dropScreen,
   poolActive,
   sinceText,
   ENGINE_SHORT,
@@ -23,10 +25,11 @@ import {
   poolStale,
   poolSummary,
   screensEvery,
+  screensKey,
   slotDisplay,
   slotReason,
   slotReasons,
-  slotState,
+  slotWord,
   STALE_TEXT,
   type Engine,
   type EngineStates,
@@ -82,7 +85,7 @@ function Slot(props: { slot: PoolSlot; known: Set<string> }) {
             className="dot"
             data-state={display ? (tones[display] ?? "warn") : dots[s.state]}
           />
-          {display ? DISPLAY_NAMES[display] : slotState(s.state)}
+          {slotWord(s)}
         </span>
       </span>
       {s.project_id ? (
@@ -192,20 +195,30 @@ interface Parsed {
 }
 
 // One request for all the screens, only while the grid is on screen and the
-// tab is visible. A failed read keeps the last screens.
+// tab is visible. A failed read keeps the last screens. Between the timed
+// reads, a pane that changed (replaced, taken, released) or a broker that is
+// back is read at once, several changes within a second as one.
 function usePoolScreens(
   slots: PoolSlot[],
   node: RefObject<HTMLElement | null>,
+  link: unknown,
 ) {
   const [screens, setScreens] = useState<Map<string, PoolScreen>>(new Map());
   const [failed, setFailed] = useState(false);
   const every = screensEvery(slots, failed);
+  const kick = useRef(() => {});
   useEffect(() => {
     let alive = true,
       busy = false,
+      again = false,
       seen = !("IntersectionObserver" in window);
     const load = async () => {
-      if (!alive || busy || !seen || document.hidden) return;
+      if (!alive || !seen || document.hidden) return;
+      if (busy) {
+        // Asked while a read is out: that answer may predate the change.
+        again = true;
+        return;
+      }
       busy = true;
       try {
         const next = poolScreens(await getJson("/api/pool/screens", 2000));
@@ -216,8 +229,14 @@ function usePoolScreens(
         if (alive) setFailed(true);
       } finally {
         busy = false;
+        if (again) {
+          again = false;
+          void load();
+        }
       }
     };
+    const now = burst(() => void load());
+    kick.current = now.kick;
     let io: IntersectionObserver | undefined;
     if (node.current && "IntersectionObserver" in window) {
       io = new IntersectionObserver((list) => {
@@ -233,14 +252,22 @@ function usePoolScreens(
       if (!document.hidden) void load();
     };
     document.addEventListener("visibilitychange", visible);
-    void load();
+    now.kick();
     return () => {
       alive = false;
       io?.disconnect();
       clearInterval(timer);
+      now.stop();
+      kick.current = () => {};
       document.removeEventListener("visibilitychange", visible);
     };
   }, [every]);
+  const key = screensKey(slots);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else kick.current();
+  }, [key, link]);
   return { screens, failed };
 }
 
@@ -291,7 +318,7 @@ function PaneDialog(props: { slot: PoolSlot; onClose: () => void }) {
         interval={1000}
         agents={[]}
         url={`/api/pool/${encodeURIComponent(s.slot_id)}/terminal`}
-        label={`${s.slot_id} · ${slotState(s.state)}`}
+        label={`${s.slot_id} · ${slotWord(s)}`}
       />
     </dialog>
   );
@@ -319,11 +346,13 @@ function PaneThumb(props: {
           <Layer lines={props.lines} fade={false} onShown={() => {}} />
         ) : (
           <span className="tthumb-empty">
-            {props.screen
-              ? (screenFaults[props.screen.reason ?? ""] ?? "읽기 실패")
-              : props.loaded
-                ? "화면 없음"
-                : "화면을 읽는 중"}
+            {slotDisplay(s) === "resetting"
+              ? "pane 을 새로 만드는 중"
+              : props.screen
+                ? (screenFaults[props.screen.reason ?? ""] ?? "읽기 실패")
+                : props.loaded
+                  ? "화면 없음"
+                  : "화면을 읽는 중"}
           </span>
         )}
       </span>
@@ -453,15 +482,22 @@ export function PoolPage(props: {
   pool: Pool | null;
   engines: EngineStates;
   projects: { project_id: string; slot?: unknown }[];
+  // Changes when the shell's connection to the broker comes back.
+  link?: unknown;
 }) {
   const grid = useRef<HTMLDivElement>(null);
   const all = poolSlots(props.pool);
-  const { screens, failed } = usePoolScreens(all, grid);
+  const { screens, failed } = usePoolScreens(all, grid, props.link);
   const now = useNow(30000);
   // Screens are parsed once per changed text, not on every render.
   const parsed = useRef(new Map<string, Parsed>());
-  const linesOf = (id: string) => {
+  const linesOf = (slot: PoolSlot) => {
+    const id = slot.slot_id;
     const screen = screens.get(id);
+    if (dropScreen(slot, screen)) {
+      parsed.current.delete(id);
+      return null;
+    }
     if (!screen?.available || screen.text === undefined)
       return parsed.current.get(id)?.lines ?? null;
     const hit = parsed.current.get(id);
@@ -570,7 +606,7 @@ export function PoolPage(props: {
                     key={s.slot_id}
                     slot={s}
                     screen={screens.get(s.slot_id)}
-                    lines={linesOf(s.slot_id)}
+                    lines={linesOf(s)}
                     loaded={screens.size > 0 || failed}
                     known={known}
                     now={now}

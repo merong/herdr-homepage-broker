@@ -10,7 +10,9 @@ import { Broker } from "../src/broker/broker.js";
 import { poolTiming } from "../src/pool/manager.js";
 import {
   ENGINES,
+  burst,
   coverRound,
+  dropScreen,
   durationText,
   engineOf,
   inactiveSlots,
@@ -28,10 +30,12 @@ import {
   requestRuns,
   runName,
   screensEvery,
+  screensKey,
   sinceText,
   slotDisplay,
   slotReason,
   slotReasons,
+  slotWord,
   sourceRun,
   STALE_TEXT,
   workedMs,
@@ -946,4 +950,116 @@ test("U11 a pane waiting for a person and a pool the broker cannot refresh: the 
     await u.close();
     Object.assign(poolTiming, timing);
   }
+});
+
+test("U12 the big terminal's label follows the display word, and a changed pane is read again at once, a burst of changes as one", async () => {
+  // U3: the label next to the pane's name is what the cell says.
+  assert.equal(
+    slotWord({ state: "idle", display: "needs_input" }),
+    "응답 대기·승인 필요",
+  );
+  assert.equal(
+    slotWord({ state: "assigned", display: "stalled" }),
+    "응답 없음",
+  );
+  assert.equal(slotWord({ state: "idle", display: "idle" }), "대기");
+  // A broker that sends no display word: the stored state, as before.
+  assert.equal(slotWord({ state: "lost" }), "연결 끊김");
+  assert.equal(slotWord({ state: "idle", display: "??" }), "대기");
+
+  // U4: what makes the page read the screens again.
+  const cell = (more: object = {}) => ({
+    slot_id: "claude-1",
+    engine: "claude",
+    seq: 1,
+    state: "idle",
+    display: "idle",
+    project_id: null,
+    run_id: null,
+    ...more,
+  });
+  const key = (more: object = {}) => screensKey([cell(more)]);
+  assert.equal(key(), key({ changed_at: "2026-12-18T00:00:00Z", reason: "x" }));
+  assert.notEqual(key(), key({ state: "resetting" }));
+  assert.notEqual(key(), key({ display: "needs_input" }));
+  assert.notEqual(key(), key({ generation: 1 }));
+  assert.notEqual(key({ generation: 1 }), key({ generation: 2 }));
+  assert.notEqual(
+    screensKey([cell()]),
+    screensKey([cell(), cell({ slot_id: "claude-2" })]),
+  );
+
+  // The old pane's screen is not kept while the pane is replaced or gone; a
+  // read that merely failed keeps the last one.
+  const screen = (reason?: string) =>
+    reason
+      ? { slot_id: "claude-1", available: false, reason }
+      : { slot_id: "claude-1", available: true, text: "x" };
+  assert.equal(dropScreen(cell(), screen()), false);
+  assert.equal(dropScreen(cell(), undefined), false);
+  assert.equal(dropScreen(cell(), screen("read_failed")), false);
+  assert.equal(dropScreen(cell(), screen("no_pane")), true);
+  assert.equal(dropScreen(cell(), screen("pane_unverified")), true);
+  assert.equal(
+    dropScreen(cell({ state: "resetting", display: "resetting" }), screen()),
+    true,
+  );
+  assert.equal(dropScreen({ state: "creating" }, undefined), true);
+
+  // At once, then one more read for everything else within the second.
+  let now = 0;
+  const timers: { at: number; fn: () => void }[] = [];
+  const clock = {
+    now: () => now,
+    set: (fn: () => void, ms: number) => {
+      const t = { at: now + ms, fn };
+      timers.push(t);
+      return t;
+    },
+    clear: (t: unknown) => {
+      timers.splice(timers.indexOf(t as (typeof timers)[number]), 1);
+    },
+  };
+  const pass = (ms: number) => {
+    now += ms;
+    for (const t of timers.filter((x) => x.at <= now)) {
+      timers.splice(timers.indexOf(t), 1);
+      t.fn();
+    }
+  };
+  const runs: number[] = [];
+  const b = burst(() => runs.push(now), 1000, clock);
+  b.kick();
+  assert.deepEqual(runs, [0]);
+  pass(100);
+  b.kick();
+  pass(200);
+  b.kick();
+  b.kick();
+  assert.deepEqual(runs, [0]);
+  assert.equal(timers.length, 1);
+  pass(699);
+  assert.deepEqual(runs, [0]);
+  pass(1);
+  assert.deepEqual(runs, [0, 1000]);
+  // Quiet for over a second: the next change is read at once again.
+  pass(1500);
+  b.kick();
+  assert.deepEqual(runs, [0, 1000, 2500]);
+  // A pending read is dropped when the page goes away.
+  pass(10);
+  b.kick();
+  assert.equal(timers.length, 1);
+  b.stop();
+  assert.equal(timers.length, 0);
+  pass(5000);
+  assert.deepEqual(runs, [0, 1000, 2500]);
+
+  // The page is wired to both: the key of the slots and the shell's link.
+  const pool = await fs.readFile("src/web/ui/Pool.tsx", "utf8");
+  assert.match(pool, /label=\{`\$\{s\.slot_id\} · \$\{slotWord\(s\)\}`\}/);
+  assert.match(pool, /\}, \[key, link\]\);/);
+  const app = await fs.readFile("src/web/public/app.js", "utf8");
+  assert.match(app, /if \(reconnected \|\| attached\) linkEpoch\+\+;/);
+  assert.match(app, /link: linkEpoch,/);
 });

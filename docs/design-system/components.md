@@ -7,7 +7,7 @@
 - 변형은 클래스(`.btn-primary`), 상태·톤은 속성으로 바꿉니다: `data-tone="warn|danger|ok"`, `data-state="running|warn|danger|ok|…"`, `aria-selected`, `aria-checked`, `aria-pressed`, `aria-expanded`, `data-open`(`bundle.css:1`).
 - 포커스는 전역 한 규칙입니다: `:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px }`(`bundle.css:24-27`). 가장자리에 붙는 요소만 offset을 `-2px`(목록 행·접는 머리·썸네일)나 `1px`(입력 묶음)로 바꿉니다.
 - `button`은 `cursor: default`입니다(`bundle.css:19-23`). 데스크톱 앱처럼 손가락 커서를 쓰지 않고, 확대(`zoom-in`)와 접기·요약(`pointer`)에만 커서를 바꿉니다.
-- 브로커에서 온 문자열은 모두 text node로 넣습니다(`app.js:87-93`). 마크업 예시는 그 결과 DOM입니다.
+- 브로커에서 온 문자열은 모두 text node로 넣습니다(`app.js:88-94`). 마크업 예시는 그 결과 DOM입니다.
 - CSP가 `style-src 'self'`라 HTML `style` 속성을 쓰지 않습니다. 동적인 값은 React `style` prop(CSSOM)으로만 넣습니다(예: `StageBar.tsx:64-66`).
 
 ## 1. 버튼 `.btn`
@@ -30,7 +30,7 @@
 - hover: 기본은 `--surface-2`, primary·danger는 `filter: brightness(1.08)`, attn은 `brightness(0.97)`, ghost는 `--row-hover`, link는 밑줄(`bundle.css:78-80,99-102,119-122,131-133,144-146`). 전환은 `background var(--dur-1) var(--ease-out)`.
 - disabled: `opacity: 0.45`(`bundle.css:81-83`). `:hover:not(:disabled)`라 꺼진 버튼은 hover 반응이 없습니다.
 - focus-visible: 전역 링.
-- 아이콘은 글자 앞에 `gap: 6px`로 놓습니다(`app.js:107-113`).
+- 아이콘은 글자 앞에 `gap: 6px`로 놓습니다(`app.js:108-114`).
 
 ```html
 <button class="btn btn-primary">
@@ -42,7 +42,7 @@
 
 `.button-row`는 `gap: 6px`로 줄바꿈되는 버튼 줄입니다(`bundle.css:176-181`).
 
-접근성: 유료 실행을 시작하는 버튼(제작 시작·작업 재개)은 실행 준비 대화상자를 먼저 열고, 브로커가 오프라인이거나 실행이 막혀 있으면 `disabled`가 됩니다(`app.js:648-664`). 글자 대비는 [tokens.md 2.9](tokens.md#29-대비계산값)에 있습니다(주 버튼 5.71 / 4.81).
+접근성: 유료 실행을 시작하는 버튼(제작 시작·작업 재개)은 실행 준비 대화상자를 먼저 열고, 브로커가 오프라인이거나 실행이 막혀 있으면 `disabled`가 됩니다(`app.js:649-665`). 글자 대비는 [tokens.md 2.9](tokens.md#29-대비계산값)에 있습니다(주 버튼 5.71 / 4.81).
 
 ## 2. 아이콘 버튼 `.icon-btn`
 
@@ -73,7 +73,7 @@
 | `.badge-muted` | 바탕 없음, `0.5px --border-strong` 테두리, `--text-3`, 500 | `bundle.css:210-215` |
 | `.badge-mono` | 고정폭, 500 | `bundle.css:216-219` |
 
-run 상태와 톤의 대응은 한 표에 있습니다(`app.js:3-22`): `waiting_input`·`retrying` → warn, `review_pending` → ok, `failed` → danger, `paused`·`cancelling`·`cancelled`·`superseded` → `.badge-muted`, `starting`·`running` → 기본 배지 안에 진행 점. 응답 없음은 warn 배지에 경고 아이콘이 붙습니다(`app.js:125-139`).
+run 상태와 톤의 대응은 한 표에 있습니다(`app.js:3-22`): `waiting_input`·`retrying` → warn, `review_pending` → ok, `failed` → danger, `paused`·`cancelling`·`cancelled`·`superseded` → `.badge-muted`, `starting`·`running` → 기본 배지 안에 진행 점. 응답 없음은 warn 배지에 경고 아이콘이 붙습니다(`app.js:126-140`).
 
 ```html
 <span class="badge" data-tone="ok">검토 대기</span>
@@ -90,7 +90,7 @@ run 상태와 톤의 대응은 한 표에 있습니다(`app.js:3-22`): `waiting_
 
 8px 원. 기본 `--text-3`, `data-state="running"`은 `--accent` + 3px `--accent-tint` 후광, `warn`·`danger`·`ok`는 각 `-solid` 색(`bundle.css:240-260`). 터미널 안에서는 `idle`이 `--term-dim`입니다(`bundle.css:756-758`).
 
-접근성: 점과 배지 색은 늘 글자와 함께 나옵니다(목록 보조 줄 `app.js:350-383`, 연결 상태 `dashboard.html:44-46`). 색만으로 상태를 전하는 곳은 타임라인의 점입니다(4.2 참고).
+접근성: 점과 배지 색은 늘 글자와 함께 나옵니다(목록 보조 줄 `app.js:351-384`, 연결 상태 `dashboard.html:44-46`). 색만으로 상태를 전하는 곳은 타임라인의 점입니다(4.2 참고).
 
 ### 방식 배지 `.engine-badge`
 
@@ -98,7 +98,7 @@ run 상태와 톤의 대응은 한 표에 있습니다(`app.js:3-22`): `waiting_
 
 - `.badge.badge-muted`에 `.engine-badge`를 더하고 `data-engine`으로 방식을 적습니다. 글자 앞에 6px 네모 표시(`border-radius: 1.5px`)가 붙고, 색은 `claude`가 `--term-yellow`, `agy`가 `--term-blue`입니다(`app.css:1773-1790`). 둥근 상태 점과 구분하려고 네모로 했습니다.
 - 글자는 짧은 이름("Claude" / "Gemini Neon")이고(`engine.ts`의 `ENGINE_SHORT`), 모델까지 적은 긴 이름은 `/api/engines`의 `label`을 그대로 씁니다(방식 선택, 비교 열 머리).
-- 셸(`app.js:212-218`)과 React(`Runs.tsx`의 `EngineBadge`)가 같은 마크업을 그립니다. 방식 정보가 없는 예전 스냅숏은 Claude로 읽습니다.
+- 셸(`app.js:213-219`)과 React(`Runs.tsx`의 `EngineBadge`)가 같은 마크업을 그립니다. 방식 정보가 없는 예전 스냅숏은 Claude로 읽습니다.
 
 ```html
 <span class="badge badge-muted engine-badge" data-engine="agy">Gemini Neon</span>
@@ -127,7 +127,7 @@ run 상태와 톤의 대응은 한 표에 있습니다(`app.js:3-22`): `waiting_
 </div>
 ```
 
-접근성 메모: 화면 전환 세그먼트는 링크인데 `aria-selected`로 현재 위치를 표시합니다(`app.js:309`). 필터와 인스펙터 탭에는 화살표 키 이동이 없고 칸마다 Tab으로 갑니다.
+접근성 메모: 화면 전환 세그먼트는 링크인데 `aria-selected`로 현재 위치를 표시합니다(`app.js:310`). 필터와 인스펙터 탭에는 화살표 키 이동이 없고 칸마다 Tab으로 갑니다.
 
 ### 밑줄 탭 `.request-tabs` / `.request-tab`
 
@@ -217,7 +217,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 </div>
 ```
 
-접근성: 요약은 `<section aria-label="진행 요약">`, 진행 카드·검토 카드는 `<article>`입니다(`app.js:578,821`). 접는 구역의 펼침 상태는 sessionStorage에 남습니다. 사용자 행동이 필요한 안내(노트·질문·배너)는 접는 구역 밖에 둡니다.
+접근성: 요약은 `<section aria-label="진행 요약">`, 진행 카드·검토 카드는 `<article>`입니다(`app.js:579,822`). 접는 구역의 펼침 상태는 sessionStorage에 남습니다. 사용자 행동이 필요한 안내(노트·질문·배너)는 접는 구역 밖에 둡니다.
 
 ## 7. 배너·노트
 
@@ -237,7 +237,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 </div>
 ```
 
-접근성: 배너는 톤이 danger면 `role="alert"`, 아니면 `role="status"`입니다(`app.js:470-472`). 답변 접수 노트는 `role="status"`입니다(`Questions.tsx:472`). 720px 이하에서는 노트의 버튼 줄이 글 아래로 내려갑니다(`app.css:529-541`).
+접근성: 배너는 톤이 danger면 `role="alert"`, 아니면 `role="status"`입니다(`app.js:471-473`). 답변 접수 노트는 `role="status"`입니다(`Questions.tsx:472`). 720px 이하에서는 노트의 버튼 줄이 글 아래로 내려갑니다(`app.css:529-541`).
 
 ## 8. 목록
 
@@ -247,8 +247,8 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 
 - 행: `<a class="list-row">`, 여백 `7px 8px`, `--r-md`, 썸네일 104×65px(`--r-sm`) + 제목(12.5px/500, 말줄임) + 보조 줄(점 + 11.5px `--text-3`) + 메타(11px tabular)(`bundle.css:541-612`, `app.css:225-251`).
 - hover `--row-hover`, 고른 행(`aria-selected="true"`) `--sel-bg`, 포커스 링은 안쪽(`outline-offset: -2px`).
-- 보조 줄은 주의가 필요하면 `data-tone="warn"`(`--attn-text`)입니다(`app.css:234-236`, `app.js:350-359`).
-- 진행 중인 행의 썸네일은 터미널 썸네일(크기 `list`), 나머지는 최근 결과 스크린샷입니다(`app.js:421-439`).
+- 보조 줄은 주의가 필요하면 `data-tone="warn"`(`--attn-text`)입니다(`app.css:234-236`, `app.js:351-360`).
+- 진행 중인 행의 썸네일은 터미널 썸네일(크기 `list`), 나머지는 최근 결과 스크린샷입니다(`app.js:422-440`).
 
 ```html
 <div class="list-head"><span>검토 대기</span><span class="num">12</span></div>
@@ -267,7 +267,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 </div>
 ```
 
-메타 줄은 방식 배지 + 날짜(`.list-when`)이고, 둘이 한 줄에 안 들어가면 날짜가 아래로 내려갑니다(`app.css:1791-1808`). 다른 프로젝트의 요청으로 다시 만든 실행은 그 아래에 `.list-origin`("원본 <요청 ID>", 11px `--text-3`, 말줄임) 한 줄이 더 붙습니다(`app.css:1809-1815`, `app.js:444-451`).
+메타 줄은 방식 배지 + 날짜(`.list-when`)이고, 둘이 한 줄에 안 들어가면 날짜가 아래로 내려갑니다(`app.css:1791-1808`). 다른 프로젝트의 요청으로 다시 만든 실행은 그 아래에 `.list-origin`("원본 <요청 ID>", 11px `--text-3`, 말줄임) 한 줄이 더 붙습니다(`app.css:1809-1815`, `app.js:445-452`).
 
 접근성 메모: 고른 행의 보조 줄은 대비가 4.08~4.24입니다([tokens.md 2.9](tokens.md#29-대비계산값)). 빈 목록은 `.list-empty`(12px `--text-3`)입니다.
 
@@ -400,8 +400,8 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 | 컴포넌트 | 모양·동작 | 근거 |
 | --- | --- | --- |
 | 토스트 `.toast` | 오른쪽 아래 16px 고정, 최대 폭 420px, `--surface-pop` + `--shadow-pop`, `--r-card`, 12px. `data-tone="danger"`는 글자만 `--danger-text`. 4초 뒤 사라짐. `role="status"` 하나를 재사용 | `app.css:1753-1767`, `actions.js:811-820`, `dashboard.html:309` |
-| 빈 상태 `.empty-state` | 가운데 정렬, 위아래 64px, 제목(`.display`) + 설명(`.muted`) + (필요하면) 버튼 | `app.css:318-325`, `app.js:708-716,862-868` |
-| 구성 요소 없음 `.ui-missing` | `--surface-2` 상자, 12px `--text-2`. React 번들이 없을 때 슬롯 자리에 나옴 | `app.css:326-332`, `app.js:256-261` |
+| 빈 상태 `.empty-state` | 가운데 정렬, 위아래 64px, 제목(`.display`) + 설명(`.muted`) + (필요하면) 버튼 | `app.css:318-325`, `app.js:709-717,863-869` |
+| 구성 요소 없음 `.ui-missing` | `--surface-2` 상자, 12px `--text-2`. React 번들이 없을 때 슬롯 자리에 나옴 | `app.css:326-332`, `app.js:257-262` |
 | 도움말 글 `.help` | 12px `--text-2`, `white-space: pre-line` | `app.css:114-118` |
 | JSON 출력 `.json-output` | `--code-bg`, `--r-card`, 고정폭 11.5px/1.6, 최대 높이 60vh | `app.css:1552-1564` |
 | 건너뛰기 링크 `.skip` | 평소 화면 밖, 포커스되면 왼쪽 위에 `--surface-pop` 카드로 나옴 | `app.css:101-113`, `dashboard.html:23` |
@@ -515,7 +515,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 | --- | --- | --- | --- |
 | `working` | 작업 중 | `running` | 썸네일이 살아 있음(`data-live`, shimmer) |
 | `idle` | 대기 | `ok` | 썸네일 흐림 |
-| `resetting` | 초기화 중 | 기본 | 썸네일 흐림 |
+| `resetting` | 초기화 중 | 기본 | 예전 pane의 화면을 지우고 썸네일 자리에 "pane 을 새로 만드는 중" |
 | `needs_input` | 응답 대기·승인 필요 | `warn` | 칸 안쪽에 1px `--attn-border` |
 | `stalled` | 응답 없음 | `warn` | 같음 |
 | `stopped` | 종료됨 | `danger` | 썸네일 흐림 |

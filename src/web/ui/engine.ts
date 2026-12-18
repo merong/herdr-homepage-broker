@@ -177,6 +177,9 @@ export interface PoolSlot {
   // A sentence for the person who has to do something for this pane (the
   // standby Claude waits at its folder trust prompt), else null.
   reason?: string | null;
+  // Counts the panes this slot has had. Not in the web answer today; read
+  // when a broker sends it.
+  generation?: number;
 }
 export interface Pool {
   max_parallel?: unknown;
@@ -324,6 +327,12 @@ export function slotDisplay(
   if (s.state === "lost") return "stopped";
   return s.state === "assigned" ? "working" : "idle";
 }
+// The word next to a pane's name (panel chip, the big terminal's label): the
+// broker's display word, and the stored state only when it sends none.
+export const slotWord = (s: Pick<PoolSlot, "state" | "display">) =>
+  s.display && s.display in DISPLAY_NAMES
+    ? DISPLAY_NAMES[s.display as SlotDisplay]
+    : slotState(s.state);
 
 // 동시 제작 n/max and the queue length for the head of the page. `running`
 // falls back to the projects that hold an execution slot; a queue the broker
@@ -401,3 +410,55 @@ export function poolScreens(data: unknown): Map<string, PoolScreen> {
 // working, slowly while all of them wait (or the last read failed).
 export const screensEvery = (slots: readonly PoolSlot[], failed: boolean) =>
   !failed && slots.some((s) => slotDisplay(s) === "working") ? 4000 : 30000;
+
+// The screens are read again at once when a pane may have been replaced or
+// taken: its state, display word or generation changed.
+export const screensKey = (slots: readonly PoolSlot[]) =>
+  slots
+    .map((s) =>
+      [s.slot_id, s.state, s.display ?? "", s.generation ?? ""].join(":"),
+    )
+    .join("|");
+
+// A screen kept from an earlier read is the old pane's once the pane is being
+// replaced or is gone, so it is dropped. A read that merely failed keeps it.
+const GONE = ["no_pane", "pane_not_found", "pane_unverified"];
+export const dropScreen = (
+  slot: Pick<PoolSlot, "state" | "display">,
+  screen: PoolScreen | undefined,
+) =>
+  slotDisplay(slot) === "resetting" ||
+  (!!screen && !screen.available && GONE.includes(screen.reason ?? ""));
+
+// Runs at once, then at most once per gap however often it is asked: several
+// changes within a second make one more read, not one each.
+export interface Clock {
+  now(): number;
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+const clock: Clock = {
+  now: () => Date.now(),
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+};
+export function burst(run: () => void, gapMs = 1000, t: Clock = clock) {
+  let last = -Infinity,
+    timer: unknown = null;
+  const fire = () => {
+    timer = null;
+    last = t.now();
+    run();
+  };
+  return {
+    kick() {
+      const wait = last + gapMs - t.now();
+      if (wait <= 0) fire();
+      else if (timer === null) timer = t.set(fire, wait);
+    },
+    stop() {
+      if (timer !== null) t.clear(timer);
+      timer = null;
+    },
+  };
+}

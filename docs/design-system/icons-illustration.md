@@ -21,7 +21,7 @@
 | 클래스 | 크기 | 선 굵기 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | `.icon` | 16px | 1.75 | 아이콘 버튼(`.icon-btn`), 랜딩 버튼, 대화상자 닫기 |
-| `.icon.icon-sm` | 14px | 1.75 | 글자 옆 아이콘의 기본(`.btn` 안, 배너, 목록). 셸의 `icon()` 기본값(`app.js:94`) |
+| `.icon.icon-sm` | 14px | 1.75 | 글자 옆 아이콘의 기본(`.btn` 안, 배너, 목록). 셸의 `icon()` 기본값(`app.js:95`) |
 | `.icon.icon-xs` | 12px | 2 | 11~12px 글자 옆(메타 줄, 작은 링크, 꼬리표) |
 
 - 공통: `flex: none; stroke-linecap: round; stroke-linejoin: round`.
@@ -31,7 +31,7 @@
 
 ### 1.3 접근성
 
-- 아이콘은 장식입니다. 셸이 만드는 svg에는 늘 `aria-hidden="true"`가 붙고(`app.js:99`), React 쪽은 랜딩이 `aria-hidden`을 직접 적고, 그 밖에는 lucide-react가 접근성 속성이 없는 아이콘에 붙이는 기본값에 기댑니다.
+- 아이콘은 장식입니다. 셸이 만드는 svg에는 늘 `aria-hidden="true"`가 붙고(`app.js:100`), React 쪽은 랜딩이 `aria-hidden`을 직접 적고, 그 밖에는 lucide-react가 접근성 속성이 없는 아이콘에 붙이는 기본값에 기댑니다.
 - 글자 없이 아이콘만 있는 버튼은 버튼에 `aria-label`을 둡니다(예: `dashboard.html:74-86`의 도움말·인스펙터 버튼). 상태가 있는 버튼은 `aria-pressed`를 함께 씁니다.
 - 배지·배너의 상태 아이콘 옆에는 글자가 함께 있습니다. 아이콘과 색만으로 상태를 전하는 곳은 상태 점(`.dot`)뿐이고, 그 옆에도 글자가 옵니다([components.md](components.md) 3절).
 
@@ -40,35 +40,35 @@
 번들러 없는 셸(plain JS)은 lucide-react를 불러올 수 없어서, `scripts/icons.mjs`가 필요한 아이콘의 경로 데이터만 뽑아 `icons.js`(`window.BrokerIcons`)로 만들어 둡니다. 쓰는 방법은 둘입니다.
 
 ```html
-<!-- 1) 마크업: data-icon. app.js:1301-1309이 로드할 때 svg를 앞에 끼웁니다 -->
+<!-- 1) 마크업: data-icon. app.js:1307-1315이 로드할 때 svg를 앞에 끼웁니다 -->
 <button class="btn" data-icon="refresh">상태 체크</button>
 <button class="icon-btn" data-icon="help" aria-label="도움말"></button>
 ```
 
 ```js
-// 2) 코드: app.js:94-106 의 icon(name, cls = "icon icon-sm")
+// 2) 코드: app.js:95-107 의 icon(name, cls = "icon icon-sm")
 node.append(icon("external"), "미리보기 열기");
 ```
 
-`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1301-1309`).
+`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1307-1315`).
 
 | 키 | lucide 이름 | 쓰는 곳 |
 | --- | --- | --- |
 | `plus` | plus | 제작 요청 버튼 `dashboard.html:56` |
 | `refresh` | refresh-cw | 상태 체크 버튼 `dashboard.html:50` |
-| `external` | external-link | 미리보기 링크 `app.js:485` |
-| `globe` | globe | `app.js:680` |
-| `braces` | braces | 상태 JSON 버튼 `app.js:878` |
-| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:47`, `app.js:634,932` |
+| `external` | external-link | 미리보기 링크 `app.js:486` |
+| `globe` | globe | `app.js:681` |
+| `braces` | braces | 상태 JSON 버튼 `app.js:879` |
+| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:47`, `app.js:635,933` |
 | `help` | circle-question-mark | 도움말 버튼 `dashboard.html:77` (`question`과 같은 그림) |
-| `alert` | triangle-alert | 경고 배너 `app.js:129,960` |
+| `alert` | triangle-alert | 경고 배너 `app.js:130,961` |
 | `check` | circle-check | MCP 연결됨 배지 `live.js:64` |
 | `fail` | circle-x | 오류 배너 `dashboard.html:156` |
-| `pause` | circle-pause | `app.js:500` |
-| `play` | circle-play | `app.js:939` |
+| `pause` | circle-pause | `app.js:501` |
+| `play` | circle-play | `app.js:940` |
 | `search` | search | 검색칸 `dashboard.html:102` |
 | `panel` | panel-right | 인스펙터 토글 `dashboard.html:83` |
-| `back` | chevron-left | 뒤로 `app.js:877` |
+| `back` | chevron-left | 뒤로 `app.js:878` |
 | `close` | x | 대화상자 닫기 `dashboard.html:319,398,410,425` |
 | `chat` | messages-square | 요청 탭 `dashboard.html:184` |
 | `doc` | file-text | 요청 탭 `dashboard.html:194` |
