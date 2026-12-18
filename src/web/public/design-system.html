@@ -1790,42 +1790,79 @@
                       data-engine="claude"
                       >Claude</span
                     ><span class="pool-row-sum num"
-                      >대기 1 · 사용 중 1 · 준비 중·끊김 1</span
+                      >대기 1 · 사용 중 1 · 확인 필요 1 · 준비 중·끊김 1</span
                     >
                   </div>
-                  <ul class="pool-slots">
-                    <li class="pool-slot" data-state="assigned">
-                      <span class="pool-slot-head"
-                        ><span class="pool-name mono">claude-1</span
-                        ><span class="pool-state"
-                          ><span class="dot" data-state="running"></span>작업
-                          중</span
-                        ></span
+                  <div class="pool-row-body">
+                    <ul class="pool-slots">
+                      <li
+                        class="pool-slot"
+                        data-state="assigned"
+                        data-display="working"
                       >
-                      <span class="pool-project">hanbit-bakery</span>
-                    </li>
-                    <li class="pool-slot" data-state="idle">
-                      <span class="pool-slot-head"
-                        ><span class="pool-name mono">claude-2</span
-                        ><span class="pool-state"
-                          ><span class="dot" data-state="ok"></span>대기</span
-                        ></span
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-1</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="running"></span>작업
+                            중</span
+                          ></span
+                        >
+                        <span class="pool-project">hanbit-bakery</span>
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="idle"
+                        data-display="idle"
                       >
-                      <span class="pool-project pool-free">에이전트 idle</span>
-                    </li>
-                    <li class="pool-slot" data-state="lost">
-                      <span class="pool-slot-head"
-                        ><span class="pool-name mono">claude-3</span
-                        ><span class="pool-state"
-                          ><span class="dot" data-state="danger"></span
-                          >종료됨</span
-                        ></span
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-2</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="ok"></span>대기</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free"
+                          >에이전트 idle</span
+                        >
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="lost"
+                        data-display="stopped"
                       >
-                      <span class="pool-project pool-free"
-                        >맡은 프로젝트 없음</span
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-3</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="danger"></span
+                            >종료됨</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free"
+                          >맡은 프로젝트 없음</span
+                        >
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="idle"
+                        data-display="needs_input"
                       >
-                    </li>
-                  </ul>
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-4</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="warn"></span>응답
+                            대기·승인 필요</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free"
+                          >에이전트 blocked</span
+                        >
+                      </li>
+                    </ul>
+                    <p class="pool-reason">
+                      <span class="mono">claude-4</span> · 폴더 신뢰 확인이
+                      필요합니다. 이 서버 계정으로 제작 풀 폴더에서 claude 를 한
+                      번 실행해 신뢰를 수락하세요.
+                    </p>
+                  </div>
                 </div>
                 <div class="pool-row">
                   <div class="pool-row-head">
@@ -1844,7 +1881,25 @@
                 개요 화면의 요약입니다. 사용 중인 칸은
                 <span class="mono">--accent-tint</span>, 연결이 끊긴 칸은
                 <span class="mono">--danger-fill</span> 바탕입니다. 상태는 늘
-                점과 글자로 함께 적습니다.
+                점과 글자로 함께 적습니다. 사람이 해야 할 일이 있는 칸은
+                테두리를 <span class="mono">--attn-border</span>로 두르고,
+                브로커가 보낸 문장을 칩 아래에 칸 이름과 함께 한 번
+                적습니다(<span class="mono">.pool-reason</span>).
+              </p>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>마지막 값 안내</span><span class="mono">.pool-stale</span>
+              </div>
+              <div class="pool-rows">
+                <p class="pool-stale">
+                  Herdr 상태를 읽지 못해 마지막으로 확인한 값을 보이고 있습니다.
+                </p>
+              </div>
+              <p class="help">
+                브로커가 Herdr 상태를 읽지 못하는 동안 풀 현황 패널의 맨 위와
+                제작 풀 화면의 맨 위에 한 줄로 나옵니다. 칸은 마지막으로 확인한
+                상태 그대로 둡니다.
               </p>
             </div>
             <div class="section">
@@ -1968,13 +2023,58 @@
                     ><span class="pslot-task">에이전트 idle</span>
                   </div>
                 </li>
+                <li class="pslot" data-display="needs_input">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pslot-name mono">claude-4</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state" data-tone="warn"
+                      ><span class="dot" data-state="warn"></span>응답 대기·승인
+                      필요</span
+                    ><span class="pslot-time num">6분째</span>
+                  </div>
+                  <div class="pslot-view">
+                    <span
+                      class="tthumb"
+                      data-size="pool"
+                      data-dim
+                      role="img"
+                      aria-label="claude-4 터미널 예시"
+                    >
+                      <span class="tthumb-screen"
+                        ><span class="tthumb-layer">
+                          <pre
+                            class="tthumb-text ansi"
+                          ><span class="t-strong">Quick safety check:</span> Is this a project you trust?
+<span class="t-cyan">❯</span> No, exit
+  Yes, I trust this folder
+<span class="t-dim">enter to confirm · esc to cancel</span>
+</pre>
+                        </span></span
+                      >
+                    </span>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project pslot-free"
+                      >맡은 프로젝트 없음</span
+                    ><span class="pslot-task">에이전트 blocked</span>
+                  </div>
+                  <p class="pslot-reason">
+                    폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 제작 풀
+                    폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.
+                  </p>
+                </li>
                 <li class="pslot" data-off="true">
                   <div class="pslot-head">
                     <span
                       class="badge badge-muted engine-badge"
                       data-engine="agy"
                       >Gemini Neon</span
-                    ><span class="pslot-name mono">agy-1</span>
+                    ><span class="pslot-name mono">neon-1</span>
                   </div>
                   <div class="pslot-line">
                     <span class="pslot-state">쓸 수 없음</span>
@@ -1995,11 +2095,12 @@
                 칸 하나가 pane 하나입니다. 작업 중인 칸만 썸네일을 살려 두고,
                 응답 대기·응답 없음은 칸 테두리를
                 <span class="mono">--attn-border</span>로 두릅니다. 쓸 수 없는
-                방식의 칸은 점선으로 남기고 이유를 적습니다. 실제 화면에서는
-                실행의 최근 스크린샷이 썸네일 오른쪽 위에 작게 겹치고(<span
-                  class="mono"
-                  >.pslot-shot</span
-                >), 프로젝트를 맡은 칸은 통째로 그 실행 화면 링크입니다.
+                방식의 칸은 점선으로 남기고 이유를 적습니다. 브로커가 그 칸에
+                문장을 보내면(<span class="mono">reason</span>) 칸 맨 아래에
+                그대로 적습니다(<span class="mono">.pslot-reason</span>). 실제
+                화면에서는 실행의 최근 스크린샷이 썸네일 오른쪽 위에 작게
+                겹치고(<span class="mono">.pslot-shot</span>), 프로젝트를 맡은
+                칸은 통째로 그 실행 화면 링크입니다.
               </p>
             </div>
           </section>

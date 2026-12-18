@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { fixture, FakeHerdr, agyInstalled } from "./helpers.js";
 import { current } from "../src/domain/engine.js";
 import { Broker } from "../src/broker/broker.js";
+import { poolTiming } from "../src/pool/manager.js";
 import {
   ENGINES,
   coverRound,
@@ -18,8 +19,10 @@ import {
   poolActive,
   poolCounts,
   poolLoad,
+  poolRest,
   poolScreens,
   poolSlots,
+  poolStale,
   poolSummary,
   requestOf,
   requestRuns,
@@ -27,7 +30,10 @@ import {
   screensEvery,
   sinceText,
   slotDisplay,
+  slotReason,
+  slotReasons,
   sourceRun,
+  STALE_TEXT,
   workedMs,
 } from "../src/web/ui/engine.js";
 
@@ -232,6 +238,7 @@ test("U06 pool slots in name order, counts, the page's state word, load and turn
     total: 3,
     idle: 1,
     assigned: 1,
+    attention: 0,
     other: 1,
   });
   assert.equal(poolSummary(slots), "대기 1 · 사용 중 1 · 준비 중·끊김 1");
@@ -739,5 +746,204 @@ test("U10 execution dialog: the other engine makes a new queued run through the 
     await b.close();
     restore();
     await fs.rm(f.root, { recursive: true, force: true });
+  }
+});
+
+// ---- U11: the pool answers of the real web server, read by the screen ----
+test("U11 a pane waiting for a person and a pool the broker cannot refresh: the real answers carry the sentence and the mark, and the screen reads both", async () => {
+  // Pure readers first: older answers without the two fields change nothing.
+  assert.equal(poolStale(null), false);
+  assert.equal(poolStale({ slots: [] }), false);
+  assert.equal(poolStale({ stale: "true" }), false);
+  assert.equal(poolStale({ stale: true }), true);
+  assert.equal(slotReason({}), null);
+  assert.equal(slotReason({ reason: null }), null);
+  assert.equal(slotReason({ reason: "  " }), null);
+  assert.equal(slotReason({ reason: 3 as any }), null);
+  assert.equal(slotReason({ reason: " 확인하세요. " }), "확인하세요.");
+  const cell = (slot_id: string, more: object = {}) => ({
+    slot_id,
+    engine: "claude",
+    seq: Number(slot_id.split("-")[1]),
+    state: "idle",
+    project_id: null,
+    run_id: null,
+    ...more,
+  });
+  // A free pane that is not ready is 확인 필요, not 대기 (the broker counts
+  // the same way); a broker that sends no display word keeps the old count.
+  const mixed = [
+    cell("claude-1", { display: "needs_input", reason: "가" }),
+    cell("claude-2", { display: "idle" }),
+    cell("claude-3", { display: "needs_input", reason: "가" }),
+    cell("claude-4", { state: "assigned", display: "working", reason: "나" }),
+    cell("claude-5", { state: "lost", display: "stopped" }),
+    cell("claude-6"),
+  ];
+  assert.deepEqual(poolCounts(mixed), {
+    total: 6,
+    idle: 2,
+    assigned: 1,
+    attention: 2,
+    other: 1,
+  });
+  assert.equal(
+    poolSummary(mixed),
+    "대기 2 · 사용 중 1 · 확인 필요 2 · 준비 중·끊김 1",
+  );
+  assert.equal(poolRest({ attention: 0, other: 0 }), "");
+  assert.equal(poolRest({ attention: 2, other: 0 }), "확인 필요 2");
+  // One line per sentence, with the panes it is about.
+  assert.deepEqual(slotReasons(mixed), [
+    { text: "가", slots: ["claude-1", "claude-3"] },
+    { text: "나", slots: ["claude-4"] },
+  ]);
+  assert.deepEqual(slotReasons([cell("claude-1")]), []);
+
+  const timing = { ...poolTiming };
+  Object.assign(poolTiming, {
+    exitWaitMs: 60,
+    pollMs: 5,
+    retryMs: 0,
+    checkMs: 0,
+  });
+  // The pool is filled only where execution is allowed. Herdr is the test
+  // double and nothing ticks on its own: no pane, agent or model is real.
+  const boot = async (pool: { claude: number; agy: number; warm: boolean }) => {
+    const f = await fixture();
+    f.config.web = { enabled: true, port: 0 };
+    f.config.allowExecution = true;
+    f.config.pool = pool;
+    const h = new FakeHerdr(f.config);
+    const b = new Broker(f.config, h);
+    await b.start(false);
+    clearInterval(b.timer);
+    const fill = async () => {
+      for (let round = 0; round < 3; round++)
+        for (let i = 0; i < 60 && (await b.pool.maintain(true)); i++);
+    };
+    const json = async (route: string) =>
+      JSON.parse((await get(b.dashboard!.url! + route)).body);
+    const close = async () => {
+      await b.close();
+      await fs.rm(f.root, { recursive: true, force: true });
+    };
+    return { f, h, b, fill, json, close };
+  };
+  const s = await boot({ claude: 2, agy: 0, warm: true });
+  try {
+    s.h.trustPrompt = true;
+    await s.fill();
+    const url = s.b.dashboard!.url!;
+    for (const pool of [
+      await s.json("/api/pool"),
+      (await s.json("/api/status")).pool,
+    ]) {
+      assert.equal(pool.stale, false);
+      assert.equal(poolStale(pool), false);
+      const slots = poolSlots(pool);
+      assert.deepEqual(
+        slots.map((x) => [x.slot_id, x.state, slotDisplay(x)]),
+        [
+          ["claude-1", "idle", "needs_input"],
+          ["claude-2", "idle", "needs_input"],
+        ],
+      );
+      // The broker's sentence as sent: Korean, and without a folder path.
+      const reasons = slotReasons(slots);
+      assert.equal(reasons.length, 1);
+      assert.deepEqual(reasons[0].slots, ["claude-1", "claude-2"]);
+      assert.match(reasons[0].text, /^폴더 신뢰 확인이 필요합니다/);
+      assert.equal(reasons[0].text.includes(s.f.config.stateRoot), false);
+      assert.equal(slotReason(slots[0]), slots[0].reason);
+      // Neither pane can take a run now.
+      assert.equal(poolSummary(slots), "대기 0 · 사용 중 0 · 확인 필요 2");
+    }
+    // The pane's own screen answer carries no Herdr pane ID.
+    const term = await s.json("/api/pool/claude-1/terminal");
+    assert.equal(term.slot_id, "claude-1");
+    assert.equal("pane_id" in term, false);
+
+    // Herdr stops answering: the pool stays as it was last seen, marked.
+    s.h.trustPrompt = false;
+    const real = s.h.snapshot.bind(s.h);
+    s.h.snapshot = async () => {
+      throw new Error("no session");
+    };
+    await s.b.tick();
+    const stale = await s.json("/api/pool");
+    assert.equal(poolStale(stale), true);
+    assert.equal(poolStale((await s.json("/api/status")).pool), true);
+    assert.equal(poolSlots(stale).length, 2);
+    s.h.snapshot = real;
+    await s.b.tick();
+    assert.equal(poolStale(await s.json("/api/pool")), false);
+
+    // What the page is built from says both things, and reads no pane_id
+    // from the pool's terminal answer.
+    const bundle = (await get(`${url}/ui/components.js`)).body;
+    assert.ok(bundle.includes(STALE_TEXT));
+    assert.match(STALE_TEXT, /Herdr 상태를 읽지 못해/);
+    assert.ok(bundle.includes("pslot-reason"));
+    assert.ok(bundle.includes("pool-reason"));
+    assert.ok(bundle.includes("pool-stale"));
+    const css = (await get(`${url}/app.css`)).body;
+    for (const rule of [".pslot-reason", ".pool-reason", ".pool-stale"])
+      assert.ok(css.includes(rule), rule);
+    const mirror = await fs.readFile("src/web/ui/TerminalMirror.tsx", "utf8");
+    assert.doesNotMatch(
+      mirror.slice(
+        mirror.indexOf("interface Terminal {"),
+        mirror.indexOf("const roleNames"),
+      ),
+      /pane_id/,
+    );
+  } finally {
+    await s.close();
+  }
+
+  // A run whose own start meets the prompt is paused with a code the
+  // dashboard's table turns into Korean, like the pool's reset failure.
+  const u = await boot({ claude: 1, agy: 0, warm: false });
+  try {
+    await u.fill();
+    u.h.trustPrompt = true;
+    await u.b.handle(u.f.submit("A"));
+    for (let i = 0; i < 8; i++) await u.b.tick();
+    const p = (await u.json("/api/status")).projects.find(
+      (x: any) => x.project_id === "A",
+    );
+    assert.deepEqual(
+      [p.status, p.resume_required, p.reason],
+      ["paused", true, "trust_required"],
+    );
+    const app = (await get(`${u.b.dashboard!.url!}/app.js`)).body;
+    const from = app.indexOf("const reasons = {");
+    const table = vm.runInNewContext(
+      `(${app.slice(from + "const reasons = ".length, app.indexOf("\n};", from) + 2)})`,
+    ) as Record<string, string>;
+    assert.match(table[p.reason], /^프로젝트 폴더의 신뢰 확인이 필요합니다/);
+    assert.match(table.pool_reset_failed, /초기화하지 못해 멈췄습니다/);
+    for (const code of ["trust_required", "pool_reset_failed"])
+      assert.match(table[code], /작업을 재개하세요\.$/, code);
+    // Both places that show a paused run's reason read that table.
+    assert.ok(app.split("reasons[p.reason]").length - 1 >= 3);
+    // These two ask for something the answer form cannot do, so they stay in
+    // front of "answer the question first"; every other reason keeps the old
+    // sentence there.
+    const outside = vm.runInNewContext(
+      `const reasons = ${JSON.stringify(table)};\n${app.slice(app.indexOf("const outsideReason"), app.indexOf("const groups = ["))}\noutsideReason`,
+    ) as (p: { reason?: string }, end: string) => string;
+    assert.equal(outside(p, "\n"), `${table.trust_required}\n`);
+    assert.equal(
+      outside({ reason: "pool_reset_failed" }, " "),
+      `${table.pool_reset_failed} `,
+    );
+    for (const reason of ["broker_restarted", "operation_unknown", undefined])
+      assert.equal(outside({ reason }, "\n"), "", String(reason));
+    assert.equal(app.split("${outsideReason(p, ").length - 1, 2);
+  } finally {
+    await u.close();
+    Object.assign(poolTiming, timing);
   }
 });

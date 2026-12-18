@@ -23,7 +23,7 @@
 | 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Character role="concept"`를 마운트 | `main.tsx:94-96`, `src/web/public/dashboard.html:26` |
 | 구역 순서 | Header → main#main[Hero → Studio → LiveLine → Team → Flow → Showcase → Watch → Faq → Closing] → Footer | `src/web/ui/Landing.tsx:920-952` |
 | 랜딩이 bundle.css에서 빌려 쓰는 클래스 | `.icon`·`.icon-sm`·`.icon-xs`, `.num`, `.mono`, `.muted`, `.dot[data-state]`, `.badge`·`.badge-mono`·`.badge[data-tone="ok"]`, `.segments`·`.segment`, `.icon-btn` | `bundle.css:28-57,147,184,206,216,240-260,263,269` / 사용처 `Landing.tsx:259,281,291,570,655,871-872`, `Showcase.tsx:85-112,193` |
-| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:567-568`, `src/web/public/media/` |
+| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:566-567`, `src/web/public/media/` |
 | 구역 앵커 | `#main #studio #ask #team #examples #showcase #flow #watch #faq` 는 대시보드로 넘기지 않음 | `src/web/public/legacy.js:6-16` |
 
 ## 1. 랜딩 전용 변수

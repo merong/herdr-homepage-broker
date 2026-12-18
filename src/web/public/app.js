@@ -43,6 +43,13 @@ const reasons = {
   studio_plugin_missing:
     "homepage-studio 플러그인을 찾을 수 없습니다. 플러그인을 다시 설치한 뒤 작업을 재개하세요.",
 };
+// Two reasons ask for something the answer form cannot do (accept the folder
+// trust prompt in the pane, look at the pool), so their sentence stays in
+// front of "answer the question first" while a question is open.
+const outsideReason = (p, end) =>
+  ["trust_required", "pool_reset_failed"].includes(p.reason)
+    ? reasons[p.reason] + end
+    : "";
 const groups = [
   [
     "active",
@@ -788,10 +795,11 @@ function renderOverview() {
     g.append(
       ...paused.map((p) =>
         openQuestions(p).length
-          ? rowCard(p, "질문에 먼저 답해 주세요. 답한 뒤 작업을 재개합니다.", [
-              answerLink(p),
-              executeButton(p),
-            ])
+          ? rowCard(
+              p,
+              `${outsideReason(p, " ")}질문에 먼저 답해 주세요. 답한 뒤 작업을 재개합니다.`,
+              [answerLink(p), executeButton(p)],
+            )
           : rowCard(
               p,
               p.status === "paused"
@@ -914,7 +922,7 @@ function renderDetail(p) {
         !snapshot.execution_enabled
           ? "관리자 설정에서 실행이 중지되어 있습니다."
           : resume && questions.length
-            ? `질문에 먼저 답해 주세요. 아래 답변을 보낸 뒤 작업을 재개할 수 있습니다.`
+            ? `${outsideReason(p, "\n")}질문에 먼저 답해 주세요. 아래 답변을 보낸 뒤 작업을 재개할 수 있습니다.`
             : `${resume && p.reason ? `${reasons[p.reason] ?? p.reason}\n` : ""}문서와 플러그인 준비를 확인한 뒤 시작·재개합니다. 최대 ${maxParallel()}개까지 동시에 진행합니다.`,
       ),
     );
@@ -1067,7 +1075,7 @@ function renderInspector(p) {
           [
             "pane 풀",
             poolOn()
-              ? `${(snapshot.pool.slots ?? []).length}개 · 대기 ${(snapshot.pool.slots ?? []).filter((x) => x.state === "idle").length}`
+              ? `${(snapshot.pool.slots ?? []).length}개 · 대기 ${(snapshot.pool.slots ?? []).filter((x) => x.state === "idle" && (x.display ?? "idle") === "idle").length}${snapshot.pool.stale === true ? " · 마지막 값" : ""}`
               : undefined,
           ],
           [

@@ -2157,6 +2157,10 @@ a.runs-row[aria-current="page"] {
   border-color: var(--danger-border);
   background: var(--danger-fill);
 }
+.pool-slot[data-display="needs_input"],
+.pool-slot[data-display="stalled"] {
+  border-color: var(--attn-border);
+}
 .pool-slot-head {
   display: flex;
   flex-wrap: wrap;
@@ -2192,6 +2196,26 @@ a.runs-row[aria-current="page"] {
   margin: 0;
   font-size: 12px;
   color: var(--text-3);
+}
+/* The chips and, under them, what a person has to do for one of them. */
+.pool-row-body {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.pool-row-body .pool-slots {
+  flex: none;
+}
+.pool-reason,
+.pool-stale {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--attn-text);
 }
 
 /* #/pool 제작 풀: the page takes the inspector's room (app.js sets
@@ -2403,4 +2427,12 @@ a.pslot-project:focus-visible::after {
 }
 .pslot-time {
   flex: none;
+}
+/* The broker's sentence for a pane a person has to look at. */
+.pslot-reason {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--attn-text);
 }

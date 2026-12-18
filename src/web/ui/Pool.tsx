@@ -17,12 +17,17 @@ import {
   maxParallel,
   poolCounts,
   poolLoad,
+  poolRest,
   poolScreens,
   poolSlots,
+  poolStale,
   poolSummary,
   screensEvery,
   slotDisplay,
+  slotReason,
+  slotReasons,
   slotState,
+  STALE_TEXT,
   type Engine,
   type EngineStates,
   type Pool,
@@ -50,16 +55,34 @@ const dots: Record<string, string> = {
   resetting: "warn",
   lost: "danger",
 };
+const tones: Record<SlotDisplay, string | undefined> = {
+  idle: "ok",
+  resetting: undefined,
+  working: "running",
+  needs_input: "warn",
+  stalled: "warn",
+  stopped: "danger",
+};
 
 function Slot(props: { slot: PoolSlot; known: Set<string> }) {
   const s = props.slot;
+  const display = s.display ? slotDisplay(s) : null;
   return (
-    <li className="pool-slot" data-state={s.state} data-slot={s.slot_id}>
+    <li
+      className="pool-slot"
+      data-state={s.state}
+      data-display={display ?? undefined}
+      data-slot={s.slot_id}
+      title={slotReason(s) ?? undefined}
+    >
       <span className="pool-slot-head">
         <span className="pool-name mono">{s.slot_id}</span>
         <span className="pool-state">
-          <span className="dot" data-state={dots[s.state]} />
-          {s.display ? DISPLAY_NAMES[slotDisplay(s)] : slotState(s.state)}
+          <span
+            className="dot"
+            data-state={display ? (tones[display] ?? "warn") : dots[s.state]}
+          />
+          {display ? DISPLAY_NAMES[display] : slotState(s.state)}
         </span>
       </span>
       {s.project_id ? (
@@ -111,6 +134,11 @@ export function PoolPanel(props: {
         </span>
       </div>
       <div className="pool-rows">
+        {poolStale(props.pool) && (
+          <p className="pool-stale" role="status">
+            {STALE_TEXT}
+          </p>
+        )}
         {ENGINES.map((e) => {
           const slots = poolSlots(props.pool, e);
           return (
@@ -122,11 +150,20 @@ export function PoolPanel(props: {
                 </span>
               </div>
               {slots.length ? (
-                <ul className="pool-slots">
-                  {slots.map((s) => (
-                    <Slot key={s.slot_id} slot={s} known={known} />
+                <div className="pool-row-body">
+                  <ul className="pool-slots">
+                    {slots.map((s) => (
+                      <Slot key={s.slot_id} slot={s} known={known} />
+                    ))}
+                  </ul>
+                  {slotReasons(slots).map((r) => (
+                    <p className="pool-reason" key={r.text}>
+                      <span className="mono">{r.slots.join(", ")}</span>
+                      {" · "}
+                      {r.text}
+                    </p>
                   ))}
-                </ul>
+                </div>
               ) : (
                 <p className="pool-none">
                   {props.engines[e].available
@@ -148,15 +185,6 @@ export function PoolPanel(props: {
 // which stage, for how long, with the pane's screen as a thumbnail and the
 // run's newest look screenshot over its corner. Read-only: nothing here sends
 // input to a pane.
-
-const tones: Record<SlotDisplay, string | undefined> = {
-  idle: "ok",
-  resetting: undefined,
-  working: "running",
-  needs_input: "warn",
-  stalled: "warn",
-  stopped: "danger",
-};
 
 interface Parsed {
   text: string;
@@ -396,6 +424,7 @@ function PaneCell(props: {
                 : ""}
         </span>
       </div>
+      {slotReason(s) && <p className="pslot-reason">{slotReason(s)}</p>}
     </li>
   );
 }
@@ -456,6 +485,11 @@ export function PoolPage(props: {
   const known = new Set(props.projects.map((p) => p.project_id));
   return (
     <div className="ppage" ref={grid}>
+      {poolStale(props.pool) && (
+        <p className="help pool-stale" role="status">
+          {STALE_TEXT}
+        </p>
+      )}
       <div className="stats ppage-stats">
         <div className="stat">
           <span className="stat-label">동시 제작</span>
@@ -493,7 +527,7 @@ export function PoolPage(props: {
           <span className="stat-label">사용 중</span>
           <span className="stat-value">{counts.assigned}</span>
           <span className="stat-sub">
-            {counts.other ? `준비 중·끊김 ${counts.other}` : "실행을 맡은 pane"}
+            {poolRest(counts) || "실행을 맡은 pane"}
           </span>
         </div>
       </div>

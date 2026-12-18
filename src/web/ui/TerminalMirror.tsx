@@ -10,7 +10,6 @@ interface Agent {
 }
 interface Terminal {
   agent_id: string | null;
-  pane_id: string | null;
   available: boolean;
   reason?: string;
   text?: string;

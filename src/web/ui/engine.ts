@@ -174,6 +174,9 @@ export interface PoolSlot {
   since?: string | null;
   changed_at?: string | null;
   shot?: { path: string; mtime: string } | null;
+  // A sentence for the person who has to do something for this pane (the
+  // standby Claude waits at its folder trust prompt), else null.
+  reason?: string | null;
 }
 export interface Pool {
   max_parallel?: unknown;
@@ -189,6 +192,8 @@ export interface Pool {
     }
   > | null;
   slots?: unknown;
+  // True while the broker cannot read Herdr: the slots are the last it saw.
+  stale?: unknown;
 }
 
 // How many projects are made at once: the pool's limit, 2 without a pool.
@@ -237,26 +242,60 @@ export const SLOT_STATES: Record<string, string> = {
 };
 export const slotState = (state: string) => SLOT_STATES[state] ?? state;
 
-// 대기 / 사용 중 / 그 밖(만드는 중·초기화 중·연결 끊김).
+// 대기 / 사용 중 / 확인 필요 / 그 밖(만드는 중·초기화 중·연결 끊김). 대기 is a
+// pane that can take a run now, counted like the broker's own summary: a free
+// pane whose standby agent is not ready (it waits for a person, or stopped) is
+// 확인 필요, not 대기.
 export function poolCounts(slots: readonly PoolSlot[]) {
-  const idle = slots.filter((s) => s.state === "idle").length;
+  const free = slots.filter((s) => s.state === "idle");
+  const idle = free.filter((s) => slotDisplay(s) === "idle").length;
   const assigned = slots.filter((s) => s.state === "assigned").length;
   return {
     total: slots.length,
     idle,
     assigned,
-    other: slots.length - idle - assigned,
+    attention: free.length - idle,
+    other: slots.length - free.length - assigned,
   };
 }
-export function poolSummary(slots: readonly PoolSlot[]) {
-  const c = poolCounts(slots);
+// The part of the counts that is neither 대기 nor 사용 중, "" when none.
+export function poolRest(c: { attention: number; other: number }) {
   return [
-    `대기 ${c.idle}`,
-    `사용 중 ${c.assigned}`,
+    c.attention ? `확인 필요 ${c.attention}` : "",
     c.other ? `준비 중·끊김 ${c.other}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
+}
+export function poolSummary(slots: readonly PoolSlot[]) {
+  const c = poolCounts(slots);
+  return [`대기 ${c.idle}`, `사용 중 ${c.assigned}`, poolRest(c)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// While the broker cannot read Herdr it keeps sending the pool as it last saw
+// it, marked `stale`. One line says so on the panel and on the page.
+export const poolStale = (pool: Pool | null | undefined) =>
+  pool?.stale === true;
+export const STALE_TEXT =
+  "Herdr 상태를 읽지 못해 마지막으로 확인한 값을 보이고 있습니다.";
+
+// The broker's sentence for a pane a person has to look at, as sent.
+export const slotReason = (s: Pick<PoolSlot, "reason">) =>
+  typeof s.reason === "string" && s.reason.trim() ? s.reason.trim() : null;
+// The same sentence once, with the panes it is about (the panel's chips are
+// too narrow for it).
+export function slotReasons(slots: readonly PoolSlot[]) {
+  const out: { text: string; slots: string[] }[] = [];
+  for (const s of slots) {
+    const text = slotReason(s);
+    if (!text) continue;
+    const hit = out.find((x) => x.text === text);
+    if (hit) hit.slots.push(s.slot_id);
+    else out.push({ text, slots: [s.slot_id] });
+  }
+  return out;
 }
 
 // ---- 제작 풀 화면 (#/pool) ----
