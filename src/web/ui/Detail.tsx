@@ -124,7 +124,11 @@ export function RunSummary({ project: p }: { project: Project }) {
       <div className="summary-main">
         <div className="summary-head">
           <h2 className="summary-stage">{h.stage}</h2>
-          {h.task && <span className="summary-task">{h.task}</span>}
+          {h.task && (
+            <span className="summary-task" title={h.task}>
+              {h.task}
+            </span>
+          )}
         </div>
         <div className="summary-meta">
           {start !== undefined && (
@@ -222,35 +226,56 @@ function TaskList({ project: p }: { project: Project }) {
     );
   return (
     <div className="group task-list">
-      {p.tasks.map((t) => (
-        <div className="group-row" key={t.task_id}>
-          <div className="task-main">
-            <span className="ui">{t.title}</span>
-            <span className="meta muted">
-              <span className="mono">{t.task_id}</span> ·{" "}
-              {roles[t.role] ?? t.role} · 실행 {t.attempt}회
-              {t.updated_at ? ` · 최근 보고 ${clock(t.updated_at)}` : ""}
+      {p.tasks.map((t) => {
+        // The list has room for the assignment, so a title that is not used
+        // as the name (plan, or a whole instruction) is shown under it.
+        const name = taskTitle(t.task_id, t.title);
+        const brief = name !== t.title;
+        return (
+          <div className="group-row" key={t.task_id}>
+            <div className="task-main">
+              <span className="ui">{name}</span>
+              <span className="meta muted">
+                {name !== t.task_id && (
+                  <>
+                    <span className="mono">{t.task_id}</span> ·{" "}
+                  </>
+                )}
+                {roles[t.role] ?? t.role} · 실행 {t.attempt}회
+                {t.updated_at ? ` · 최근 보고 ${clock(t.updated_at)}` : ""}
+              </span>
+              {brief && (
+                <span className="task-brief">
+                  <b>지시</b>
+                  {t.title}
+                </span>
+              )}
+              {t.result && (
+                <span className="task-result">
+                  {brief && <b>보고</b>}
+                  {t.result}
+                </span>
+              )}
+            </div>
+            <span
+              className="badge"
+              data-tone={
+                {
+                  completed: "ok",
+                  failed: "danger",
+                  waiting_input: "warn",
+                  retrying: "warn",
+                }[t.status]
+              }
+            >
+              {t.status === "running" && (
+                <span className="dot" data-state="running" />
+              )}
+              {taskNames[t.status] ?? t.status}
             </span>
-            {t.result && <span className="task-result">{t.result}</span>}
           </div>
-          <span
-            className="badge"
-            data-tone={
-              {
-                completed: "ok",
-                failed: "danger",
-                waiting_input: "warn",
-                retrying: "warn",
-              }[t.status]
-            }
-          >
-            {t.status === "running" && (
-              <span className="dot" data-state="running" />
-            )}
-            {taskNames[t.status] ?? t.status}
-          </span>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
