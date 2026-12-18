@@ -1,0 +1,455 @@
+#!/bin/bash
+# 서버에서 도는 제어 스크립트. 노트북의 scripts/deploy.sh 가 ssh 로 부른다.
+# 다루는 범위: 배포 폴더와 LaunchAgent <LABEL_PREFIX>.{herdr,broker,tunnel} 뿐이다.
+# 다른 서비스, herdr default 세션, ~/.cloudflared 의 기존 파일은 읽지도 고치지도 않는다.
+# macOS 기본 bash 3.2 에서 돈다.
+set -euo pipefail
+
+SELF="$(cd "$(dirname "$0")" && pwd -P)"
+case "$SELF" in
+*/bin) ROOT="$(dirname "$SELF")" ;;
+*/releases/*/deploy/remote) ROOT="$(cd "$SELF/../../../.." && pwd -P)" ;;
+*)
+  echo "builderctl: 배포 폴더 밖에서 실행됨: $SELF" >&2
+  exit 2
+  ;;
+esac
+
+die() {
+  echo "builderctl: $*" >&2
+  exit 1
+}
+say() { echo "[$(date '+%H:%M:%S')] $*"; }
+
+[ -f "$ROOT/shared/deploy.env" ] || die "$ROOT/shared/deploy.env 가 없습니다(scripts/deploy.sh release 가 만듭니다)"
+# shellcheck disable=SC1091
+. "$ROOT/shared/deploy.env"
+# shellcheck disable=SC1091
+. "$SELF/env.sh"
+
+: "${LABEL_PREFIX:?}" "${WEB_PORT:?}" "${GATE_PORT:?}" "${NODE_VERSION:?}" "${NODE_SHA256:?}"
+KEEP_RELEASES="${KEEP_RELEASES:-10}"
+SESSION=homepage
+PLUGIN_ID=herdr-homepage-broker
+GUI="gui/$(id -u)"
+AGENTS="$HOME/Library/LaunchAgents"
+case "$(uname -m)" in
+arm64) NODE_PLATFORM=darwin-arm64 ;;
+x86_64) NODE_PLATFORM=darwin-x64 ;;
+*) die "지원하지 않는 CPU: $(uname -m)" ;;
+esac
+NODE_DIR="$ROOT/runtime/node-v$NODE_VERSION-$NODE_PLATFORM"
+NODE="$NODE_DIR/bin/node"
+
+label() { echo "$LABEL_PREFIX.$1"; }
+plist_path() { echo "$AGENTS/$(label "$1").plist"; }
+loaded() { launchctl print "$GUI/$(label "$1")" >/dev/null 2>&1; }
+pid_of() { launchctl print "$GUI/$(label "$1")" 2>/dev/null | awk '$1=="pid" && $2=="="{print $3; exit}'; }
+current_id() {
+  [ -L "$ROOT/current" ] || return 0
+  basename "$(readlink "$ROOT/current")"
+}
+release_version() { "$NODE" -p 'require(process.argv[1]).version' "$ROOT/releases/$1/package.json"; }
+
+install_node() {
+  if [ ! -x "$NODE" ] || [ "$("$NODE" -v 2>/dev/null)" != "v$NODE_VERSION" ]; then
+    [ "$(uname -s)" = Darwin ] || die "이 스크립트는 macOS 서버용입니다"
+    say "Node $NODE_VERSION 설치($NODE_PLATFORM, 배포 폴더 안)"
+    mkdir -p "$ROOT/runtime"
+    local tmp tarball got
+    tmp="$(mktemp -d "$ROOT/runtime/.dl.XXXXXX")"
+    tarball="node-v$NODE_VERSION-$NODE_PLATFORM.tar.gz"
+    curl -fsSL --retry 2 -o "$tmp/$tarball" "https://nodejs.org/dist/v$NODE_VERSION/$tarball" ||
+      {
+        rm -rf "$tmp"
+        die "Node 내려받기 실패"
+      }
+    got="$(shasum -a 256 "$tmp/$tarball" | awk '{print $1}')"
+    if [ "$got" != "$NODE_SHA256" ]; then
+      rm -rf "$tmp"
+      die "Node 압축 파일 해시가 NODE_SHA256 과 다릅니다($got)"
+    fi
+    tar -xzf "$tmp/$tarball" -C "$tmp"
+    rm -rf "$NODE_DIR"
+    mv "$tmp/node-v$NODE_VERSION-$NODE_PLATFORM" "$NODE_DIR"
+    rm -rf "$tmp"
+  fi
+  ln -sfn "node-v$NODE_VERSION-$NODE_PLATFORM" "$ROOT/runtime/current"
+}
+
+ensure_dirs() {
+  mkdir -p "$ROOT/releases" "$ROOT/bin" "$ROOT/runtime" "$ROOT/shared/logs" "$ROOT/shared/projects" "$ROOT/shared/extensions"
+  mkdir -p "$ROOT/shared/state" "$ROOT/shared/tunnel"
+  chmod 700 "$ROOT/shared/state" "$ROOT/shared/tunnel"
+  if [ ! -f "$ROOT/shared/config.json" ]; then
+    # 처음 한 번만 쓴다. 운영자가 고친 값(stallAfterMinutes, allowExecution 등)은 유지된다.
+    printf '{\n  "projectsRoot": "%s",\n  "web": { "enabled": true, "port": %s }\n}\n' \
+      "$ROOT/shared/projects" "$WEB_PORT" >"$ROOT/shared/config.json"
+  fi
+}
+
+install_bin() { # 릴리스의 스크립트를 bin/ 으로. mv 로 바꿔 실행 중인 사본을 깨지 않는다.
+  local src="$ROOT/releases/$1/deploy/remote" f
+  for f in builderctl run-broker run-herdr env.sh; do
+    cp "$src/$f" "$ROOT/bin/.$f.new"
+    chmod 755 "$ROOT/bin/.$f.new"
+    mv -f "$ROOT/bin/.$f.new" "$ROOT/bin/$f"
+  done
+}
+
+render() { # render <템플릿> <출력>
+  local herdr_bin cloudflared_bin
+  herdr_bin="$(command -v herdr || true)"
+  cloudflared_bin="$(command -v cloudflared || true)"
+  sed -e "s|@ROOT@|$ROOT|g" -e "s|@HOME@|$HOME|g" -e "s|@LABEL_PREFIX@|$LABEL_PREFIX|g" \
+    -e "s|@WEB_PORT@|$WEB_PORT|g" -e "s|@GATE_PORT@|$GATE_PORT|g" \
+    -e "s|@DOMAIN@|${DOMAIN:-}|g" -e "s|@TUNNEL_ID@|${TUNNEL_ID:-}|g" \
+    -e "s|@TUNNEL_METRICS_PORT@|${TUNNEL_METRICS_PORT:-}|g" \
+    -e "s|@HERDR_BIN@|$herdr_bin|g" -e "s|@CLOUDFLARED_BIN@|$cloudflared_bin|g" "$1" >"$2"
+  if grep -q '@[A-Z_][A-Z_]*@' "$2"; then
+    rm -f "$2"
+    die "템플릿 자리표시자가 남았습니다: $1"
+  fi
+}
+
+bootout() { # 내리고 사라질 때까지 기다린다
+  loaded "$1" || return 0
+  launchctl bootout "$GUI/$(label "$1")" 2>/dev/null || true
+  local i
+  for i in $(seq 1 45); do
+    loaded "$1" || return 0
+    sleep 1
+  done
+  die "$(label "$1") 가 내려가지 않습니다"
+}
+
+bootstrap() {
+  local i
+  for i in 1 2 3 4 5; do
+    if launchctl bootstrap "$GUI" "$(plist_path "$1")" 2>/dev/null; then return 0; fi
+    loaded "$1" && return 0
+    sleep 2
+  done
+  die "$(label "$1") 를 올리지 못했습니다(launchctl bootstrap)"
+}
+
+# plist 가 바뀌었거나 올라와 있지 않으면 다시 올리고 0, 그대로면 1 을 돌려준다.
+service_apply() { # service_apply <이름> <템플릿이 있는 릴리스>
+  local name="$1" tmpl="$ROOT/releases/$2/deploy/launchd/builder.$1.plist.in" tmp
+  mkdir -p "$AGENTS"
+  tmp="$(mktemp "$ROOT/shared/.plist.XXXXXX")"
+  render "$tmpl" "$tmp"
+  plutil -lint "$tmp" >/dev/null || {
+    rm -f "$tmp"
+    die "plist 형식 오류: $name"
+  }
+  if loaded "$name" && cmp -s "$tmp" "$(plist_path "$name")"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  bootout "$name"
+  mv -f "$tmp" "$(plist_path "$name")"
+  chmod 644 "$(plist_path "$name")"
+  bootstrap "$name"
+  say "$(label "$name") 올림"
+  return 0
+}
+
+busy_check() { # 0 = 한가함, 3 = 작업 중
+  local dir="$1" rc=0
+  "$NODE" "$ROOT/releases/$2/deploy/remote/busy.mjs" "$dir" || rc=$?
+  return $rc
+}
+
+require_idle() { # require_idle <busy.mjs 가 있는 릴리스> <무엇을 하려는지>
+  [ "${FORCE:-0}" = 1 ] && return 0
+  local cur probe rc=0
+  cur="$(current_id)"
+  probe="$ROOT/releases/${cur:-$1}"
+  busy_check "$probe" "$1" || rc=$?
+  [ $rc -eq 0 ] && return 0
+  [ $rc -eq 3 ] && die "진행 중인 작업이 있어 $2 하지 않습니다. 작업을 정리하거나 FORCE=1 로 다시 실행하세요(run 은 paused 가 되고 재개가 필요합니다)."
+  die "작업 상태를 확인하지 못해 $2 하지 않습니다(FORCE=1 로만 무시)."
+}
+
+restart_broker() { # 정상 종료(SIGTERM) 후 launchd KeepAlive 가 다시 올린다
+  local old i
+  old="$(pid_of broker)"
+  if [ -n "$old" ]; then
+    launchctl kill SIGTERM "$GUI/$(label broker)" 2>/dev/null || true
+    for i in $(seq 1 40); do
+      kill -0 "$old" 2>/dev/null || break
+      sleep 1
+    done
+    kill -0 "$old" 2>/dev/null && die "브로커(pid $old)가 끝나지 않습니다"
+  fi
+  launchctl kickstart "$GUI/$(label broker)" >/dev/null 2>&1 || true
+}
+
+wait_health() { # wait_health <릴리스 id>: 그 릴리스의 프로세스가 떠서 /api/health 에 답할 때까지
+  local rel="$1" version pid cmd body i
+  version="$(release_version "$rel")"
+  for i in $(seq 1 60); do
+    pid="$(pid_of broker)"
+    if [ -n "$pid" ]; then
+      cmd="$(ps -o command= -p "$pid" 2>/dev/null || true)"
+      body="$(curl -fsS --max-time 2 "http://127.0.0.1:$WEB_PORT/api/health" 2>/dev/null || true)"
+      case "$cmd" in *"/releases/$rel/"*)
+        case "$body" in *"\"version\":\"$version\""*) return 0 ;; esac
+        ;;
+      esac
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# 서버를 자동으로 띄울 수 있는 명령은 쓰지 않는다. 목록만 읽는다.
+herdr_ready() { [ "$(herdr session list 2>/dev/null | awk -v s="$SESSION" '$1==s{print $2}')" = running ]; }
+
+# 큐 워커 세션에 플러그인을 로컬 소스(현재 릴리스)로 연결한다. link 는 빌드하지 않는다(릴리스는 이미 빌드됨).
+plugin_link() {
+  local i listed real
+  for i in $(seq 1 20); do
+    herdr_ready && break
+    sleep 1
+  done
+  herdr_ready || {
+    say "경고: Herdr 세션 $SESSION 이 응답하지 않아 플러그인을 연결하지 못했습니다"
+    return 0
+  }
+  # Herdr 는 링크를 실제 릴리스 경로로 풀어 저장하므로 전환 때마다 다시 연결한다.
+  # 등록 파일(~/.config/herdr/plugins.json)은 모든 세션이 함께 쓴다. default 세션 목록에도 보이지만
+  # 액션은 actionGuard 가 homepage 세션에서만 받는다. 서버는 재시작하지 않는다.
+  real="$(cd "$ROOT/current" && pwd -P)"
+  listed="$(herdr --session "$SESSION" plugin list --json 2>/dev/null || true)"
+  case "$listed" in
+  *"\"plugin_root\":\"$real\""*) return 0 ;;
+  *"$PLUGIN_ID"*) herdr --session "$SESSION" plugin unlink "$PLUGIN_ID" >/dev/null 2>&1 || true ;;
+  esac
+  if herdr --session "$SESSION" plugin link "$real" --enabled >/dev/null 2>&1; then
+    say "Herdr 플러그인 연결: $real"
+  else
+    say "경고: herdr plugin link 실패(브로커는 launchd 로 계속 돕니다)"
+  fi
+}
+
+prune() {
+  local cur prev r
+  cur="$(current_id)"
+  prev="$(cat "$ROOT/shared/previous-release" 2>/dev/null || true)"
+  ls -1 "$ROOT/releases" | grep -E '^[0-9]{8}-[0-9]{6}-[0-9a-f]+(-dirty)?$' | sort -r |
+    awk -v keep="$KEEP_RELEASES" 'NR>keep' | while read -r r; do
+    [ -n "$r" ] || continue
+    [ "$r" = "$cur" ] && continue
+    [ "$r" = "$prev" ] && continue
+    rm -rf "${ROOT:?}/releases/$r"
+    say "오래된 릴리스 삭제: $r"
+  done
+}
+
+switch_to() { # switch_to <릴리스>: 링크 전환 + 브로커 재시작 + 확인
+  local rel="$1"
+  ln -sfn "releases/$rel" "$ROOT/current"
+  service_apply herdr "$rel" || true # 그대로면 재시작하지 않는다(재시작하면 PM pane 이 사라짐)
+  if ! service_apply broker "$rel"; then restart_broker; fi
+  wait_health "$rel"
+}
+
+cmd_activate() {
+  local rel="${1:?릴리스 id}" prev
+  [ -f "$ROOT/releases/$rel/dist/src/cli.js" ] || die "릴리스가 없습니다: $rel"
+  ensure_dirs
+  install_node
+  prev="$(current_id)"
+  require_idle "$rel" "전환"
+  install_bin "$rel"
+  say "전환: ${prev:-없음} → $rel"
+  if switch_to "$rel"; then
+    if [ -n "$prev" ] && [ "$prev" != "$rel" ]; then echo "$prev" >"$ROOT/shared/previous-release"; fi
+    plugin_link
+    prune
+    say "완료: $rel ($(release_version "$rel")) http://127.0.0.1:$WEB_PORT"
+    return 0
+  fi
+  tail -n 20 "$ROOT/shared/logs/broker.log" 2>/dev/null || true
+  if [ -n "$prev" ] && [ "$prev" != "$rel" ] && [ "${NO_AUTO_ROLLBACK:-0}" != 1 ]; then
+    say "새 릴리스가 뜨지 않아 $prev 로 되돌립니다"
+    install_bin "$prev"
+    switch_to "$prev" || die "되돌린 릴리스도 뜨지 않습니다. shared/logs/broker.log 를 확인하세요"
+    die "새 릴리스 $rel 실패, $prev 로 되돌렸습니다"
+  fi
+  die "릴리스 $rel 이 뜨지 않습니다. shared/logs/broker.log 를 확인하세요"
+}
+
+cmd_rollback() {
+  local target="${1:-}" cur
+  cur="$(current_id)"
+  [ -n "$target" ] || target="$(cat "$ROOT/shared/previous-release" 2>/dev/null || true)"
+  [ -n "$target" ] || die "되돌릴 릴리스가 없습니다(releases 목록: builderctl status)"
+  [ "$target" != "$cur" ] || die "이미 $target 입니다"
+  [ -f "$ROOT/releases/$target/dist/src/cli.js" ] || die "릴리스가 없습니다: $target"
+  require_idle "$target" "롤백"
+  install_bin "$target"
+  say "롤백: $cur → $target"
+  switch_to "$target" || die "$target 이 뜨지 않습니다. shared/logs/broker.log 를 확인하세요"
+  echo "$cur" >"$ROOT/shared/previous-release"
+  plugin_link
+  say "완료: $target"
+}
+
+svc_line() {
+  local name="$1" state=내려감 pid
+  if loaded "$name"; then
+    pid="$(pid_of "$name")"
+    if [ -n "$pid" ]; then state="실행 중(pid $pid)"; else state="올라옴(프로세스 없음)"; fi
+  fi
+  printf '  %-28s %s\n' "$(label "$name")" "$state"
+}
+
+cmd_status() {
+  local cur
+  cur="$(current_id)"
+  echo "배포 폴더: $ROOT"
+  echo "현재 릴리스: ${cur:-없음}   직전: $(cat "$ROOT/shared/previous-release" 2>/dev/null || echo 없음)"
+  echo "보관 릴리스: $(ls -1 "$ROOT/releases" 2>/dev/null | sort -r | tr '\n' ' ')"
+  echo "Node: $([ -x "$NODE" ] && "$NODE" -v || echo 없음)"
+  echo "서비스:"
+  svc_line herdr
+  svc_line broker
+  svc_line tunnel
+  echo "브로커 health: $(curl -fsS --max-time 3 "http://127.0.0.1:$WEB_PORT/api/health" 2>/dev/null || echo 응답 없음)"
+  echo "Herdr 세션 $SESSION: $(herdr_ready && echo 응답함 || echo 응답 없음)"
+  local plugins=""
+  herdr_ready && plugins="$(herdr --session "$SESSION" plugin list 2>/dev/null || true)"
+  case "$plugins" in
+  *"$PLUGIN_ID"*"releases/$cur"*) echo "Herdr 플러그인: 연결됨(현재 릴리스)" ;;
+  *"$PLUGIN_ID"*) echo "Herdr 플러그인: 다른 릴리스에 연결됨" ;;
+  *) echo "Herdr 플러그인: 연결 안 됨" ;;
+  esac
+  echo "공개 게이트(127.0.0.1:$GATE_PORT): $(curl -fsS --max-time 3 "http://127.0.0.1:$GATE_PORT/__gate/health" 2>/dev/null || echo 없음)"
+  echo "공개 인증 방식(PUBLIC_AUTH): ${PUBLIC_AUTH:-미정 — 터널 명령 거부}"
+}
+
+# Claude 로그인은 macOS 키체인에 있어 ssh 세션에서는 보이지 않는다.
+# 서비스와 같은 launchd GUI 도메인에서 한 번 실행해 로그인 여부만 읽는다(계정 정보는 출력하지 않음).
+cmd_claude_check() {
+  local name=probe out="$ROOT/shared/logs/claude-auth.json" plist i
+  plist="$(plist_path "$name")"
+  bootout "$name"
+  rm -f "$out"
+  cat >"$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$(label "$name")</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string>
+    <string>PATH="$PATH" claude auth status &gt; "$out.tmp" 2&gt;&amp;1; mv "$out.tmp" "$out"</string></array>
+  <key>RunAtLoad</key><true/>
+</dict></plist>
+EOF
+  bootstrap "$name"
+  for i in $(seq 1 30); do
+    [ -f "$out" ] && break
+    sleep 1
+  done
+  bootout "$name"
+  rm -f "$plist"
+  [ -f "$out" ] || die "claude auth status 결과를 받지 못했습니다"
+  grep -E '"(loggedIn|authMethod|apiProvider|subscriptionType)"' "$out" || cat "$out" | head -5
+  rm -f "$out"
+}
+
+gate_check() {
+  [ -n "${PUBLIC_AUTH:-}" ] || die "PUBLIC_AUTH 가 정해지지 않았습니다. 앱에는 인증이 없어 게이트 없이 터널을 열지 않습니다(deploy/README.md '공개 전 조건')."
+  local body
+  body="$(curl -fsS --max-time 3 "http://127.0.0.1:$GATE_PORT/__gate/health" 2>/dev/null || true)"
+  case "$body" in
+  *"\"auth\":\"$PUBLIC_AUTH\""*) return 0 ;;
+  esac
+  die "공개 게이트(127.0.0.1:$GATE_PORT)가 '$PUBLIC_AUTH' 방식으로 돌고 있지 않습니다. 터널을 열지 않습니다."
+}
+
+cmd_tunnel_install() { # 자격 파일은 deploy.sh 가 shared/tunnel/<id>.json 으로 먼저 올린다
+  gate_check
+  : "${TUNNEL_ID:?TUNNEL_ID}" "${DOMAIN:?}" "${TUNNEL_METRICS_PORT:?}"
+  local cur cred="$ROOT/shared/tunnel/$TUNNEL_ID.json"
+  cur="$(current_id)"
+  [ -f "$cred" ] || die "터널 자격 파일이 없습니다: $cred"
+  chmod 600 "$cred"
+  if lsof -nP -iTCP:"$TUNNEL_METRICS_PORT" -sTCP:LISTEN >/dev/null 2>&1 && ! loaded tunnel; then
+    die "metrics 포트 $TUNNEL_METRICS_PORT 를 다른 프로세스가 쓰고 있습니다"
+  fi
+  render "$ROOT/releases/$cur/deploy/cloudflared/builder.yml.in" "$ROOT/shared/tunnel/builder.yml"
+  chmod 600 "$ROOT/shared/tunnel/builder.yml"
+  cloudflared tunnel --config "$ROOT/shared/tunnel/builder.yml" ingress validate
+  say "터널 설정 준비됨(아직 켜지 않음): $ROOT/shared/tunnel/builder.yml"
+}
+
+cmd_tunnel_up() {
+  gate_check
+  : "${TUNNEL_ID:?TUNNEL_ID}"
+  [ -f "$ROOT/shared/tunnel/builder.yml" ] || die "먼저 tunnel install 을 실행하세요"
+  service_apply tunnel "$(current_id)" || true
+  say "$(label tunnel) 실행 중"
+}
+
+cmd_tunnel_down() {
+  bootout tunnel
+  rm -f "$(plist_path tunnel)"
+  say "$(label tunnel) 내림"
+}
+
+cmd_stop() {
+  require_idle "$(current_id)" "중지"
+  bootout broker
+  say "브로커 내림(LaunchAgent 는 다음 start 까지 꺼져 있음)"
+}
+
+cmd_start() {
+  local cur
+  cur="$(current_id)"
+  [ -n "$cur" ] || die "릴리스가 없습니다"
+  service_apply herdr "$cur" || true
+  service_apply broker "$cur" || true
+  wait_health "$cur" || die "브로커가 뜨지 않습니다"
+  say "브로커 실행 중"
+}
+
+cmd_restart_herdr() { # PM pane 이 모두 사라진다. 작업이 없을 때만.
+  require_idle "$(current_id)" "Herdr 세션 재시작"
+  bootout herdr
+  bootstrap herdr
+  plugin_link
+}
+
+cmd_uninstall() { # 이 배포의 LaunchAgent 만 내린다. 폴더·상태·프로젝트는 남긴다.
+  require_idle "$(current_id)" "철거"
+  local name
+  for name in tunnel broker herdr; do
+    bootout "$name"
+    rm -f "$(plist_path "$name")"
+  done
+  say "LaunchAgent 제거됨. 폴더는 남아 있습니다: $ROOT"
+}
+
+cmd="${1:-status}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+activate) cmd_activate "$@" ;;
+rollback) cmd_rollback "$@" ;;
+status) cmd_status ;;
+logs) tail -n "${1:-80}" "$ROOT/shared/logs/broker.log" "$ROOT/shared/logs/herdr.log" 2>/dev/null ;;
+cli) "$NODE" "$ROOT/current/dist/src/cli.js" "$@" ;;
+doctor) "$NODE" "$ROOT/current/dist/src/cli.js" doctor ;;
+claude-check) cmd_claude_check ;;
+start) cmd_start ;;
+stop) cmd_stop ;;
+restart-herdr) cmd_restart_herdr ;;
+uninstall) cmd_uninstall ;;
+gate-check) gate_check && echo "게이트 확인됨: $PUBLIC_AUTH" ;;
+tunnel-install) cmd_tunnel_install ;;
+tunnel-up) cmd_tunnel_up ;;
+tunnel-down) cmd_tunnel_down ;;
+*) die "모르는 명령: $cmd" ;;
+esac

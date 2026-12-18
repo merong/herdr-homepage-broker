@@ -18,6 +18,8 @@
     "test:integration": "npm run build && node --test dist/tests/integration.test.js",
     "start": "node dist/src/cli.js broker start",
     "doctor": "node dist/src/cli.js doctor",
+    "deploy": "scripts/deploy.sh release",
+    "deploy:status": "scripts/deploy.sh status",
     "test:herdr": "npm run build && node dist/tests/herdr-live.js",
     "test:plugin": "npm run build && node dist/tests/plugin-live.js",
     "test:web": "npm run build && node --test dist/tests/web.test.js",

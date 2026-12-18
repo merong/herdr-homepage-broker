@@ -1,0 +1,15 @@
+# @DOMAIN@ 터널 커넥터 설정 (samdori). 생성물: builderctl tunnel-install 이 그린다.
+# 놓는 곳: @ROOT@/shared/tunnel/builder.yml (0600). ~/.cloudflared 의 기존 파일은 건드리지 않는다.
+# ingress는 공개 게이트(인증 확인)만 가리킨다. 브로커 포트(@WEB_PORT@)를 직접 가리키게 바꾸지 않는다:
+# 앱에는 인증이 없어서 그렇게 열면 누구나 에이전트를 실행할 수 있다(deploy/README.md "공개 전 조건").
+tunnel: @TUNNEL_ID@
+credentials-file: @ROOT@/shared/tunnel/@TUNNEL_ID@.json
+metrics: 127.0.0.1:@TUNNEL_METRICS_PORT@
+no-autoupdate: true
+ingress:
+  - hostname: @DOMAIN@
+    service: http://127.0.0.1:@GATE_PORT@
+    originRequest:
+      connectTimeout: 10s
+      keepAliveTimeout: 90s
+  - service: http_status:404

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 큐 워커용 전용 Herdr 세션 서버(herdr 세션 homepage, headless). default 세션 서버와 별개이며 그쪽은 건드리지 않는다.
+     생성물: builderctl이 deploy/launchd/builder.herdr.plist.in 으로 그린다. 직접 고치지 않는다.
+     놓는 곳: @HOME@/Library/LaunchAgents/@LABEL_PREFIX@.herdr.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>@LABEL_PREFIX@.herdr</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@ROOT@/bin/run-herdr</string>
+  </array>
+  <key>WorkingDirectory</key><string>@ROOT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+    <key>SHELL</key><string>/bin/zsh</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>ExitTimeOut</key><integer>20</integer>
+  <key>StandardOutPath</key><string>@ROOT@/shared/logs/herdr.log</string>
+  <key>StandardErrorPath</key><string>@ROOT@/shared/logs/herdr.log</string>
+</dict>
+</plist>
