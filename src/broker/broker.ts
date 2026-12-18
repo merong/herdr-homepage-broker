@@ -727,7 +727,15 @@ export class Broker {
           live.terminal_id !== a.herdr.terminal_id ||
           live.workspace_id !== r.herdr.workspace_id
         ) {
-          a.runtime = { status: "unknown", fresh: false, observed_at: now() };
+          // Another terminal under this pane ID means ours is gone: Herdr
+          // numbers panes from 1 again in a recreated session. That agent is
+          // stopped, like a pane that vanished, so a finished project can
+          // take feedback. Our own terminal in another workspace stays
+          // unverified. A run still in flight is paused either way.
+          a.runtime =
+            live.terminal_id !== a.herdr.terminal_id
+              ? { status: "stopped", fresh: true, observed_at: now() }
+              : { status: "unknown", fresh: false, observed_at: now() };
           if (!terminal.has(r.status)) {
             r.resume_required = true;
             r.status = "paused";

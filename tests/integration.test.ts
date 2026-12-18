@@ -598,6 +598,10 @@ test("T24 successful MCP job is polled by broker and linked to the run", async (
   }
 });
 
+// 결정 6 (2026-12-18): another terminal under our pane ID means our agent is
+// gone, so it is stopped like a vanished pane. The run is still paused and
+// the foreign pane is still never closed; cancelling now completes instead of
+// waiting forever on a pane that is not ours.
 test("T12 reused terminal ID pauses run and prevents foreign pane cancellation", async () => {
   const f = await setup();
   try {
@@ -622,14 +626,16 @@ test("T12 reused terminal ID pauses run and prevents foreign pane cancellation",
     });
     await f.b.observe(await f.h.snapshot());
     assert.equal(r.status, "paused");
-    assert.equal(a.runtime.fresh, false);
+    assert.equal(r.reason, "resource_owner_mismatch");
+    assert.deepEqual([a.runtime.status, a.runtime.fresh], ["stopped", true]);
     await f.b.handle(cmd("cancel", p));
     await f.b.tick();
     assert.equal(
       f.h.calls.filter((x) => x[0] === "pane" && x[1] === "close").length,
       0,
     );
-    assert.notEqual(current(f.b.store.state.projects.A).status, "cancelled");
+    assert.equal(f.h.panes.length, 1);
+    assert.equal(current(f.b.store.state.projects.A).status, "cancelled");
   } finally {
     await f.close();
   }

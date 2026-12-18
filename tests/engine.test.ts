@@ -957,3 +957,96 @@ test("V08 web: engines, snapshot fields, submit with an engine and the variant r
     await s.close();
   }
 });
+
+test("V09 a pane ID now held by another terminal counts as a stopped agent, and a run in flight is still paused", async () => {
+  const s = await start(true);
+  try {
+    await s.b.handle(s.f.submit("A"));
+    await s.b.handle(s.f.submit("B"));
+    await s.b.handle(s.f.submit("C"));
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    const state = s.b.store.state;
+    const a = current(state.projects.A),
+      b = current(state.projects.B);
+    assert.equal(a.status, "running");
+    assert.equal(b.status, "running");
+    // A was delivered earlier; B is still working.
+    a.status = "review_pending";
+    a.slot = false;
+    a.tasks.forEach((t) => (t.status = "completed"));
+    a.agents[0].task_id = null;
+    await s.b.save();
+    // The Herdr session was recreated: the same pane IDs, other terminals.
+    const closes = () =>
+      s.h.calls.filter((c) => c[0] === "pane" && c[1] === "close");
+    s.h.panes = s.h.panes.map((p) => ({
+      ...p,
+      terminal_id: "new-" + p.terminal_id,
+    }));
+    await s.b.observe(await s.h.snapshot());
+    assert.deepEqual(
+      [a.agents[0].runtime.status, a.agents[0].runtime.fresh, a.status],
+      ["stopped", true, "review_pending"],
+    );
+    assert.equal(a.resume_required, false);
+    // The run in flight does not go on with someone else's terminal.
+    assert.deepEqual(
+      [b.agents[0].runtime.status, b.status, b.resume_required, b.reason],
+      ["stopped", "paused", true, "resource_owner_mismatch"],
+    );
+    const prompts = s.h.calls.filter((c) => c[1] === "prompt").length;
+    for (let i = 0; i < 2; i++) await s.b.tick();
+    assert.equal(s.h.calls.filter((c) => c[1] === "prompt").length, prompts);
+    await assert.rejects(
+      () => s.b.handle(cmd("resume", state.projects.B)),
+      code("resource_missing"),
+    );
+    // Feedback on the delivered project is accepted and the foreign pane is
+    // left alone.
+    const next = await s.b.handle(
+      cmd("feedback", state.projects.A, {
+        inputs: s.f.inputs,
+        feedback: "제목을 더 크게",
+      }),
+    );
+    assert.equal(next.status, "queued");
+    assert.equal(closes().length, 0);
+    for (const run of [a, b])
+      assert.ok(
+        s.h.panes.some((p) => p.pane_id === run.agents[0].herdr.pane_id),
+      );
+    // Cancelling the paused run finishes without touching that pane either.
+    await s.b.handle(cmd("cancel", s.b.store.state.projects.B));
+    await s.b.tick();
+    assert.equal(current(s.b.store.state.projects.B).status, "cancelled");
+    assert.equal(closes().length, 0);
+    // Our own terminal seen in another workspace is still unverified.
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    const c = current(s.b.store.state.projects.C);
+    assert.equal(c.status, "running");
+    c.status = "review_pending";
+    c.slot = false;
+    c.tasks.forEach((t) => (t.status = "completed"));
+    c.agents[0].task_id = null;
+    await s.b.save();
+    const pane = s.h.panes.find((p) => p.pane_id === c.agents[0].herdr.pane_id);
+    pane.workspace_id = "elsewhere";
+    await s.b.observe(await s.h.snapshot());
+    assert.deepEqual(
+      [c.agents[0].runtime.status, c.agents[0].runtime.fresh],
+      ["unknown", false],
+    );
+    await assert.rejects(
+      () =>
+        s.b.handle(
+          cmd("feedback", s.b.store.state.projects.C, {
+            inputs: s.f.inputs,
+            feedback: "x",
+          }),
+        ),
+      code("stop_required"),
+    );
+  } finally {
+    await s.close();
+  }
+});
