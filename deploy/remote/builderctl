@@ -322,6 +322,9 @@ cmd_status() {
   svc_line broker
   svc_line tunnel
   echo "브로커 health: $(curl -fsS --max-time 3 "http://127.0.0.1:$WEB_PORT/api/health" 2>/dev/null || echo 응답 없음)"
+  # 제작 풀(미리 만들어 둔 pane). 브로커에 묻기만 하고 Herdr 는 건드리지 않는다.
+  echo "제작 풀:"
+  (run_cli pool summary 2>/dev/null || echo "확인 못 함(브로커가 응답하지 않거나 풀이 없는 릴리스)") | sed 's/^/  /'
   echo "Herdr 세션 $SESSION: $(herdr_ready && echo 응답함 || echo 응답 없음)"
   local plugins=""
   herdr_ready && plugins="$(herdr --session "$SESSION" plugin list 2>/dev/null || true)"
