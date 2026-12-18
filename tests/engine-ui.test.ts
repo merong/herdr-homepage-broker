@@ -906,6 +906,57 @@ test("U11 a pane waiting for a person and a pool the broker cannot refresh: the 
     await s.close();
   }
 
+  // Two kinds of sentence in one pool: the first standby start fails, the
+  // other two panes meet the trust prompt. Each is shown as sent, once, with
+  // its panes, and none of the three counts as 대기.
+  const w = await boot({ claude: 3, agy: 0, warm: true });
+  try {
+    poolTiming.retryMs = 60_000; // the failed start is not tried again here
+    w.h.startFails = ["agent_pane_busy"];
+    w.h.trustPrompt = true;
+    await w.fill();
+    const pool = await w.json("/api/pool");
+    const slots = poolSlots(pool);
+    assert.deepEqual(
+      slots.map((x) => [x.slot_id, x.state, slotDisplay(x)]),
+      [
+        ["claude-1", "idle", "needs_input"],
+        ["claude-2", "idle", "needs_input"],
+        ["claude-3", "idle", "needs_input"],
+      ],
+    );
+    const lines = slotReasons(slots);
+    assert.deepEqual(
+      lines.map((x) => x.slots),
+      [["claude-1"], ["claude-2", "claude-3"]],
+    );
+    assert.match(lines[0].text, /^대기 에이전트를 시작하지 못했습니다/);
+    assert.match(lines[1].text, /^폴더 신뢰 확인이 필요합니다/);
+    for (const x of slots) assert.equal(slotReason(x), x.reason);
+    // The broker's code for the failure stays out of the browser's answer.
+    assert.equal(JSON.stringify(pool).includes("agent_pane_busy"), false);
+    assert.deepEqual(poolCounts(slots), {
+      total: 3,
+      idle: 0,
+      assigned: 0,
+      attention: 3,
+      other: 0,
+    });
+    assert.equal(poolSummary(slots), "대기 0 · 사용 중 0 · 확인 필요 3");
+    // The broker's own count of panes ready to take a run agrees.
+    const checks = JSON.stringify(await w.json("/api/checks"));
+    const mine = poolCounts(slots);
+    assert.ok(
+      checks.includes(
+        `"claude":{"configured":3,"total":${mine.total},"idle":${mine.idle},"in_use":${mine.assigned}}`,
+      ),
+      checks,
+    );
+  } finally {
+    Object.assign(poolTiming, { retryMs: 0 });
+    await w.close();
+  }
+
   // A run whose own start meets the prompt is paused with a code the
   // dashboard's table turns into Korean, like the pool's reset failure.
   const u = await boot({ claude: 1, agy: 0, warm: false });
