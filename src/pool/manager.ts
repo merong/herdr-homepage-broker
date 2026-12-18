@@ -542,6 +542,14 @@ export class PoolManager {
       JSON.stringify({ trustedWorkspaces: [poolDir(this.c, slot.slot_id)] }),
     ];
   }
+  // The standby agent's Herdr name. Herdr keeps the name of an agent that
+  // has just left for a moment, and a start under the same name is then
+  // refused (agent_name_taken): the generation, which goes up with every
+  // agent started in the slot, makes each name a new one. Nothing reads
+  // these names back.
+  standbyName(slot: PoolSlot) {
+    return `hp-pool-${slot.slot_id}-${slot.generation}`;
+  }
   // A waiting agent only shows that the CLI starts and is logged in. A run
   // restarts the pane anyway, so a failed standby start never blocks the slot:
   // it stays `idle` with its `error`, is shown as needing a look, and is tried
@@ -555,7 +563,7 @@ export class PoolManager {
         const v = await this.b.herdr.cli([
           "agent",
           "start",
-          `hp-pool-${slot.slot_id}`,
+          this.standbyName(slot),
           "--kind",
           slot.engine,
           "--pane",

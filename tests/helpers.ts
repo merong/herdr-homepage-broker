@@ -127,6 +127,11 @@ export class FakeHerdr extends Herdr {
   booting = new Map<string, number>();
   // Codes the next standby starts ("hp-pool-…") fail with, one per start.
   startFails: string[] = [];
+  // Herdr keeps the name of an agent that has just left for a moment: after
+  // "/exit" the name stays taken for this many snapshots, and a start under
+  // it is refused with agent_name_taken (QA, Herdr 0.9.5: 4 of 10 resets).
+  nameHold = 0;
+  heldNames = new Map<string, number>();
   apis: [string, any][] = [];
   exitWorks = true; // "/exit" returns the pane to its shell
   keepSession = false; // agent start reports the session of the agent before
@@ -206,6 +211,9 @@ export class FakeHerdr extends Herdr {
     };
   }
   async snapshot() {
+    for (const [name, left] of this.heldNames)
+      if (left > 1) this.heldNames.set(name, left - 1);
+      else this.heldNames.delete(name);
     return {
       panes: this.panes,
       agents: this.panes,
@@ -267,6 +275,8 @@ export class FakeHerdr extends Herdr {
         const kind = args[args.indexOf("--kind") + 1];
         if (this.booting.has(pane.pane_id))
           throw new Fault("agent_pane_busy", "pane is busy");
+        if (this.heldNames.has(args[2]))
+          throw new Fault("agent_name_taken", "agent name is taken");
         if (args[2].startsWith("hp-pool-") && this.startFails.length)
           throw new Fault(this.startFails.shift()!, "standby start failed");
         if (this.trustPrompt && kind === "claude") {
@@ -306,6 +316,8 @@ export class FakeHerdr extends Herdr {
         args[3] === "/exit" &&
         this.exitWorks
       ) {
+        if (this.nameHold && pane.name)
+          this.heldNames.set(pane.name, this.nameHold);
         delete pane.agent;
         pane.agent_status = "unknown";
       }

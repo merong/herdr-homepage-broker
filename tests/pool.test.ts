@@ -117,7 +117,8 @@ test("Q01 pool sizes and the parallel limits come from the config and nothing ou
   };
   try {
     const base = await load({});
-    assert.deepEqual(base.pool, { claude: 5, agy: 5, warm: true });
+    // Panes are made ahead; standby agents only when asked for.
+    assert.deepEqual(base.pool, { claude: 5, agy: 5, warm: false });
     assert.deepEqual([base.maxProjects, base.maxPreviews], [2, 2]);
     const set = await load({
       pool: { claude: 0, agy: 8, warm: false },
@@ -129,8 +130,9 @@ test("Q01 pool sizes and the parallel limits come from the config and nothing ou
     assert.deepEqual((await load({ pool: { claude: 3 } })).pool, {
       claude: 3,
       agy: 5,
-      warm: true,
+      warm: false,
     });
+    assert.equal((await load({ pool: { warm: true } })).pool!.warm, true);
     for (const bad of [
       { pool: { claude: 9 } },
       { pool: { agy: -1 } },
@@ -196,8 +198,8 @@ test("Q02 the pool is filled one step at a time: a workspace, a tab per slot in 
     assert.deepEqual(
       standby.map((x) => [x[2], x[x.indexOf("--kind") + 1]]),
       [
-        ["hp-pool-claude-1", "claude"],
-        ["hp-pool-claude-2", "claude"],
+        ["hp-pool-claude-1-0", "claude"],
+        ["hp-pool-claude-2-0", "claude"],
       ],
     );
     assert.deepEqual(standby[0].slice(standby[0].indexOf("--") + 1), [
@@ -559,7 +561,10 @@ test("Q06 a cancelled run gives its slot back: the pane is not closed, it is res
       s.h.tabs.find((t) => t.tab_id === slot.tab_id).label,
       "claude-1",
     );
-    assert.equal(s.pane("claude-1").name, "hp-pool-claude-1");
+    assert.equal(
+      s.pane("claude-1").name,
+      `hp-pool-claude-1-${s.slot("claude-1").generation - 1}`,
+    );
 
     // A slot whose pane ID now belongs to another terminal is never touched.
     await s.b.handle(s.f.submit("B"));
@@ -2446,6 +2451,157 @@ test("Q27 a broker restart does not reset how long a slot has been as it is: cha
     await s.fill();
     assert.equal(s.slot("claude-2").state, "idle");
     assert.equal(times()[1]! > before[1]!, true);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q28 a standby agent never restarts under the name of the one that just left: Herdr holds that name for a moment, and a start refused for its name is tried again like any other", async () => {
+  const names = (s: Awaited<ReturnType<typeof start>>) =>
+    s.h.calls
+      .filter((x) => x[1] === "start" && x[2].startsWith("hp-pool-"))
+      .map((x) => x[2]);
+  const s = await start({ claude: 1, agy: 0, warm: true });
+  try {
+    // Longer than any reset here: the old name is never free in time.
+    s.h.nameHold = 1000;
+    await s.fill();
+    // The slot is reset three times with its standby agent in it.
+    for (let round = 0; round < 3; round++) {
+      s.slot("claude-1").state = "resetting";
+      await s.b.save();
+      await s.fill();
+      assert.deepEqual(
+        [s.slot("claude-1").state, s.slot("claude-1").error],
+        ["idle", undefined],
+      );
+    }
+    assert.deepEqual(names(s), [
+      "hp-pool-claude-1-0",
+      "hp-pool-claude-1-1",
+      "hp-pool-claude-1-2",
+      "hp-pool-claude-1-3",
+    ]);
+    // Every reset left through "/exit" in the same pane: no tab was made.
+    assert.equal(count(s, "tab.create"), 0);
+    assert.equal(s.h.heldNames.size, 3);
+    // A run in between counts as well: its agent is one more generation.
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks(8);
+    assert.equal(s.run("A").agents[0].herdr.started, true);
+    await s.b.handle(cmd("cancel", s.b.store.state.projects.A));
+    await s.ticks(8);
+    await s.fill();
+    assert.equal(s.slot("claude-1").error, undefined);
+    assert.equal(new Set(names(s)).size, names(s).length);
+    assert.equal(names(s).length, 5);
+
+    // Refused for its name all the same (someone else's agent has it): the
+    // slot says so, and the retry of a failed standby start covers it.
+    poolTiming.retryMs = 60_000;
+    s.h.startFails = ["agent_name_taken"];
+    s.slot("claude-1").state = "resetting";
+    await s.b.save();
+    await s.fill();
+    assert.deepEqual(
+      s.b.status().pool.slots.map((x) => [x.state, x.display, x.error]),
+      [["idle", "needs_input", "agent_name_taken"]],
+    );
+    const tried = names(s).length;
+    (s.b.pool as any).notBefore.clear();
+    await s.fill();
+    assert.equal(names(s).length, tried + 1);
+    assert.deepEqual(
+      s.b.status().pool.slots.map((x) => [x.state, x.display, x.error]),
+      [["idle", "idle", null]],
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    poolTiming.retryMs = 0;
+    await s.close();
+  }
+});
+
+test("Q29 without standby agents (the default) a free pane is a shell that waits ready: idle, no reason, counted as waiting, and an agent is started only when a run is seated", async () => {
+  const s = await start({ claude: 2, agy: 0, warm: false }, (c) => {
+    c.web = { enabled: true, port: 0 };
+  });
+  try {
+    await s.fill();
+    const url = s.b.dashboard!.url!;
+    const get = async (route: string) => (await fetch(url + route)).json();
+    // Panes are made ahead, each a shell in its own folder; no agent start.
+    assert.equal(s.h.tabs.length, 2);
+    assert.equal(s.h.calls.filter((x) => x[1] === "start").length, 0);
+    assert.equal(s.pane("claude-1").agent, undefined);
+    const ready = [
+      ["idle", "idle", null, null],
+      ["idle", "idle", null, null],
+    ];
+    const shape = (view: any) =>
+      view.slots.map((x: any) => [x.state, x.display, x.reason, x.error]);
+    assert.deepEqual(shape(s.b.status().pool), ready);
+    const web = await get("/api/pool");
+    assert.deepEqual(
+      web.slots.map((x: any) => [x.state, x.display, x.reason]),
+      [
+        ["idle", "idle", null],
+        ["idle", "idle", null],
+      ],
+    );
+    assert.deepEqual((await get("/api/checks")).pool.engines.claude, {
+      configured: 2,
+      total: 2,
+      idle: 2,
+      in_use: 0,
+    });
+    assert.ok(
+      poolLines(s.b.status().pool).some((l) =>
+        /claude\s+대기 2 · 사용 0 \/ 2/.test(l),
+      ),
+    );
+    // What a standby start left behind under an earlier setting is neither
+    // shown nor counted, and upkeep removes it.
+    s.slot("claude-1").error = "agent_name_taken";
+    const view = s.b.status().pool;
+    assert.deepEqual(
+      [view.slots[0].display, view.slots[0].reason],
+      ["idle", null],
+    );
+    assert.equal(publicPool(view).slots[0].reason, null);
+    assert.ok(
+      poolLines(view).some((l) => /claude\s+대기 2 · 사용 0 \/ 2/.test(l)),
+    );
+    await s.b.pool.maintain(true);
+    assert.equal(s.slot("claude-1").error, undefined);
+    // Nothing is retried or started while the panes wait.
+    await s.ticks(6);
+    await s.b.pool.ensure(2000);
+    assert.equal(s.h.calls.filter((x) => x[1] === "start").length, 0);
+    assert.deepEqual(shape(s.b.status().pool), ready);
+
+    // The agent starts when a run is seated: cd to the project, then start.
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks(8);
+    const slot = s.b.store.state.pool!.slots.find((x) => x.project_id === "A")!;
+    assert.ok(slot);
+    const calls = s.on(slot.pane_id);
+    const at = calls.indexOf("agent start");
+    assert.deepEqual(calls.slice(at - 2, at + 1), [
+      "pane run",
+      "pane.clear",
+      "agent start",
+    ]);
+    assert.equal(s.run("A").agents[0].herdr.started, true);
+    assert.equal((await get("/api/checks")).pool.engines.claude.idle, 1);
+    // Given back, the pane is a shell again and waits ready.
+    await s.b.handle(cmd("cancel", s.b.store.state.projects.A));
+    await s.ticks(8);
+    await s.fill();
+    assert.deepEqual(shape(s.b.status().pool), ready);
+    assert.equal(s.pane(slot.slot_id).agent, undefined);
+    assert.equal(s.h.calls.filter((x) => x[1] === "start").length, 1);
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
   } finally {
     await s.close();
   }
