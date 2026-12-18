@@ -47,8 +47,10 @@ export const pooled = (c: Config, r: Run) =>
 const ENDED = new Set(["failed", "cancelled", "superseded"]);
 const IN_FLIGHT = new Set(["starting", "running", "retrying", "cancelling"]);
 // What an idle agent is told so that it leaves and its pane can be reused.
-// null: no exit command is confirmed for that CLI, so its tab is replaced.
-const EXIT: Record<Engine, string | null> = { claude: "/exit", agy: null };
+// Both CLIs end on "/exit" sent as a prompt and return to the shell (agy
+// checked by the PM in a scratch pane on 2026-12-18; a Ctrl-D keystroke does
+// not end it). When the shell is not seen in time the tab is replaced.
+const EXIT: Record<Engine, string> = { claude: "/exit", agy: "/exit" };
 const SLOT_LABEL = /^(claude|neon)-\d+( · .*)?$/;
 // Test seam: how long an agent gets to leave, and the pause after a failed step.
 export const poolTiming = {

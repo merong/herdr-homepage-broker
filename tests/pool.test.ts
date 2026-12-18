@@ -1468,3 +1468,70 @@ test("Q14 보내기 전 확인: a slot pane that changes hands in the middle of 
     await s.close();
   }
 });
+
+test("Q15 an agy slot is reset like a Claude one: /exit, cd, a new agy with the run's settings; the tab is replaced only when it does not leave", async () => {
+  const s = await start({ claude: 0, agy: 2, warm: true });
+  const undo = agyInstalled();
+  try {
+    await s.fill();
+    assert.deepEqual(
+      s.b.store.state.pool!.slots.map((x) => [x.slot_id, x.state]),
+      [
+        ["neon-1", "idle"],
+        ["neon-2", "idle"],
+      ],
+    );
+    const submit = (id: string) => {
+      const c = s.f.submit(id);
+      c.payload.engine = "agy";
+      return c;
+    };
+    await s.b.handle(submit("G"));
+    await s.ticks();
+    const slot = s.slot("neon-1"),
+      p = s.b.store.state.projects.G;
+    assert.equal(s.run("G").status, "running");
+    assert.equal(slot.project_id, "G");
+    // The same pane throughout: no tab was made or closed for the reset.
+    const calls = s.h.trace.filter((x) => x.pane === slot.pane_id).slice(-5);
+    assert.deepEqual(
+      calls.map((x) => x.name),
+      ["agent prompt", "pane run", "pane.clear", "agent start", "agent prompt"],
+    );
+    assert.equal(calls[0].args[3], "/exit");
+    assert.equal(calls[1].args[3], `cd ${shellQuote(p.directory)} && clear`);
+    assert.equal(s.h.apis.filter((x) => x[0] === "tab.close").length, 0);
+    const argv = calls[3].args.slice(calls[3].args.indexOf("--") + 1);
+    assert.deepEqual(argv.slice(0, 5), [
+      "--model",
+      "gemini-4-neon-high",
+      "--mode",
+      "auto",
+      "--settings",
+    ]);
+    // Trusted in the project folder now, not in the slot's neutral folder.
+    assert.deepEqual(JSON.parse(argv[5]).trustedWorkspaces, [p.directory]);
+    assert.equal(calls[3].args[calls[3].args.indexOf("--kind") + 1], "agy");
+
+    // An agy that does not leave: a new tab takes the slot's place.
+    s.h.exitWorks = false;
+    const old = { ...s.slot("neon-2") };
+    await s.b.handle(submit("H"));
+    await s.ticks();
+    const second = s.slot("neon-2");
+    assert.equal(s.run("H").status, "running");
+    assert.notEqual(second.pane_id, old.pane_id);
+    assert.equal(
+      s.h.tabs.some((t) => t.tab_id === old.tab_id),
+      false,
+    );
+    assert.equal(
+      s.h.trace.some((x) => x.pane === old.pane_id && x.name === "pane run"),
+      false,
+    );
+    assert.equal(checkpoint(s.b.store.state), s.b.store.state);
+  } finally {
+    undo();
+    await s.close();
+  }
+});
