@@ -313,16 +313,22 @@ export async function main(argv = process.argv.slice(2)) {
       pool.slots = view.slots.length;
       pool.stale = view.stale;
       pool.error = view.error;
+      // One warning per reason: the folder trust prompt, and standby agents
+      // that could not be started (their codes are in `pool status`).
       const waiting = view.slots.filter((s: any) => s.reason);
-      pool.warnings = waiting.length
-        ? [
-            {
-              code: "trust_required",
-              slots: waiting.map((s: any) => s.slot_id),
-              detail: waiting[0].reason,
-            },
-          ]
-        : [];
+      pool.warnings = [...new Set(waiting.map((s: any) => s.reason))].map(
+        (detail) => {
+          const slots = waiting.filter((s: any) => s.reason === detail);
+          return {
+            code:
+              slots[0].error === "trust_required"
+                ? "trust_required"
+                : "standby_start_failed",
+            slots: slots.map((s: any) => s.slot_id),
+            detail,
+          };
+        },
+      );
     } catch {
       pool.broker = "not_running";
     }

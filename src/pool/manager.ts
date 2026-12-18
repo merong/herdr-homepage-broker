@@ -62,6 +62,10 @@ const QUIET = new Set(["idle", "done", "none", "stopped"]);
 const LOST_AFTER = 3;
 // A run whose pane could not be reset this many times in a row is paused.
 const RESET_TRIES = 3;
+// A standby agent that could not be started is tried again this many times
+// in a row (one retry interval apart); after that the slot keeps its error
+// until `pool ensure`, a run, or a broker restart makes it start over.
+const WARM_TRIES = 3;
 // Keys of the retry gates that are not slots.
 const WORKSPACE = "workspace";
 const UPKEEP = "upkeep";
@@ -71,6 +75,10 @@ export const poolTiming = {
   pollMs: 300,
   retryMs: 30000,
   checkMs: 1000, // at most one snapshot per second for upkeep
+  // How long a pane gets to show its shell as the foreground process before
+  // an agent is started in it. A tab made a moment ago is still starting its
+  // shell, and Herdr answers `agent start` there with agent_pane_busy.
+  shellWaitMs: 5000,
   // A standby Claude that waits at its folder trust prompt is looked at
   // again this often: only a person can answer that prompt.
   trustMs: 5 * 60_000,
@@ -125,6 +133,8 @@ export class PoolManager {
   private fails = new Map<string, number>();
   // The agent session each slot's pane showed just before its last reset.
   private seen = new Map<string, string>();
+  // Standby starts that failed in a row, by slot.
+  private starts = new Map<string, number>();
   // True while Herdr's snapshot cannot be read: what the pool view shows is
   // then the last known state, not the present one.
   stale = false;
@@ -282,6 +292,7 @@ export class PoolManager {
     this.live.delete(slot.slot_id);
     this.misses.delete(slot.slot_id);
     this.seen.delete(slot.slot_id);
+    this.starts.delete(slot.slot_id);
     this.touch(slot, "lost");
   }
   // Back to standby. No Herdr call here: the pane is cleaned by a later step,
@@ -327,11 +338,19 @@ export class PoolManager {
       )
         agent_status = "none";
       const prior = this.live.get(slot.slot_id);
-      this.live.set(slot.slot_id, {
-        agent_status,
-        changed_at:
-          prior?.agent_status === agent_status ? prior.changed_at : now(),
-      });
+      // The first look after a broker start is not a change: the pane has
+      // been as it is since the time saved with the slot. A real change of a
+      // free slot's agent is saved there too, so that a restart shows the
+      // same "since" as before (a held slot shows its run's agent instead).
+      let changed_at = prior?.changed_at ?? slot.changed_at ?? now();
+      if (prior && prior.agent_status !== agent_status) {
+        changed_at = now();
+        if (!slot.project_id) {
+          slot.changed_at = changed_at;
+          changed = true;
+        }
+      }
+      this.live.set(slot.slot_id, { agent_status, changed_at });
       const session = agent.agent_session?.value;
       if (
         typeof session === "string" &&
@@ -369,6 +388,15 @@ export class PoolManager {
       return await this.b.herdr.shellReady(pane_id);
     } catch {
       return false;
+    }
+  }
+  // Waits, briefly, until the pane's foreground process is its shell. False
+  // when it still is not: the caller goes on and Herdr decides.
+  private async settled(pane_id: string) {
+    for (const until = Date.now() + poolTiming.shellWaitMs; ; ) {
+      if (await this.shell(pane_id)) return true;
+      if (Date.now() >= until) return false;
+      await sleep(poolTiming.pollMs);
     }
   }
   // Whether the agent in this pane waits at Claude's folder trust prompt.
@@ -456,6 +484,11 @@ export class PoolManager {
     if (typeof before === "string") this.seen.set(slot.slot_id, before);
     else this.seen.delete(slot.slot_id);
     let shell = await this.shell(slot.pane_id);
+    // No agent that Herdr knows of and not at its shell: most likely a pane
+    // made a moment ago whose shell is still starting. It gets a moment
+    // before the tab is given up for a new one.
+    if (!shell && this.agent(slot, snapshot).agent == null)
+      shell = await this.settled(slot.pane_id);
     const ask = EXIT[slot.engine];
     if (
       !shell &&
@@ -474,7 +507,12 @@ export class PoolManager {
         shell = await this.shell(slot.pane_id);
       }
     }
-    if (!shell) return this.replace(slot, cwd, label);
+    if (!shell) {
+      await this.replace(slot, cwd, label);
+      // The agent that is started next needs the new tab's shell to be up.
+      await this.settled(slot.pane_id);
+      return;
+    }
     await this.sure(slot);
     await this.b.herdr.cli([
       "pane",
@@ -489,6 +527,8 @@ export class PoolManager {
     await this.b.herdr
       .api("tab.rename", { tab_id: slot.tab_id, label })
       .catch(() => {});
+    // `clear` has returned before an agent is started here.
+    await this.settled(slot.pane_id);
   }
   standbyArgs(slot: PoolSlot) {
     if (slot.engine === "claude") return claudeArgs(undefined, true);
@@ -503,11 +543,15 @@ export class PoolManager {
     ];
   }
   // A waiting agent only shows that the CLI starts and is logged in. A run
-  // restarts the pane anyway, so a failed standby start never blocks the slot.
+  // restarts the pane anyway, so a failed standby start never blocks the slot:
+  // it stays `idle` with its `error`, is shown as needing a look, and is tried
+  // again by step() (WARM_TRIES times in a row).
   private async warm(slot: PoolSlot) {
     await this.sure(slot);
     if (this.c.pool?.warm)
       try {
+        // A new tab's shell may still be starting (agent_pane_busy).
+        await this.settled(slot.pane_id);
         const v = await this.b.herdr.cli([
           "agent",
           "start",
@@ -529,8 +573,11 @@ export class PoolManager {
           for (const s of this.pool?.slots ?? [])
             if (s.error === TRUST) this.notBefore.delete(s.slot_id);
         delete slot.error;
+        this.starts.delete(slot.slot_id);
       } catch (e: any) {
         slot.error = e.code ?? "standby_start_failed";
+        this.starts.set(slot.slot_id, (this.starts.get(slot.slot_id) ?? 0) + 1);
+        this.notBefore.set(slot.slot_id, Date.now() + poolTiming.retryMs);
         if (
           e.code === "agent_not_ready" &&
           (await this.trustAsked(slot.pane_id))
@@ -538,6 +585,7 @@ export class PoolManager {
           // Not made again every 30 s: nothing changes until a person has
           // accepted the folder. Every trust-waiting slot waits together.
           slot.error = TRUST;
+          this.starts.delete(slot.slot_id);
           for (const s of this.pool?.slots ?? [])
             if (s === slot || s.error === TRUST)
               this.notBefore.set(s.slot_id, Date.now() + poolTiming.trustMs);
@@ -763,11 +811,14 @@ export class PoolManager {
       await this.b.save();
       return true;
     }
-    // A standby agent left at the trust prompt is looked at again every
-    // trustMs (at once with `pool ensure`): if a person accepted it in the
-    // pane the agent is simply ready; otherwise the pane is made again, which
-    // starts a new agent that passes once the folder is trusted.
-    // One at a time: the rest wait for what the first one finds.
+    // A standby agent that did not start is tried again. If its agent is up
+    // by now (it was slow, or a person answered its prompt in the pane) the
+    // slot is simply ready; otherwise the pane is reset like a released one
+    // and a new agent is started.
+    // - left at the trust prompt: every trustMs (at once with `pool ensure`),
+    //   one slot at a time, the rest waiting for what the first one finds;
+    // - any other failure: after the retry interval, WARM_TRIES times in a
+    //   row, then the slot keeps its error.
     const asked =
       this.c.pool?.warm &&
       !pool.slots.some((s) => s.state === "resetting" && s.error === TRUST) &&
@@ -775,16 +826,21 @@ export class PoolManager {
         (s) =>
           s.state === "idle" &&
           !s.project_id &&
-          s.error === TRUST &&
+          !!s.error &&
+          (s.error === TRUST ||
+            (this.starts.get(s.slot_id) ?? 0) < WARM_TRIES) &&
           s.seq <= want[s.engine] &&
           due(s) &&
           this.pane(s, snapshot),
       );
     if (asked) {
-      if (QUIET.has(this.status(asked, snapshot))) {
+      if (["idle", "done"].includes(this.status(asked, snapshot))) {
+        if (asked.error === TRUST)
+          for (const s of pool.slots)
+            if (s.error === TRUST) this.notBefore.delete(s.slot_id);
         delete asked.error;
-        for (const s of pool.slots)
-          if (s.error === TRUST) this.notBefore.delete(s.slot_id);
+        this.starts.delete(asked.slot_id);
+        this.notBefore.delete(asked.slot_id);
       } else this.touch(asked, "resetting");
       await this.b.save();
       return true;
@@ -802,8 +858,8 @@ export class PoolManager {
       delete next.error;
       if (next.state === "resetting") await this.standby(next, snapshot);
       else await this.build(next);
-      // A slot left at the trust prompt keeps the wait warm() gave it.
-      if (next.error !== TRUST) this.notBefore.delete(next.slot_id);
+      // A slot whose standby agent did not start keeps the wait warm() gave it.
+      if (!next.error) this.notBefore.delete(next.slot_id);
     } catch (e: any) {
       // Whatever is in that pane now is unknown: start over with a new tab.
       if (next.state === "resetting") {
@@ -845,8 +901,12 @@ export class PoolManager {
   async ensure(limitMs = 120000) {
     // Asked for by a person: slots waiting at the trust prompt are looked at
     // now instead of at their next five-minute turn.
+    // The same for a standby agent that was given up: it gets its tries again.
     for (const s of this.pool?.slots ?? [])
-      if (s.error === TRUST) this.notBefore.delete(s.slot_id);
+      if (s.error && s.state === "idle" && !s.project_id) {
+        this.notBefore.delete(s.slot_id);
+        this.starts.delete(s.slot_id);
+      }
     const until = Date.now() + limitMs;
     let more = true;
     while (more && Date.now() < until) more = await this.maintain(true);
@@ -949,10 +1009,13 @@ export class PoolManager {
       this.gone(slot.slot_id);
       fail("pool_unavailable", "The run's pane is not in this snapshot");
     }
-    slot ??= this.pool!.slots.find(
+    // A free pane whose standby agent came up is taken before one whose did
+    // not (that one can still be used: the run starts its own agent).
+    const free = this.pool!.slots.filter(
       (s) =>
         s.engine === engine && s.state === "idle" && this.pane(s, snapshot),
     );
+    slot ??= free.find((s) => !s.error) ?? free[0];
     if (!slot) {
       slot = this.reclaimable(engine).find(
         (s) => this.pane(s, snapshot) && this.quiet(s, snapshot),
@@ -1003,6 +1066,9 @@ export class PoolManager {
       fail("pool_unavailable", "The pane could not be reset");
     }
     this.fails.delete(r.run_id);
+    // What the standby start left behind is no longer about this pane.
+    delete slot.error;
+    this.starts.delete(slot.slot_id);
     this.link(p, r, slot);
     await this.b.save(p);
     return slot;
@@ -1024,6 +1090,7 @@ export class PoolManager {
   // next start cannot meet it again.
   async harden(p: Project, r: Run, slot: PoolSlot) {
     await this.replace(slot, p.directory, `${slot.slot_id} · ${p.project_id}`);
+    await this.settled(slot.pane_id);
     this.link(p, r, slot);
     await this.b.save(p);
   }
