@@ -21,6 +21,7 @@ import {
   studioDoctor,
   studioPlugin,
   studioTools,
+  studioCache,
   treeHash,
 } from "../src/agents/studio.js";
 import { brokerSocket, config, injectedSkills } from "../src/config.js";
@@ -993,6 +994,47 @@ test("S18 a missing Playwright browser is a warning of its own", async () => {
       "python3 playwright",
     ]);
     assert.equal((await fs.readFile(log, "utf8")).trim().split("\n").length, 1);
+
+    // A complete answer is kept: the two Python starts are not repeated on
+    // every readiness read. An incomplete one is kept only briefly.
+    studioCache.reset();
+    studioCache.okMs = 60_000;
+    studioCache.missingMs = 40;
+    try {
+      await fs.rm(log, { force: true });
+      await stub(answer("echo __homepage_browser=ok"));
+      const [x, y] = await Promise.all([
+        studioTools({ PATH: bin }),
+        studioTools({ PATH: bin }),
+      ]);
+      assert.deepEqual([x.missing, y.missing], [[], []]);
+      for (let i = 0; i < 3; i++) await studioTools({ PATH: bin });
+      assert.equal(
+        (await fs.readFile(log, "utf8")).trim().split("\n").length,
+        2,
+      );
+      // Another browser folder is another question.
+      await studioTools({ PATH: bin, PLAYWRIGHT_BROWSERS_PATH: "/elsewhere" });
+      assert.equal(
+        (await fs.readFile(log, "utf8")).trim().split("\n").length,
+        4,
+      );
+      studioCache.reset();
+      await stub(answer("echo __homepage_browser=missing"));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, [
+        "playwright chromium",
+      ]);
+      // The operator installs the browser: the warning is gone soon after.
+      await stub(answer("echo __homepage_browser=ok"));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, [
+        "playwright chromium",
+      ]);
+      await new Promise((r) => setTimeout(r, 60));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, []);
+    } finally {
+      studioCache.okMs = studioCache.missingMs = 0;
+      studioCache.reset();
+    }
 
     // Readiness: a warning with its own code, never a blocker.
     await stub(answer("echo __homepage_browser=missing"));

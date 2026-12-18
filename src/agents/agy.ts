@@ -78,13 +78,26 @@ export function agySessionSettings(p: Project, r: Run, python: string | null) {
   };
 }
 
+// The model and effort a run was accepted with (its PM record) and the
+// permission mode of the server now. The record wins over the setting: what
+// starts is what the checkpoint, agents.json and the dashboard say.
+export function agyRun(c: Config, r: Run) {
+  const now = agySettings(c),
+    pm = r.agents[0];
+  return {
+    model: pm?.model ?? now.model,
+    effort: pm?.effort ?? now.effort,
+    mode: now.mode,
+  };
+}
+
 export const agyArgs = (
   c: Config,
   p: Project,
   r: Run,
   python: string | null,
 ) => {
-  const { model, mode } = agySettings(c);
+  const { model, mode } = agyRun(c, r);
   return [
     "--model",
     model,
@@ -105,7 +118,7 @@ export async function agyPrompt(
 ) {
   const dir = runDirectory(p, r);
   const guide = path.join(dir, "homepage-orchestration.md");
-  const { model, effort } = agySettings(c);
+  const { model, effort } = agyRun(c, r);
   const cli = agyWord(await brokerCli(c, dir));
   // <preview URL> and <round> stay outside any quoted part.
   const look = `${agyLookWords(python).map(agyWord).join(" ")} <preview URL> ${agyWord(path.join(dir, "reports/look"))}/<round>`;

@@ -157,16 +157,26 @@ if m and v >= [1, 49]:
 print("__homepage_browser=" + ("ok" if ok else "missing"))
 `;
 
-// Advisory only: never installs or blocks. look.py needs Python Playwright
-// and its Chromium; cwebp is optional because images.md falls back to macOS
-// sips.
-export async function studioTools(env = process.env) {
-  const shell = await loginShellTools(env);
-  const python = shell ? shell.python3 : await onPath("python3", env);
-  const cwebp = shell ? shell.cwebp : await onPath("cwebp", env);
-  let playwright = false,
-    browser = true;
-  if (python)
+// The two Python starts below (the second opens the Playwright driver) ran on
+// every readiness read, inside the broker's queue. A complete answer is kept
+// for a few minutes; an incomplete one only briefly, so the warning goes away
+// soon after the operator installs what was missing. Test seam.
+export const studioCache = {
+  okMs: 5 * 60_000,
+  missingMs: 20_000,
+  reset: () => probes.clear(),
+};
+const probes = new Map<
+  string,
+  { at: number; read: Promise<{ playwright: boolean; browser: boolean }> }
+>();
+function playwrightState(python: string, env: NodeJS.ProcessEnv) {
+  const key = `${python}\0${env.PLAYWRIGHT_BROWSERS_PATH ?? ""}`;
+  const hit = probes.get(key);
+  if (hit && Date.now() < hit.at) return hit.read;
+  const read = (async () => {
+    let playwright = false,
+      browser = true;
     try {
       await exec(python, ["-c", "import playwright.sync_api"], {
         cwd: "/",
@@ -175,17 +185,40 @@ export async function studioTools(env = process.env) {
       });
       playwright = true;
     } catch {}
-  if (python && playwright)
-    try {
-      // Only a clear "missing" answer warns; a probe that fails or says
-      // nothing leaves the browser unreported.
-      const { stdout } = await exec(python, ["-c", browserProbe], {
-        cwd: "/",
-        env,
-        timeout: 10000,
-      });
-      browser = !/^__homepage_browser=missing$/m.test(stdout);
-    } catch {}
+    if (playwright)
+      try {
+        // Only a clear "missing" answer warns; a probe that fails or says
+        // nothing leaves the browser unreported.
+        const { stdout } = await exec(python, ["-c", browserProbe], {
+          cwd: "/",
+          env,
+          timeout: 10000,
+        });
+        browser = !/^__homepage_browser=missing$/m.test(stdout);
+      } catch {}
+    return { playwright, browser };
+  })();
+  // Until it answers, callers share this one probe.
+  const entry = { at: Infinity, read };
+  probes.set(key, entry);
+  void read.then((v) => {
+    entry.at =
+      Date.now() +
+      (v.playwright && v.browser ? studioCache.okMs : studioCache.missingMs);
+  });
+  return read;
+}
+
+// Advisory only: never installs or blocks. look.py needs Python Playwright
+// and its Chromium; cwebp is optional because images.md falls back to macOS
+// sips.
+export async function studioTools(env = process.env) {
+  const shell = await loginShellTools(env);
+  const python = shell ? shell.python3 : await onPath("python3", env);
+  const cwebp = shell ? shell.cwebp : await onPath("cwebp", env);
+  const { playwright, browser } = python
+    ? await playwrightState(python, env)
+    : { playwright: false, browser: true };
   const missing = !playwright
     ? ["python3 playwright"]
     : browser

@@ -3,8 +3,8 @@ import { Config, Project, Run, engineOf } from "../contracts/types.js";
 import { quiescent, unknown } from "../domain/engine.js";
 import { readInputs } from "../storage/store.js";
 import { Herdr } from "../herdr/transport.js";
-import { agySettings, injectedSkills } from "../config.js";
-import { agyLook, agyPathWarning, agyTools } from "../agents/agy.js";
+import { injectedSkills } from "../config.js";
+import { agyLook, agyPathWarning, agyRun, agyTools } from "../agents/agy.js";
 import { engineStatus } from "../agents/engines.js";
 import { studioPlugin, studioTools } from "../agents/studio.js";
 import { extensionStatus } from "../agents/extensions.js";
@@ -75,7 +75,8 @@ export async function executionReadiness(
   if (engine === "agy") {
     // An agy run needs agy itself instead of the Claude plugin, the extension
     // skills and Higgsfield, which are not checked for it.
-    const agy = (await engineStatus(config)).agy;
+    const agy = (await engineStatus(config, false, agyRun(config, r).model))
+      .agy;
     if (!agy.available)
       blockers.push({
         code: agy.code ?? "engine_unavailable",
@@ -124,14 +125,24 @@ export async function executionReadiness(
         ? "prd.md와 design.md의 실행 사본이 준비되었습니다."
         : "문서가 없거나 변경되었습니다. 새 문서 버전을 적용하세요.",
     },
-    {
-      code: "plugin_ready",
-      label: "플러그인 준비",
-      ok: !pluginIssues.length,
-      detail: pluginIssues.length
-        ? pluginIssues.join(" ")
-        : "homepage 연결과 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
-    },
+    // An agy run has no Claude plugin: its second check is about agy itself.
+    engine === "agy"
+      ? {
+          code: "engine_ready",
+          label: "agy 준비",
+          ok: !pluginIssues.length,
+          detail: pluginIssues.length
+            ? pluginIssues.join(" ")
+            : "homepage 연결과 agy 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
+        }
+      : {
+          code: "plugin_ready",
+          label: "플러그인 준비",
+          ok: !pluginIssues.length,
+          detail: pluginIssues.length
+            ? pluginIssues.join(" ")
+            : "homepage 연결과 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
+        },
   ];
   return {
     project_id: p.project_id,
@@ -147,8 +158,8 @@ export async function executionReadiness(
     slots_used: state.slots,
     max_slots: config.maxProjects,
     waiting_for_slot: state.slots >= config.maxProjects,
-    model: engine === "agy" ? agySettings(config).model : config.model,
-    effort: engine === "agy" ? agySettings(config).effort : config.effort,
+    model: engine === "agy" ? agyRun(config, r).model : config.model,
+    effort: engine === "agy" ? agyRun(config, r).effort : config.effort,
     note:
       engine === "agy"
         ? "프로젝트 경로·PM 실행 지침·모델은 자동 준비됩니다. agy 로그인과 이미지 생성은 실제 실행 시 확인합니다. 승인 요청이 뜨면 PM 화면에서 직접 처리합니다."
