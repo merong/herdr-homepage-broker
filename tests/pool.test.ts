@@ -40,6 +40,7 @@ poolTiming.exitWaitMs = 60;
 poolTiming.pollMs = 5;
 poolTiming.retryMs = 0;
 poolTiming.checkMs = 0;
+poolTiming.shellWaitMs = 200;
 
 async function start(
   pool = { claude: 2, agy: 0, warm: true },
@@ -2274,6 +2275,177 @@ test("Q25 while Herdr cannot be read the pool view says it is stale, and doctor'
       })!,
       /XDG_CONFIG_HOME/,
     );
+  } finally {
+    await s.close();
+  }
+});
+
+test("Q26 an agent is started only once the pane's shell is up; a standby start that fails is tried again after a pause, three times in a row, and such a slot is not shown or counted as waiting ready", async () => {
+  const standby = (s: Awaited<ReturnType<typeof start>>) =>
+    s.h.calls.filter((x) => x[1] === "start" && x[2].startsWith("hp-pool-"))
+      .length;
+  // A new tab's shell needs a moment: no start is refused as busy.
+  const s = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    s.h.shellDelay = 3;
+    await s.fill();
+    assert.deepEqual(
+      s.b.status().pool.slots.map((x) => [x.display, x.error, x.agent_status]),
+      [
+        ["idle", null, "idle"],
+        ["idle", null, "idle"],
+      ],
+    );
+    assert.equal(standby(s), 2);
+    // The same for a run: its pane is a tab made a moment ago (the agent
+    // before would not leave), and its own start is not refused either.
+    s.h.exitWorks = false;
+    const tabs = count(s, "tab.create");
+    await s.b.handle(s.f.submit("A"));
+    await s.ticks(8);
+    const r = s.run("A");
+    assert.equal(r.reason, undefined);
+    assert.equal(r.agents[0].herdr.started, true);
+    assert.equal(
+      r.operations.some((op) => op.status === "unknown"),
+      false,
+    );
+    assert.equal(count(s, "tab.create"), tabs + 1);
+  } finally {
+    await s.close();
+  }
+
+  const t = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    poolTiming.retryMs = 60_000;
+    t.h.startFails = ["agent_pane_busy"];
+    await t.fill();
+    assert.equal(standby(t), 2);
+    const view = t.b.status().pool;
+    assert.deepEqual(
+      view.slots.map((x) => [x.state, x.display, x.error]),
+      [
+        ["idle", "needs_input", "agent_pane_busy"],
+        ["idle", "idle", null],
+      ],
+    );
+    // Why, in Korean; the code stays with the operator.
+    assert.match(view.slots[0].reason!, /대기 에이전트를 시작하지 못했습니다/);
+    const web = publicPool(view);
+    assert.match(web.slots[0].reason!, /대기 에이전트를 시작하지 못했습니다/);
+    assert.equal(JSON.stringify(web).includes("agent_pane_busy"), false);
+    // Not counted as a pane that waits ready.
+    assert.ok(
+      poolLines(view).some((l) => /claude\s+대기 1 · 사용 0 \/ 2/.test(l)),
+    );
+    assert.ok(poolLines(view).some((l) => l.includes("claude-1")));
+    // A run takes the pane whose standby agent came up.
+    await t.b.handle(t.f.submit("A"));
+    await t.ticks(8);
+    assert.equal(t.slot("claude-2").project_id, "A");
+    // Not tried again before the pause is over.
+    await t.fill();
+    assert.equal(standby(t), 2);
+    (t.b.pool as any).notBefore.clear();
+    await t.fill();
+    assert.equal(standby(t), 3);
+    assert.deepEqual(
+      [t.slot("claude-1").error, t.b.status().pool.slots[0].display],
+      [undefined, "idle"],
+    );
+    assert.equal(t.pane("claude-1").agent, "claude");
+
+    // An agent that was only slow is found ready: nothing is started again.
+    t.h.startFails = ["agent_not_ready"];
+    await t.b.handle(cmd("cancel", t.b.store.state.projects.A));
+    await t.ticks(8);
+    await t.fill();
+    const slow = t.b.store.state.pool!.slots.find((x) => x.error)!;
+    assert.equal(slow.error, "agent_not_ready");
+    const before = [standby(t), count(t, "tab.create")];
+    Object.assign(t.pane(slow.slot_id), {
+      agent: "claude",
+      agent_status: "idle",
+    });
+    (t.b.pool as any).notBefore.clear();
+    await t.fill();
+    assert.equal(slow.slot_id && t.slot(slow.slot_id).error, undefined);
+    assert.deepEqual([standby(t), count(t, "tab.create")], before);
+    assert.equal(checkpoint(t.b.store.state), t.b.store.state);
+  } finally {
+    poolTiming.retryMs = 0;
+    await t.close();
+  }
+
+  // Three times in a row, then the slot keeps its error.
+  const u = await start({ claude: 1, agy: 0, warm: true });
+  try {
+    u.h.startFails = Array(20).fill("agent_pane_busy");
+    await u.fill();
+    assert.equal(standby(u), 3);
+    await u.fill();
+    await u.ticks(6);
+    assert.equal(standby(u), 3);
+    assert.deepEqual(
+      u.b.status().pool.slots.map((x) => [x.state, x.display, x.error]),
+      [["idle", "needs_input", "agent_pane_busy"]],
+    );
+    // `pool ensure` is a person asking: three more.
+    await u.b.pool.ensure(5000);
+    assert.equal(standby(u), 6);
+    // The pane can still be used: a run starts its own agent in it.
+    await u.b.handle(u.f.submit("A"));
+    await u.ticks(8);
+    assert.equal(u.slot("claude-1").project_id, "A");
+    assert.equal(u.slot("claude-1").error, undefined);
+    assert.equal(u.run("A").agents[0].herdr.started, true);
+    assert.equal(u.b.status().pool.slots[0].reason, null);
+    // Given back, its standby agent starts once nothing is in the way.
+    u.h.startFails = [];
+    await u.b.handle(cmd("cancel", u.b.store.state.projects.A));
+    await u.ticks(8);
+    await u.fill();
+    assert.deepEqual(
+      u.b.status().pool.slots.map((x) => [x.state, x.display, x.error]),
+      [["idle", "idle", null]],
+    );
+  } finally {
+    await u.close();
+  }
+});
+
+test("Q27 a broker restart does not reset how long a slot has been as it is: changed_at moves only when the pane or its state does", async () => {
+  const s = await start({ claude: 2, agy: 0, warm: true });
+  try {
+    await s.fill();
+    const times = () => s.b.status().pool.slots.map((x) => x.changed_at);
+    const before = times();
+    assert.equal(before.every(Boolean), true);
+    await new Promise((r) => setTimeout(r, 15));
+    await restart(s);
+    // Before the first look at Herdr, and after it.
+    assert.deepEqual(times(), before);
+    await s.fill();
+    await s.ticks(3);
+    assert.deepEqual(times(), before);
+    assert.deepEqual(
+      s.b.status().pool.slots.map((x) => x.display),
+      ["idle", "idle"],
+    );
+    // A real change still moves it, for that slot only.
+    s.pane("claude-1").agent_status = "blocked";
+    await s.b.pool.maintain(true);
+    const after = times();
+    assert.equal(after[0]! > before[0]!, true);
+    assert.equal(after[1], before[1]);
+    // And so does a pane that had to be made again.
+    await new Promise((r) => setTimeout(r, 15));
+    const tab = s.slot("claude-2").tab_id;
+    s.h.tabs = s.h.tabs.filter((x) => x.tab_id !== tab);
+    s.h.panes = s.h.panes.filter((x) => x.tab_id !== tab);
+    await s.fill();
+    assert.equal(s.slot("claude-2").state, "idle");
+    assert.equal(times()[1]! > before[1]!, true);
   } finally {
     await s.close();
   }

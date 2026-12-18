@@ -32,9 +32,10 @@ export interface SlotView {
   since: string | null; // when it took this run
   changed_at: string | null;
   shot: { path: string; mtime: string } | null; // filled by withShots()
-  // A Korean sentence when a person has to do something for this slot (the
-  // standby Claude waits at its folder trust prompt), else null. The CLI's
-  // names the folder; the web's does not.
+  // A Korean sentence when a person may have to do something for this slot
+  // (the standby Claude waits at its folder trust prompt, or the standby
+  // agent could not be started), else null. The CLI's trust sentence names
+  // the folder; the web's does not.
   reason: string | null;
   // Operator fields: the CLI shows them, the web leaves them out.
   pane_id: string | null;
@@ -71,6 +72,11 @@ export const trustReason = (root?: string) =>
   root
     ? `폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 ${root} 폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.`
     : "폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 제작 풀 폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.";
+// A free slot whose standby agent could not be started (any other code).
+export const STANDBY_REASON =
+  "대기 에이전트를 시작하지 못했습니다. 세 번까지 자동으로 다시 시도하며, 계속 이렇게 보이면 이 칸의 화면을 확인하세요. 제작은 이 칸에서도 시작할 수 있습니다.";
+const slotReason = (error: string | undefined, root?: string) =>
+  !error ? null : error === TRUST_REQUIRED ? trustReason(root) : STANDBY_REASON;
 export interface PoolContext {
   // Whether each engine can run now; unknown counts as available.
   engines?: Partial<
@@ -123,6 +129,9 @@ export function poolView(
     );
     const task = r?.tasks.find((t) => t.status === "running");
     const open = !!r?.questions.some((q) => q.status !== "answered");
+    // A free slot whose standby agent did not come up is not shown (or
+    // counted) as waiting ready: someone may have to look at it.
+    const failed = !p && slot.state === "idle" ? slot.error : undefined;
     const display: SlotDisplay =
       slot.state === "creating" || slot.state === "resetting"
         ? "resetting"
@@ -130,7 +139,7 @@ export function poolView(
           ? "stopped"
           : r && stallOf(r, ctx.stallMinutes ?? DEFAULT_STALL_MINUTES)
             ? "stalled"
-            : agent_status === "blocked" || open
+            : agent_status === "blocked" || open || failed
               ? "needs_input"
               : r && ["starting", "running", "retrying"].includes(r.status)
                 ? "working"
@@ -153,8 +162,7 @@ export function poolView(
         slot.changed_at ??
         null,
       shot: null,
-      reason:
-        slot.error === TRUST_REQUIRED && !p ? trustReason(ctx.root) : null,
+      reason: slotReason(failed, ctx.root),
       pane_id: slot.pane_id || null,
       tab_id: slot.tab_id || null,
       terminal_id: slot.terminal_id || null,
@@ -228,7 +236,7 @@ export function publicPool(view: PoolView) {
       ({ pane_id, tab_id, terminal_id, generation, error, ...slot }) => ({
         ...slot,
         // The sentence without the folder: no path leaves for a browser.
-        reason: slot.reason ? trustReason() : null,
+        reason: slot.reason ? slotReason(error ?? undefined) : null,
       }),
     ),
   };
@@ -262,8 +270,8 @@ export function poolLines(view: PoolView) {
   if (view.stale)
     lines.push("Herdr 상태를 읽지 못해 마지막으로 확인한 상태입니다.");
   if (view.error) lines.push(`풀 유지 오류  ${view.error}`);
-  const trust = view.slots.find((s) => s.reason);
-  if (trust) lines.push(trust.reason!);
+  for (const reason of new Set(view.slots.map((s) => s.reason)))
+    if (reason) lines.push(reason);
   for (const s of view.slots)
     if (s.project_id || s.display !== "idle")
       lines.push(

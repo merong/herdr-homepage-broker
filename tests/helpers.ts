@@ -120,6 +120,13 @@ export class FakeHerdr extends Herdr {
   sessions = false; // agent start reports an agent_session (real Herdr: none)
   // Claude stops at its folder trust prompt: the start comes back not ready.
   trustPrompt = false;
+  // A new tab's shell is not the foreground process until its pane has been
+  // asked this many times (pane.process_info); an agent started before that
+  // is refused with agent_pane_busy, as QA saw on Herdr 0.9.5.
+  shellDelay = 0;
+  booting = new Map<string, number>();
+  // Codes the next standby starts ("hp-pool-…") fail with, one per start.
+  startFails: string[] = [];
   apis: [string, any][] = [];
   exitWorks = true; // "/exit" returns the pane to its shell
   keepSession = false; // agent start reports the session of the agent before
@@ -156,6 +163,7 @@ export class FakeHerdr extends Herdr {
       this.tabs.push(tab);
       this.panes.push(pane);
       this.shells.add(pane.pane_id);
+      if (this.shellDelay) this.booting.set(pane.pane_id, this.shellDelay);
       return { type: "tab_created", tab, root_pane: pane };
     }
     if (method === "tab.close") {
@@ -172,7 +180,10 @@ export class FakeHerdr extends Herdr {
       const pane = this.panes.find((p) => p.pane_id === params.pane_id);
       // Only pool panes model their foreground process.
       if (pane && this.shells.has(pane.pane_id)) {
-        const pid = pane.agent ? 2 : 1;
+        const left = this.booting.get(pane.pane_id) ?? 0;
+        if (left > 1) this.booting.set(pane.pane_id, left - 1);
+        else this.booting.delete(pane.pane_id);
+        const pid = pane.agent ? 2 : left ? 3 : 1;
         return {
           type: "pane_process_info",
           process_info: {
@@ -254,6 +265,10 @@ export class FakeHerdr extends Herdr {
       );
       if (pane && this.shells.has(pane.pane_id)) {
         const kind = args[args.indexOf("--kind") + 1];
+        if (this.booting.has(pane.pane_id))
+          throw new Fault("agent_pane_busy", "pane is busy");
+        if (args[2].startsWith("hp-pool-") && this.startFails.length)
+          throw new Fault(this.startFails.shift()!, "standby start failed");
         if (this.trustPrompt && kind === "claude") {
           Object.assign(pane, {
             agent: kind,
