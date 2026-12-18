@@ -155,6 +155,11 @@
                 ><span class="list-title">목록</span></span
               ></a
             >
+            <a class="list-row" href="#runs"
+              ><span class="list-main"
+                ><span class="list-title">실행·비교</span></span
+              ></a
+            >
             <a class="list-row" href="#stages"
               ><span class="list-main"
                 ><span class="list-title">단계 막대</span></span
@@ -168,6 +173,11 @@
             <a class="list-row" href="#terminal"
               ><span class="list-main"
                 ><span class="list-title">터미널</span></span
+              ></a
+            >
+            <a class="list-row" href="#pool"
+              ><span class="list-main"
+                ><span class="list-title">제작 풀</span></span
               ></a
             >
             <a class="list-row" href="#dialog"
@@ -587,6 +597,45 @@
                 </div>
               </div>
             </div>
+            <div class="section">
+              <div class="section-head">
+                <span>방식 배지</span
+                ><span class="mono"
+                  >.badge.badge-muted.engine-badge[data-engine]</span
+                >
+              </div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <span
+                    class="badge badge-muted engine-badge"
+                    data-engine="claude"
+                    >Claude</span
+                  >
+                  <span class="ds-cap">[data-engine="claude"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge badge-muted engine-badge" data-engine="agy"
+                    >Gemini Neon</span
+                  >
+                  <span class="ds-cap">[data-engine="agy"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="ds-inline"
+                    ><span class="badge" data-tone="ok">검토 대기</span
+                    ><span
+                      class="badge badge-muted engine-badge"
+                      data-engine="agy"
+                      >Gemini Neon</span
+                    ></span
+                  >
+                  <span class="ds-cap">상태 배지 옆</span>
+                </div>
+              </div>
+              <p class="help">
+                제작 방식은 테두리 배지 앞의 네모 표시로 구분합니다. 둥근 상태
+                점과 헷갈리지 않게 모양을 달리했고, 이름을 늘 함께 씁니다.
+              </p>
+            </div>
           </section>
 
           <section id="tabs" class="ds-section" aria-labelledby="tabs-h">
@@ -795,6 +844,76 @@
                   .answer-error</span
                 >
               </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>방식 선택</span
+                ><span class="mono"
+                  >fieldset.engine-pick > label.engine-option</span
+                >
+              </div>
+              <div class="ds-stage ds-stage-col">
+                <fieldset class="engine-pick ds-w-pick">
+                  <legend>제작 방식</legend>
+                  <label
+                    class="engine-option"
+                    data-engine-option="claude"
+                    data-off="false"
+                  >
+                    <input
+                      type="radio"
+                      name="ds-engine"
+                      value="claude"
+                      checked
+                      aria-describedby="ds-engine-claude-reason"
+                    />
+                    <span class="engine-option-text">
+                      <span class="engine-option-name"
+                        >Claude Opus 5.5 + Higgsfield</span
+                      >
+                      <span class="engine-option-hint"
+                        >지금 방식 · 멈춘 곳부터 이어서 진행</span
+                      >
+                      <span
+                        class="engine-option-reason"
+                        id="ds-engine-claude-reason"
+                        hidden
+                      ></span>
+                    </span>
+                  </label>
+                  <label
+                    class="engine-option"
+                    data-engine-option="agy"
+                    data-off="true"
+                  >
+                    <input
+                      type="radio"
+                      name="ds-engine"
+                      value="agy"
+                      disabled
+                      aria-describedby="ds-engine-agy-reason"
+                    />
+                    <span class="engine-option-text">
+                      <span class="engine-option-name">Gemini Neon (agy)</span>
+                      <span class="engine-option-hint" hidden></span>
+                      <span
+                        class="engine-option-reason"
+                        id="ds-engine-agy-reason"
+                        >이 서버에 agy가 설치되어 있지 않습니다.</span
+                      >
+                    </span>
+                  </label>
+                </fieldset>
+                <span class="ds-cap"
+                  >:has(input:checked) · [data-off="true"] +
+                  .engine-option-reason</span
+                >
+              </div>
+              <p class="help">
+                라디오 두 개를 카드 모양으로 놓은 선택입니다. 쓸 수 없는 방식은
+                끄고 이름 아래에 이유를 적습니다. 제작 요청, 다시 만들기, 제작
+                시작·작업 재개 창이 같은 조각을 씁니다.
+              </p>
             </div>
           </section>
 
@@ -1135,18 +1254,30 @@
                         ><span class="dot" data-state="ok"></span>검토
                         대기</span
                       >
-                      <span class="list-meta">11월 9일</span>
+                      <span class="list-meta"
+                        ><span
+                          class="badge badge-muted engine-badge"
+                          data-engine="claude"
+                          >Claude</span
+                        ><span class="list-when">11월 9일</span></span
+                      >
                     </span>
                   </a>
                   <a class="list-row" href="#list" aria-selected="false">
                     <div class="list-thumb"></div>
                     <span class="list-main">
-                      <span class="list-title">flower-studio</span>
+                      <span class="list-title">flower-studio--agy-1</span>
                       <span class="list-sub" data-tone="warn"
                         ><span class="dot" data-state="warn"></span>입력
                         필요</span
                       >
-                      <span class="list-meta">11월 8일</span>
+                      <span class="list-meta"
+                        ><span
+                          class="badge badge-muted engine-badge"
+                          data-engine="agy"
+                          >Gemini Neon</span
+                        ><span class="list-when">11월 8일</span></span
+                      ><span class="list-origin">원본 flower-studio</span>
                     </span>
                   </a>
                 </div>
@@ -1197,6 +1328,213 @@
                   <span class="badge">대기</span>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section id="runs" class="ds-section" aria-labelledby="runs-h">
+            <header class="ds-head">
+              <h2 id="runs-h" class="display">실행·비교</h2>
+              <p class="help">
+                같은 문서(요청)를 방식이나 회차를 바꿔 다시 만든 실행을 한데
+                묶어 보이는 조각입니다. 아래 값은 고정된 예시입니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>같은 요청의 실행</span
+                ><span class="mono"
+                  >.runs > .runs-head + .runs-list > a.runs-row</span
+                >
+              </div>
+              <section class="runs" aria-label="같은 요청의 실행 예시">
+                <div class="runs-head">
+                  <span class="runs-title">같은 요청의 실행 · 2</span>
+                  <span class="runs-request mono">hanbit-bakery</span>
+                  <span class="grow"></span>
+                  <a class="btn btn-sm" href="#runs">비교</a>
+                </div>
+                <ul class="runs-list">
+                  <li>
+                    <a class="runs-row" href="#runs" aria-current="page">
+                      <span
+                        class="badge badge-muted engine-badge"
+                        data-engine="claude"
+                        >Claude</span
+                      >
+                      <span class="runs-id mono">hanbit-bakery</span>
+                      <span class="runs-name">원본 · 지금 보는 실행</span>
+                      <span class="badge" data-tone="ok">검토 대기</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="runs-row" href="#runs">
+                      <span
+                        class="badge badge-muted engine-badge"
+                        data-engine="agy"
+                        >Gemini Neon</span
+                      >
+                      <span class="runs-id mono">hanbit-bakery--agy-1</span>
+                      <span class="runs-name">Gemini Neon 1번</span>
+                      <span class="badge"
+                        ><span class="dot" data-state="running"></span>실행
+                        중</span
+                      >
+                    </a>
+                  </li>
+                </ul>
+              </section>
+              <p class="help">
+                실행이 둘 이상일 때만 상세 화면에 그립니다. 지금 보는 실행은
+                <span class="mono">aria-current="page"</span>로 표시합니다.
+              </p>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>비교 열</span
+                ><span class="mono">.cmp > .cmp-col | .cmp-col.cmp-empty</span>
+              </div>
+              <div class="cmp" role="group" aria-label="실행 비교 예시">
+                <article class="cmp-col">
+                  <header class="cmp-head">
+                    <div class="cmp-head-row">
+                      <span
+                        class="badge badge-muted engine-badge"
+                        data-engine="claude"
+                        >Claude</span
+                      ><span class="cmp-name">원본</span>
+                    </div>
+                    <a class="cmp-id mono" href="#runs">bareun-dental</a>
+                    <span class="cmp-label">Claude Opus 5.5 + Higgsfield</span>
+                  </header>
+                  <dl class="cmp-facts">
+                    <div>
+                      <dt>상태</dt>
+                      <dd>
+                        <span class="badge" data-tone="ok">검토 대기</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>걸린 시간</dt>
+                      <dd><span class="num">41분</span></dd>
+                    </div>
+                    <div>
+                      <dt>작업</dt>
+                      <dd class="num">3/3</dd>
+                    </div>
+                    <div>
+                      <dt>접수</dt>
+                      <dd class="num">11월 9일 14:02</dd>
+                    </div>
+                  </dl>
+                  <figure class="cmp-shot" data-device="desktop">
+                    <figcaption>
+                      <span>PC</span><span class="num"></span>
+                    </figcaption>
+                    <p class="cmp-noshot" data-device="desktop">
+                      아직 스크린샷이 없습니다
+                    </p>
+                  </figure>
+                  <figure class="cmp-shot" data-device="mobile">
+                    <figcaption>
+                      <span>모바일</span><span class="num"></span>
+                    </figcaption>
+                    <p class="cmp-noshot" data-device="mobile">
+                      아직 스크린샷이 없습니다
+                    </p>
+                  </figure>
+                  <footer class="cmp-links">
+                    <span class="cmp-off">미리보기 꺼짐</span>
+                    <a class="btn btn-sm" href="#runs">실행 화면</a>
+                  </footer>
+                </article>
+                <article class="cmp-col">
+                  <header class="cmp-head">
+                    <div class="cmp-head-row">
+                      <span
+                        class="badge badge-muted engine-badge"
+                        data-engine="claude"
+                        >Claude</span
+                      ><span class="cmp-name">Claude 1번</span>
+                    </div>
+                    <a class="cmp-id mono" href="#runs"
+                      >bareun-dental--claude-1</a
+                    >
+                    <span class="cmp-label">Claude Opus 5.5 + Higgsfield</span>
+                  </header>
+                  <dl class="cmp-facts">
+                    <div>
+                      <dt>상태</dt>
+                      <dd>
+                        <span class="badge"
+                          ><span class="dot" data-state="running"></span>실행
+                          중</span
+                        >
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>걸린 시간</dt>
+                      <dd><span class="num">12분</span></dd>
+                    </div>
+                    <div>
+                      <dt>작업</dt>
+                      <dd class="num">1/3</dd>
+                    </div>
+                    <div>
+                      <dt>접수</dt>
+                      <dd class="num">11월 10일 09:30</dd>
+                    </div>
+                  </dl>
+                  <figure class="cmp-shot" data-device="desktop">
+                    <figcaption>
+                      <span>PC</span><span class="num"></span>
+                    </figcaption>
+                    <p class="cmp-noshot" data-device="desktop">
+                      아직 스크린샷이 없습니다
+                    </p>
+                  </figure>
+                  <figure class="cmp-shot" data-device="mobile">
+                    <figcaption>
+                      <span>모바일</span><span class="num"></span>
+                    </figcaption>
+                    <p class="cmp-noshot" data-device="mobile">
+                      아직 스크린샷이 없습니다
+                    </p>
+                  </figure>
+                  <footer class="cmp-links">
+                    <span class="cmp-off">미리보기 꺼짐</span>
+                    <a class="btn btn-sm" href="#runs">실행 화면</a>
+                  </footer>
+                </article>
+                <article class="cmp-col cmp-empty">
+                  <header class="cmp-head">
+                    <div class="cmp-head-row">
+                      <span
+                        class="badge badge-muted engine-badge"
+                        data-engine="agy"
+                        >Gemini Neon</span
+                      ><span class="cmp-name">실행 없음</span>
+                    </div>
+                    <span class="cmp-label">Gemini Neon (agy)</span>
+                  </header>
+                  <div class="cmp-empty-body">
+                    <p>이 요청을 이 방식으로 만든 실행이 아직 없습니다.</p>
+                    <button type="button" class="btn btn-sm" data-icon="plus">
+                      이 방식으로 실행 만들기
+                    </button>
+                    <p class="cmp-empty-note">
+                      같은 문서로 새 실행을 큐에 올립니다. 제작은 새 실행 화면의
+                      제작 시작으로 시작합니다.
+                    </p>
+                  </div>
+                </article>
+              </div>
+              <p class="help">
+                열 하나가 실행 하나입니다. 머리·사실·PC 화면·모바일 화면·링크
+                다섯 줄이 subgrid라 열 사이에서 줄이 맞고, 열이 화면보다 많으면
+                이 상자 안에서 가로로 넘깁니다. 실행이 없는 방식은 점선 열로
+                남깁니다. 스크린샷이 있으면 그 자리에
+                <span class="mono">.shot-img</span> 버튼이 들어갑니다.
+              </p>
             </div>
           </section>
 
@@ -1425,6 +1763,348 @@
                   <span class="ds-cap">[data-dim]</span>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section id="pool" class="ds-section" aria-labelledby="pool-h">
+            <header class="ds-head">
+              <h2 id="pool-h" class="display">제작 풀</h2>
+              <p class="help">
+                방식마다 미리 만들어 둔 pane의 상태를 보이는 조각입니다.
+                이름·프로젝트·터미널 글은 고정된 예시입니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>풀 현황 패널</span
+                ><span class="mono"
+                  >.pool-rows > .pool-row > .pool-slots >
+                  .pool-slot[data-state]</span
+                >
+              </div>
+              <div class="pool-rows">
+                <div class="pool-row">
+                  <div class="pool-row-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pool-row-sum num"
+                      >대기 1 · 사용 중 1 · 확인 필요 1 · 준비 중·끊김 1</span
+                    >
+                  </div>
+                  <div class="pool-row-body">
+                    <ul class="pool-slots">
+                      <li
+                        class="pool-slot"
+                        data-state="assigned"
+                        data-display="working"
+                      >
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-1</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="running"></span>작업
+                            중</span
+                          ></span
+                        >
+                        <span class="pool-project">hanbit-bakery</span>
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="idle"
+                        data-display="idle"
+                      >
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-2</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="ok"></span>대기</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free">셸 대기</span>
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="lost"
+                        data-display="stopped"
+                      >
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-3</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="danger"></span
+                            >종료됨</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free"
+                          >맡은 프로젝트 없음</span
+                        >
+                      </li>
+                      <li
+                        class="pool-slot"
+                        data-state="idle"
+                        data-display="needs_input"
+                      >
+                        <span class="pool-slot-head"
+                          ><span class="pool-name mono">claude-4</span
+                          ><span class="pool-state"
+                            ><span class="dot" data-state="warn"></span>응답
+                            대기·승인 필요</span
+                          ></span
+                        >
+                        <span class="pool-project pool-free"
+                          >에이전트 blocked</span
+                        >
+                      </li>
+                    </ul>
+                    <p class="pool-reason">
+                      <span class="mono">claude-4</span> · 폴더 신뢰 확인이
+                      필요합니다. 이 서버 계정으로 제작 풀 폴더에서 claude 를 한
+                      번 실행해 신뢰를 수락하세요.
+                    </p>
+                  </div>
+                </div>
+                <div class="pool-row">
+                  <div class="pool-row-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="agy"
+                      >Gemini Neon</span
+                    ><span class="pool-row-sum num">pane 없음</span>
+                  </div>
+                  <p class="pool-none">
+                    이 서버에 agy가 설치되어 있지 않습니다.
+                  </p>
+                </div>
+              </div>
+              <p class="help">
+                개요 화면의 요약입니다. 사용 중인 칸은
+                <span class="mono">--accent-tint</span>, 연결이 끊긴 칸은
+                <span class="mono">--danger-fill</span> 바탕입니다. 상태는 늘
+                점과 글자로 함께 적습니다. 사람이 해야 할 일이 있는 칸은
+                테두리를 <span class="mono">--attn-border</span>로 두르고,
+                브로커가 보낸 문장을 칩 아래에 칸 이름과 함께 한 번
+                적습니다(<span class="mono">.pool-reason</span>).
+              </p>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>마지막 값 안내</span><span class="mono">.pool-stale</span>
+              </div>
+              <div class="pool-rows">
+                <p class="pool-stale">
+                  Herdr 상태를 읽지 못해 마지막으로 확인한 값을 보이고 있습니다.
+                </p>
+              </div>
+              <p class="help">
+                브로커가 Herdr 상태를 읽지 못하는 동안 풀 현황 패널의 맨 위와
+                제작 풀 화면의 맨 위에 한 줄로 나옵니다. 칸은 마지막으로 확인한
+                상태 그대로 둡니다.
+              </p>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>풀 칸</span
+                ><span class="mono"
+                  >.pslots > .pslot[data-display | data-off]</span
+                >
+              </div>
+              <ul class="pslots">
+                <li class="pslot" data-display="working">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pslot-name mono">claude-1</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state" data-tone="running"
+                      ><span class="dot" data-state="running"></span>작업
+                      중</span
+                    ><span class="pslot-time num">12분째</span>
+                  </div>
+                  <div class="pslot-view">
+                    <span
+                      class="tthumb"
+                      data-size="pool"
+                      data-live
+                      role="img"
+                      aria-label="claude-1 터미널 예시"
+                    >
+                      <span class="tthumb-screen"
+                        ><span class="tthumb-layer">
+                          <pre
+                            class="tthumb-text ansi"
+                          ><span class="t-dim">$ </span><span class="t-strong">look.py --round 2</span>
+<span class="t-green">✔</span> desktop 1440 × 900 <span class="t-dim">first-screen.png</span>
+<span class="t-green">✔</span> mobile 390 × 844 <span class="t-dim">first-screen-mobile.png</span>
+<span class="t-blue">구조</span>: full-bleed <span class="t-dim">/</span> <span class="t-magenta">서체</span>: Pretendard
+</pre>
+                        </span></span
+                      ><span class="tthumb-shimmer" aria-hidden="true"></span>
+                    </span>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project">hanbit-bakery</span
+                    ><span class="pslot-task">first-screen</span>
+                  </div>
+                </li>
+                <li class="pslot" data-display="needs_input">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pslot-name mono">claude-2</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state" data-tone="warn"
+                      ><span class="dot" data-state="warn"></span>응답 대기·승인
+                      필요</span
+                    ><span class="pslot-time num">3분째</span>
+                  </div>
+                  <div class="pslot-view">
+                    <span
+                      class="tthumb"
+                      data-size="pool"
+                      data-dim
+                      role="img"
+                      aria-label="claude-2 터미널 예시"
+                    >
+                      <span class="tthumb-screen"
+                        ><span class="tthumb-layer">
+                          <pre
+                            class="tthumb-text ansi"
+                          ><span class="t-yellow">?</span> <span class="t-strong">Allow this command to run?</span>
+<span class="t-dim">  npm install --ignore-scripts</span>
+<span class="t-cyan">❯</span> Yes   No
+</pre>
+                        </span></span
+                      >
+                    </span>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project">morning-pilates</span
+                    ><span class="pslot-task">direction</span>
+                  </div>
+                </li>
+                <li class="pslot" data-display="idle">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pslot-name mono">claude-3</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state" data-tone="ok"
+                      ><span class="dot" data-state="ok"></span>대기</span
+                    ><span class="pslot-time num">41분째</span>
+                  </div>
+                  <div class="pslot-view">
+                    <span
+                      class="tthumb"
+                      data-size="pool"
+                      data-dim
+                      role="img"
+                      aria-label="claude-3 터미널 예시"
+                    >
+                      <span class="tthumb-screen"
+                        ><span class="tthumb-empty"
+                          >아직 읽은 화면이 없습니다</span
+                        ></span
+                      >
+                    </span>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project pslot-free"
+                      >맡은 프로젝트 없음</span
+                    ><span class="pslot-task" data-standby="true"
+                      >셸 대기 · 배정되면 에이전트 시작</span
+                    >
+                  </div>
+                </li>
+                <li class="pslot" data-display="needs_input">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="claude"
+                      >Claude</span
+                    ><span class="pslot-name mono">claude-4</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state" data-tone="warn"
+                      ><span class="dot" data-state="warn"></span>응답 대기·승인
+                      필요</span
+                    ><span class="pslot-time num">6분째</span>
+                  </div>
+                  <div class="pslot-view">
+                    <span
+                      class="tthumb"
+                      data-size="pool"
+                      data-dim
+                      role="img"
+                      aria-label="claude-4 터미널 예시"
+                    >
+                      <span class="tthumb-screen"
+                        ><span class="tthumb-layer">
+                          <pre
+                            class="tthumb-text ansi"
+                          ><span class="t-strong">Quick safety check:</span> Is this a project you trust?
+<span class="t-cyan">❯</span> No, exit
+  Yes, I trust this folder
+<span class="t-dim">enter to confirm · esc to cancel</span>
+</pre>
+                        </span></span
+                      >
+                    </span>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project pslot-free"
+                      >맡은 프로젝트 없음</span
+                    ><span class="pslot-task">에이전트 blocked</span>
+                  </div>
+                  <p class="pslot-reason">
+                    폴더 신뢰 확인이 필요합니다. 이 서버 계정으로 제작 풀
+                    폴더에서 claude 를 한 번 실행해 신뢰를 수락하세요.
+                  </p>
+                </li>
+                <li class="pslot" data-off="true">
+                  <div class="pslot-head">
+                    <span
+                      class="badge badge-muted engine-badge"
+                      data-engine="agy"
+                      >Gemini Neon</span
+                    ><span class="pslot-name mono">neon-1</span>
+                  </div>
+                  <div class="pslot-line">
+                    <span class="pslot-state">쓸 수 없음</span>
+                  </div>
+                  <div class="pslot-view">
+                    <p class="pslot-off">
+                      이 서버에 agy가 설치되어 있지 않습니다.
+                    </p>
+                  </div>
+                  <div class="pslot-foot">
+                    <span class="pslot-project pslot-free"
+                      >만들지 않은 pane</span
+                    >
+                  </div>
+                </li>
+              </ul>
+              <p class="help">
+                칸 하나가 pane 하나입니다. 작업 중인 칸만 썸네일을 살려 두고,
+                응답 대기·응답 없음은 칸 테두리를
+                <span class="mono">--attn-border</span>로 두릅니다. 쓸 수 없는
+                방식의 칸은 점선으로 남기고 이유를 적습니다. 실행을 맡지 않은
+                칸은 셸만 있는 채로 기다리고("셸 대기"), 에이전트는 배정될 때
+                시작합니다. 브로커가 그 칸에 문장을 보내면(<span class="mono"
+                  >reason</span
+                >) 칸 맨 아래에 그대로 적습니다(<span class="mono"
+                  >.pslot-reason</span
+                >). 실제 화면에서는 실행의 최근 스크린샷이 썸네일 오른쪽 위에
+                작게 겹치고(<span class="mono">.pslot-shot</span>), 프로젝트를
+                맡은 칸은 통째로 그 실행 화면 링크입니다.
+              </p>
             </div>
           </section>
 

@@ -8,6 +8,9 @@ import { Structure } from "./Structure";
 import { Landing } from "./Landing";
 import { Concept } from "./Concept";
 import { Questions } from "./Questions";
+import { RequestRuns } from "./Runs";
+import { Compare } from "./Compare";
+import { PoolPage, PoolPanel } from "./Pool";
 import { Character } from "./agents/Character";
 import { WorkStudio } from "./studio/WorkStudio";
 import { DesignCast, DesignKit } from "./DesignSystem";
@@ -28,6 +31,10 @@ const components: Record<string, ComponentType<any>> = {
   Landing,
   Concept,
   Questions,
+  RequestRuns,
+  Compare,
+  PoolPanel,
+  PoolPage,
   DesignCast,
   DesignKit,
 };

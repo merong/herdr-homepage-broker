@@ -1765,3 +1765,678 @@ body.request-wide .app-inspector {
 .toast[data-tone="danger"] {
   color: var(--danger-text);
 }
+
+/* ---- 제작 방식(engine) · 같은 요청의 실행 · 비교 · pane 풀 ----
+   Badge and picker are drawn by the shell (app.js, actions.js); the run
+   strip, the compare page and the pool panel are React (Runs.tsx,
+   Compare.tsx, Pool.tsx). */
+.engine-badge {
+  gap: 5px;
+}
+/* A square mark, so it never reads as one of the round status dots. */
+.engine-badge::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--text-3);
+}
+.engine-badge[data-engine="claude"]::before {
+  background: var(--term-yellow);
+}
+.engine-badge[data-engine="agy"]::before {
+  background: var(--term-blue);
+}
+/* The date drops under the badge when both don't fit on the row, so it is
+   never cut to its first word. */
+.list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+}
+.list-meta > .engine-badge {
+  flex: none;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+.list-meta > .list-when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-origin {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The same two radios on the request page, 다시 만들기 and 작업 재개. An
+   option this server can't run is off and says why under its name. */
+.engine-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.engine-pick > legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.engine-option {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--field-bg);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.engine-option:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.engine-option:has(input:disabled) {
+  cursor: default;
+}
+.engine-option[data-off="true"] {
+  background: var(--surface-2);
+}
+.engine-option[data-off="true"] .engine-option-name {
+  color: var(--text-3);
+}
+.engine-option input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.engine-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.engine-option-name {
+  font-weight: 600;
+  color: var(--text-1);
+}
+.engine-option-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.engine-option-reason {
+  font-size: 11.5px;
+  color: var(--attn-text);
+}
+.request-foot > .engine-pick {
+  flex: 1 1 100%;
+}
+/* Static text wrapped by the formatter, not authored line breaks. */
+.variant-help,
+#execution-switch {
+  white-space: normal;
+}
+
+/* Project detail: the runs of the same request. */
+.runs {
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.runs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--separator);
+  font-size: 12px;
+}
+.runs-title {
+  font-weight: 600;
+}
+.runs-request {
+  min-width: 0;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.runs-head .grow {
+  flex: 1 1 auto;
+}
+.runs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.runs-list li + li {
+  border-top: 0.5px solid var(--separator);
+}
+a.runs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-1);
+}
+a.runs-row:hover {
+  background: var(--row-hover);
+  text-decoration: none;
+}
+a.runs-row[aria-current="page"] {
+  background: var(--sel-bg);
+}
+.runs-row:focus-visible {
+  outline-offset: -2px;
+}
+.runs-id {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.runs-name {
+  flex: 1 1 auto;
+  color: var(--text-3);
+}
+
+/* #/compare/<request>: one column per run. The five parts of a column (head,
+   facts, PC screen, mobile screen, links) are rows of one grid, so they line
+   up across the columns; more columns than fit scroll inside the grid. */
+.cmp {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(264px, 82vw), 520px);
+  grid-template-rows: repeat(5, auto);
+  justify-content: start;
+  column-gap: 12px;
+  padding: 2px 2px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.cmp-col {
+  grid-row: span 5;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+  scroll-snap-align: start;
+}
+.cmp-col > * {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+}
+.cmp-col > * + * {
+  border-top: 0.5px solid var(--separator);
+}
+.cmp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cmp-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-name {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cmp-id {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cmp-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.cmp-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.cmp-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+.cmp-facts dt {
+  color: var(--text-3);
+}
+.cmp-facts dd {
+  margin: 0;
+  text-align: right;
+}
+.cmp-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cmp-shot figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.cmp-shot .shot-img {
+  width: 100%;
+}
+.cmp-noshot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  padding: 8px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--text-3);
+  text-align: center;
+}
+.cmp-shot[data-device="mobile"] .shot-img,
+.cmp-noshot[data-device="mobile"] {
+  align-self: center;
+  width: min(170px, 60%);
+  aspect-ratio: 9 / 16;
+}
+.cmp-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cmp-off {
+  margin-right: auto;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.cmp-empty {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+.cmp-empty-body {
+  grid-row: 2 / span 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.cmp-empty-body p {
+  margin: 0;
+}
+.cmp-empty-note {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* 풀 현황: the panes kept ready per engine. */
+.pool-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+}
+.pool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+.pool-row + .pool-row {
+  padding-top: 8px;
+  border-top: 0.5px solid var(--separator);
+}
+.pool-row-head {
+  flex: 0 0 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.pool-row-sum {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.pool-slots {
+  flex: 1 1 280px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pool-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 11.5px;
+}
+.pool-slot[data-state="assigned"] {
+  background: var(--accent-tint);
+}
+.pool-slot[data-state="lost"] {
+  border-color: var(--danger-border);
+  background: var(--danger-fill);
+}
+.pool-slot[data-display="needs_input"],
+.pool-slot[data-display="stalled"] {
+  border-color: var(--attn-border);
+}
+.pool-slot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+.pool-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pool-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.pool-state .dot {
+  width: 6px;
+  height: 6px;
+}
+.pool-project {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pool-free {
+  color: var(--text-3);
+}
+.pool-none {
+  flex: 1 1 280px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+/* The chips and, under them, what a person has to do for one of them. */
+.pool-row-body {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.pool-row-body .pool-slots {
+  flex: none;
+}
+.pool-reason,
+.pool-stale {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--attn-text);
+}
+
+/* #/pool 제작 풀: the page takes the inspector's room (app.js sets
+   request-wide), and under 1100 the project list's too (it is one tap away
+   on 대시보드). */
+@media (max-width: 1099px) {
+  body[data-view="pool"] .app-sidebar {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  body[data-view="pool"] .content-body {
+    padding: 14px 12px 24px;
+    gap: 16px;
+  }
+  body[data-view="pool"] .content-head {
+    padding-inline: 12px;
+  }
+}
+.pool .section-head > :first-child {
+  flex: none;
+}
+.pool .section-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ppage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+.ppage-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ppage-fault {
+  margin: 0;
+  white-space: normal;
+  color: var(--attn-text);
+}
+.ppage-none {
+  padding: 12px;
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+}
+.pslots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(196px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pslot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+}
+.pslot[data-display="needs_input"],
+.pslot[data-display="stalled"] {
+  box-shadow:
+    var(--shadow-1),
+    inset 0 0 0 1px var(--attn-border);
+}
+.pslot[data-off="true"] {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+  color: var(--text-3);
+}
+.pslot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.pslot-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+.pslot-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 17px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.pslot-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pslot-state .dot {
+  flex: none;
+}
+.pslot-state[data-tone="warn"] {
+  color: var(--attn-text);
+}
+.pslot-state[data-tone="danger"] {
+  color: var(--danger-text);
+}
+.pslot-state .dot {
+  width: 7px;
+  height: 7px;
+}
+.pslot-view {
+  position: relative;
+}
+/* Above the stretched project link, so the thumbnail opens the mirror. */
+.pslot-view .tthumb {
+  z-index: 1;
+}
+.tthumb[data-size="pool"] .tthumb-empty {
+  font-size: 11px;
+}
+/* The run's newest look screenshot over the terminal's top right corner; the
+   latest output sits at the bottom of the thumbnail. */
+.pslot-shot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 40%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--term-line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  pointer-events: none;
+}
+.pslot-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.pslot-off {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+  overflow: hidden;
+}
+.pslot-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+.pslot-project {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The whole cell goes to the run it holds. */
+a.pslot-project::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+a.pslot-project:focus-visible {
+  outline: none;
+}
+a.pslot-project:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.pslot:has(a.pslot-project:hover) {
+  box-shadow: var(--shadow-2);
+}
+.pslot-free {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.pslot-task {
+  min-height: 17px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* "셸 대기 · 배정되면 에이전트 시작" is a sentence, not an ID: it wraps. */
+.pslot-task[data-standby] {
+  white-space: normal;
+}
+.pslot-time {
+  flex: none;
+}
+/* The broker's sentence for a pane a person has to look at. */
+.pslot-reason {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--attn-text);
+}

@@ -10,7 +10,6 @@ interface Agent {
 }
 interface Terminal {
   agent_id: string | null;
-  pane_id: string | null;
   available: boolean;
   reason?: string;
   text?: string;
@@ -49,10 +48,14 @@ function runtimeText(a?: Agent) {
 // Read-only mirror of a Herdr pane, opened from a terminal thumbnail. Polls
 // only while mounted and the page is visible; the server coalesces reads per
 // pane, so the mirror and the thumbnails cost one CLI call.
+// `url` and `label` point it at another pane route of the same answer format
+// (a pool pane: /api/pool/<slot>/terminal).
 export function TerminalMirror(props: {
   projectId: string;
   interval: number;
   agents: Agent[];
+  url?: string;
+  label?: string;
 }) {
   const panes = props.agents.filter((a) => a.pane_id);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -60,10 +63,12 @@ export function TerminalMirror(props: {
     panes.find((a) => a.agent_id === chosen) ??
     panes.find((a) => a.role === "pm") ??
     panes[0];
-  const url = projectApi(
-    props.projectId,
-    `terminal${chosen ? `?agent=${encodeURIComponent(chosen)}` : ""}`,
-  );
+  const url =
+    props.url ??
+    projectApi(
+      props.projectId,
+      `terminal${chosen ? `?agent=${encodeURIComponent(chosen)}` : ""}`,
+    );
   const { data, error } = useJson<Terminal>(url, {
     interval: props.interval,
     maxAge: 800,
@@ -82,9 +87,11 @@ export function TerminalMirror(props: {
     if (el)
       pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
   };
-  const label = agent
-    ? `${roleNames[agent.role] ?? agent.role} · ${agent.pane_id}`
-    : "pane 없음";
+  const label =
+    props.label ??
+    (agent
+      ? `${roleNames[agent.role] ?? agent.role} · ${agent.pane_id}`
+      : "pane 없음");
   return (
     <div className="term">
       <div className="term-head">

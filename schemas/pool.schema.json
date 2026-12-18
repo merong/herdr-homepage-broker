@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pane pool view",
+  "type": "object",
+  "required": [
+    "max_parallel",
+    "running",
+    "queue",
+    "engines",
+    "slots",
+    "stale"
+  ],
+  "properties": {
+    "workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stale": {
+      "type": "boolean"
+    },
+    "max_parallel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "running": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "queue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "waiting",
+        "by_engine"
+      ],
+      "properties": {
+        "waiting": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "claude",
+            "agy"
+          ],
+          "properties": {
+            "claude": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "agy": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claude",
+        "agy"
+      ],
+      "properties": {
+        "claude": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "reason",
+            "size",
+            "configured"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "configured": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            }
+          }
+        },
+        "agy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "reason",
+            "size",
+            "configured"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "configured": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            }
+          }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "slot_id",
+          "engine",
+          "seq",
+          "state",
+          "display",
+          "agent_status",
+          "project_id",
+          "run_id",
+          "run_status",
+          "task",
+          "since",
+          "changed_at",
+          "shot",
+          "reason"
+        ],
+        "properties": {
+          "slot_id": {
+            "type": "string",
+            "pattern": "^(claude|neon)-[1-9]$"
+          },
+          "engine": {
+            "enum": [
+              "claude",
+              "agy"
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "enum": [
+              "creating",
+              "idle",
+              "assigned",
+              "resetting",
+              "lost"
+            ]
+          },
+          "display": {
+            "enum": [
+              "idle",
+              "resetting",
+              "working",
+              "needs_input",
+              "stalled",
+              "stopped"
+            ]
+          },
+          "agent_status": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "task_id",
+                  "title"
+                ],
+                "properties": {
+                  "task_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "mtime"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "mtime": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

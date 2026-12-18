@@ -17,7 +17,7 @@ Herdr가 없다면 [공식 설치 안내](https://herdr.dev/)를 따릅니다. `
 ## GitHub 릴리스 설치
 
 ```sh
-herdr --session homepage plugin install merong/herdr-homepage-broker --ref v0.13.0 --yes
+herdr --session homepage plugin install merong/herdr-homepage-broker --ref v0.14.0 --yes
 ```
 
 설치가 의존성 설치와 TypeScript·정적 UI 빌드, 품질 확장 스킬 내려받기(`extensions sync --best-effort`)를 실행합니다. `dist`와 `node_modules`는 Git에 포함하지 않습니다. `--ref`를 고정하면 재현 가능한 버전을 설치할 수 있습니다.
@@ -39,7 +39,9 @@ herdr --session homepage plugin action invoke web-status --plugin herdr-homepage
 
 기본 사용에는 설정 파일을 만들 필요가 없습니다. CLI 또는 웹의 프로젝트 초기화에서 `homepage-runtime.json`을 생성하고 세션, 역할, 모델, 스킬, MCP 사용 방식을 준비합니다. 기존 프로젝트도 브로커 시작 시 자동으로 준비합니다. 초기화나 업데이트만으로 제작을 시작하지 않으며 프로젝트별 시작·재개 버튼을 사용합니다.
 
-- 세션: `homepage`, 동시 프로젝트: 최대 2개.
+- 세션: `homepage`, 동시 프로젝트: 기본 2개(`maxProjects` 1~16).
+- pane 풀: homepage 세션의 workspace `homepage:pool` 에 방식마다 기본 5개(`pool`). 실행이 허용된 브로커가 세션에 연결되면 자동으로 만들어집니다. 원하지 않으면 `"pool": {"claude":0,"agy":0}`.
+- 제작 방식: Claude(기본)와 Gemini Neon(agy). agy 는 서버에 agy 가 설치·로그인돼 있고 Herdr 가 `--kind agy` 를 지원할 때만 고를 수 있습니다.
 - 에이전트: Herdr PM 1명, `claude-opus-5-5`, high. PM이 디자인·카피·이미지·구현을 직접 진행하며 서브에이전트는 이미지 병렬 생성에만 씁니다.
 - 스킬: 설치 checkout의 `claude-plugin/homepage-studio`에 `homepage-studio` 스킬, 시각 판단 스킬 `design-taste`(taste-skill 발췌본)·`high-end-visual-design`(taste-skill 원본)·`frontend-design`, 스크린샷 스크립트 `look.py`를 포함합니다. 신규 PM에 `--plugin-dir`로 로드합니다. 설치된 Higgsfield 스킬은 필요한 references만 참조하며, 명시적인 `skills` 경로는 추가로 주입합니다. 레거시 run은 기존 Higgsfield 스킬 자동 검색 방식을 유지합니다.
 - MCP: Claude.ai에 연결된 Higgsfield의 기존 인증을 사용합니다. 별도 broker stdio 매핑은 필요하지 않습니다. 선택적으로 `mcp` 설정을 제공하면 기존 broker stdio 방식으로 동작합니다.
@@ -67,13 +69,15 @@ Herdr 0.9.3에는 `plugin update`가 없습니다. 원하는 Git 태그로 `plug
 
 ```sh
 herdr --session homepage plugin action invoke stop --plugin herdr-homepage-broker
-herdr --session homepage plugin install merong/herdr-homepage-broker --ref v0.13.0 --yes
+herdr --session homepage plugin install merong/herdr-homepage-broker --ref v0.14.0 --yes
 herdr --session homepage plugin action invoke start --plugin herdr-homepage-broker
 ```
 
-`v0.13.0`을 설치할 릴리스 태그로 바꿉니다. 로컬 link에서 Git 설치로 바꿀 때만 기존 link를 `herdr --session homepage plugin unlink herdr-homepage-broker`로 해제합니다. 이 명령은 소스 디렉터리나 프로젝트 상태를 삭제하지 않습니다. 구버전에 stop 액션이 없다면 그 버전의 foreground 브로커를 Ctrl+C로 종료하거나, 확인된 owner PID·시작 시각을 대조해 중지합니다.
+`v0.14.0`을 설치할 릴리스 태그로 바꿉니다. 로컬 link에서 Git 설치로 바꿀 때만 기존 link를 `herdr --session homepage plugin unlink herdr-homepage-broker`로 해제합니다. 이 명령은 소스 디렉터리나 프로젝트 상태를 삭제하지 않습니다. 구버전에 stop 액션이 없다면 그 버전의 foreground 브로커를 Ctrl+C로 종료하거나, 확인된 owner PID·시작 시각을 대조해 중지합니다.
 
 이미 실행 중인 Claude PM에는 새 플러그인을 강제로 주입하거나 재시작하지 않습니다. 새 프로젝트 또는 피드백으로 생성한 새 run의 PM부터 0.9.0 워크플로를 사용합니다. 기존 run의 pane·진행 기록은 유지합니다. 0.8.0에서 시작해 아직 진행 중인 run은 재개하지 말고 업데이트 전에 마무리하거나, 업데이트 후 취소하고 새 run으로 다시 시작합니다. 0.8.0 지침이 가리키던 helper와 스킬 파일이 0.9.0 플러그인에는 없습니다.
+
+0.14.0 으로 올릴 때: 브로커가 실행 허용 상태로 다시 뜨면 homepage 세션에 pane 풀(`homepage:pool`)을 만들기 시작합니다. 미루려면 올리기 전에 설정에 `"pool": {"claude":0,"agy":0}` 을 넣습니다. 0.13 에서 일시정지된 채 남은 실행은 `node dist/src/cli.js migrate pool --dry-run --all` 로 바뀔 내용을 본 뒤 `--dry-run` 을 빼고 적용하고, 그다음 웹에서 **작업 재개**를 누릅니다([사용법](usage.md)의 "예전 실행을 풀에 맞추기"). 예전 workspace 가 그대로 살아 있는 실행은 재설정 없이 그 workspace 에서 이어집니다.
 
 Herdr 프로그램 자체의 업데이트는 별도 `herdr update` 명령입니다. 플러그인 릴리스 설치를 위해 Herdr 전체 세션을 강제 종료하지 않습니다.
 

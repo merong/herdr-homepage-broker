@@ -568,6 +568,37 @@ test("T10 real execFile forwards argv literally and isolates Herdr environment",
   }
 });
 
+test("T10b `herdr pane run` confirms with an empty output; any other command that prints nothing stays unknown", async () => {
+  const f = await fixture();
+  try {
+    // Herdr 0.9.5: exit code 0, nothing on stdout or stderr.
+    const bin = path.join(f.root, "fake-herdr");
+    await fs.writeFile(bin, `#!${process.execPath}\n`, { mode: 0o700 });
+    f.config.herdrBin = bin;
+    const h = new Herdr(f.config);
+    assert.equal(await h.cli(["pane", "run", "w1:p1", "cd /x && clear"]), null);
+    for (const args of [
+      ["pane", "close", "w1:p1"],
+      ["agent", "prompt", "w1:p1", "/exit"],
+      ["workspace", "create", "--label", "x"],
+    ])
+      await assert.rejects(
+        () => h.cli(args),
+        (e: any) => e.code === "dispatch_unknown",
+      );
+    // A run that failed is still a failure.
+    await fs.writeFile(bin, `#!${process.execPath}\nprocess.exit(1);\n`, {
+      mode: 0o700,
+    });
+    await assert.rejects(
+      () => h.cli(["pane", "run", "w1:p1", "true"]),
+      (e: any) => e.code === "dispatch_unknown",
+    );
+  } finally {
+    await fs.rm(f.root, { recursive: true });
+  }
+});
+
 test("T24 successful MCP job is polled by broker and linked to the run", async () => {
   const f = await setup();
   try {
@@ -598,6 +629,10 @@ test("T24 successful MCP job is polled by broker and linked to the run", async (
   }
 });
 
+// 결정 6 (2026-12-18): another terminal under our pane ID means our agent is
+// gone, so it is stopped like a vanished pane. The run is still paused and
+// the foreign pane is still never closed; cancelling now completes instead of
+// waiting forever on a pane that is not ours.
 test("T12 reused terminal ID pauses run and prevents foreign pane cancellation", async () => {
   const f = await setup();
   try {
@@ -622,14 +657,16 @@ test("T12 reused terminal ID pauses run and prevents foreign pane cancellation",
     });
     await f.b.observe(await f.h.snapshot());
     assert.equal(r.status, "paused");
-    assert.equal(a.runtime.fresh, false);
+    assert.equal(r.reason, "resource_owner_mismatch");
+    assert.deepEqual([a.runtime.status, a.runtime.fresh], ["stopped", true]);
     await f.b.handle(cmd("cancel", p));
     await f.b.tick();
     assert.equal(
       f.h.calls.filter((x) => x[0] === "pane" && x[1] === "close").length,
       0,
     );
-    assert.notEqual(current(f.b.store.state.projects.A).status, "cancelled");
+    assert.equal(f.h.panes.length, 1);
+    assert.equal(current(f.b.store.state.projects.A).status, "cancelled");
   } finally {
     await f.close();
   }

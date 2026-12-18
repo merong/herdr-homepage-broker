@@ -36,6 +36,8 @@
           data-view="structure"
           aria-selected="false"
           >구조</a
+        ><a class="segment" href="#/pool" data-view="pool" aria-selected="false"
+          >제작 풀</a
         >
       </nav>
       <span class="toolbar-spacer"></span>
@@ -271,6 +273,13 @@
             </p>
           </div>
           <div id="request-foot" class="request-foot" hidden>
+            <fieldset
+              id="request-engine"
+              class="engine-pick"
+              data-engine-pick="request"
+            >
+              <legend>제작 방식</legend>
+            </fieldset>
             <button id="request-init" class="btn">프로젝트 초기화만</button
             ><button id="request-send" class="btn btn-primary">
               초기화 후 homepage로 전송
@@ -320,12 +329,64 @@
           aria-live="polite"
         ></div>
         <p id="execution-note" class="help"></p>
+        <fieldset
+          id="execution-engine"
+          class="engine-pick"
+          data-engine-pick="resume"
+          hidden
+        >
+          <legend>재개할 방식</legend>
+        </fieldset>
+        <div
+          id="execution-switch"
+          class="note"
+          data-tone="warn"
+          role="status"
+          hidden
+        >
+          이 방식으로 처음부터 새 실행을 만듭니다. 지금 실행은 일시정지로
+          남습니다. 새 실행은 큐 대기 상태로 만들어지고, 제작은 그 화면의 제작
+          시작에서 준비를 확인한 뒤에 시작합니다.
+        </div>
         <div id="execution-result" class="note" role="status" hidden></div>
       </div>
       <div class="dialog-foot">
         <button id="execution-refresh" class="btn">준비 상태 다시 확인</button
         ><button id="execution-send" class="btn btn-primary" disabled>
           실행 요청
+        </button>
+      </div>
+    </dialog>
+    <dialog id="variant-dialog" aria-labelledby="variant-title">
+      <div class="dialog-head">
+        <h2 id="variant-title" class="title">다시 만들기</h2>
+        <button
+          class="icon-btn"
+          data-icon="close"
+          data-close="variant-dialog"
+          aria-label="다시 만들기 닫기"
+        ></button>
+      </div>
+      <div class="dialog-body">
+        <p id="variant-target" class="help mono"></p>
+        <p class="help variant-help">
+          같은 요구사항·디자인 문서로 새 실행을 만들어 큐에 올립니다. 지금
+          실행의 파일과 상태는 바뀌지 않습니다. 제작은 새 실행 화면의 제작
+          시작에서 준비를 확인한 뒤에만 시작합니다.
+        </p>
+        <fieldset
+          id="variant-engine"
+          class="engine-pick"
+          data-engine-pick="variant"
+        >
+          <legend>제작 방식</legend>
+        </fieldset>
+        <div id="variant-result" class="note" role="status" hidden></div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" data-close="variant-dialog">취소</button
+        ><button id="variant-send" class="btn btn-primary" disabled>
+          새 실행 만들기
         </button>
       </div>
     </dialog>

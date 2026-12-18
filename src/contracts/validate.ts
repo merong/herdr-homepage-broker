@@ -1,5 +1,15 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { Command, Checkpoint, fail, workRoles } from "./types.js";
+import {
+  Command,
+  Checkpoint,
+  agyEffort,
+  agyModels,
+  engines,
+  fail,
+  poolStates,
+  slotId,
+  workRoles,
+} from "./types.js";
 export const ajv = new Ajv2020({ allErrors: true, strict: false });
 export const commandSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -26,6 +36,10 @@ export const commandSchema = {
         "media-request",
         "media-status",
         "reconcile",
+        "variant",
+        "pool-ensure",
+        "pool-screen",
+        "migrate-pool",
       ],
     },
     project_id: { type: "string", pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" },
@@ -63,8 +77,31 @@ const payload = (required: string[], properties: Record<string, unknown>) => ({
   properties,
 });
 export const payloadSchemas: Record<string, any> = {
-  submit: payload(["directory", "inputs"], { directory: string, inputs }),
+  submit: payload(["directory", "inputs"], {
+    directory: string,
+    inputs,
+    engine: { enum: engines },
+  }),
+  // A new project from an existing project's request; project_id is the source.
+  variant: payload(["engine"], { engine: { enum: engines } }),
   status: payload([], {}),
+  // Pane pool: fill it now, read one slot's screen, and make runs from
+  // before the pool fit it. None of them names a project in the envelope.
+  "pool-ensure": payload([], {}),
+  "pool-screen": payload(["slot_id"], {
+    slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
+  }),
+  "migrate-pool": payload([], {
+    dry_run: { type: "boolean" },
+    all: { type: "boolean" },
+    projects: {
+      type: "array",
+      minItems: 1,
+      maxItems: 64,
+      uniqueItems: true,
+      items: { type: "string", pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" },
+    },
+  }),
   answer: payload(["request_id", "response"], {
     request_id: string,
     response: {},
@@ -138,12 +175,16 @@ export const fullCommandSchema = {
   allOf: Object.entries(payloadSchemas).map(([type, schema]) => ({
     if: { properties: { type: { const: type } } },
     then: {
-      required:
-        type === "status"
-          ? []
-          : ["submit", "execution-status"].includes(type)
-            ? ["project_id"]
-            : ["project_id", "run_id"],
+      required: [
+        "status",
+        "pool-ensure",
+        "pool-screen",
+        "migrate-pool",
+      ].includes(type)
+        ? []
+        : ["submit", "execution-status", "variant"].includes(type)
+          ? ["project_id"]
+          : ["project_id", "run_id"],
       properties: { payload: schema },
     },
   })),
@@ -160,7 +201,8 @@ export function command(value: unknown): Command {
     fail("invalid_command", "Reserved identifier");
   return c;
 }
-export function checkpoint(value: any): Checkpoint {
+// maxProjects comes from the config (1..16); 2 is its default.
+export function checkpoint(value: any, maxProjects = 2): Checkpoint {
   if (
     value?.schema_version !== 1 ||
     !Number.isSafeInteger(value.revision) ||
@@ -193,6 +235,16 @@ export function checkpoint(value: any): Checkpoint {
       !p.runs.some((r: any) => r.run_id === p.current_run_id)
     )
       fail("invalid_checkpoint", "Invalid project record");
+    if (
+      p.variant !== undefined &&
+      (typeof p.variant?.request_id !== "string" ||
+        !p.variant.request_id ||
+        !Number.isSafeInteger(p.variant.seq) ||
+        p.variant.seq < 1 ||
+        typeof p.variant.source?.project_id !== "string" ||
+        typeof p.variant.source?.run_id !== "string")
+    )
+      fail("invalid_checkpoint", "Invalid variant record");
     for (const r of p.runs) {
       if (
         !statuses.includes(r.status) ||
@@ -214,6 +266,13 @@ export function checkpoint(value: any): Checkpoint {
               typeof r.orchestration.requested_at !== "string")))
       )
         fail("invalid_checkpoint", "Invalid orchestration authority");
+      // An agy run is one PM in the claude-native shape; nothing else may
+      // carry an engine other than claude.
+      if (
+        (r.engine !== undefined && !engines.includes(r.engine)) ||
+        (r.engine === "agy" && r.orchestration?.mode !== "claude-native")
+      )
+        fail("invalid_checkpoint", "Invalid run engine");
       if (
         r.herdr?.session_name !== "homepage" ||
         !Array.isArray(r.agents) ||
@@ -234,8 +293,11 @@ export function checkpoint(value: any): Checkpoint {
         r.agents.some(
           (a: any) =>
             !["pm", "developer", "designer"].includes(a.role) ||
-            a.model !== "claude-opus-5-5" ||
-            a.effort !== "high" ||
+            // Fixed per engine: Claude Opus 5.5 high, or a listed Neon model
+            // whose suffix is its effort. No other value is accepted.
+            (r.engine === "agy"
+              ? !agyModels.includes(a.model) || a.effort !== agyEffort(a.model)
+              : a.model !== "claude-opus-5-5" || a.effort !== "high") ||
             typeof a.token !== "string",
         )
       )
@@ -274,7 +336,60 @@ export function checkpoint(value: any): Checkpoint {
         fail("invalid_checkpoint", "Invalid operation");
     }
   }
-  if (slots > 2) fail("invalid_checkpoint", "Too many reserved project slots");
+  if (slots > maxProjects)
+    fail("invalid_checkpoint", "Too many reserved project slots");
+  if (value.pool !== undefined) {
+    const pool = value.pool;
+    if (
+      !pool ||
+      typeof pool.workspace_id !== "string" ||
+      !pool.workspace_id ||
+      !Array.isArray(pool.slots)
+    )
+      fail("invalid_checkpoint", "Invalid pool record");
+    const ids = new Set<string>(),
+      runs = new Set<string>();
+    for (const s of pool.slots) {
+      if (
+        !engines.includes(s?.engine) ||
+        !Number.isSafeInteger(s.seq) ||
+        s.seq < 1 ||
+        s.slot_id !== slotId(s.engine, s.seq) ||
+        ids.has(s.slot_id) ||
+        !poolStates.includes(s.state) ||
+        !Number.isSafeInteger(s.generation) ||
+        s.generation < 0 ||
+        ["pane_id", "tab_id", "terminal_id"].some(
+          (key) => typeof s[key] !== "string",
+        ) ||
+        // A slot that is neither being made nor lost names its pane.
+        (!["creating", "lost"].includes(s.state) &&
+          (!s.pane_id || !s.terminal_id))
+      )
+        fail("invalid_checkpoint", "Invalid pool slot");
+      ids.add(s.slot_id);
+      const linked = s.project_id !== undefined || s.run_id !== undefined;
+      if (
+        (s.state === "assigned" && !linked) ||
+        (linked && !["assigned", "resetting"].includes(s.state))
+      )
+        fail("invalid_checkpoint", "Invalid pool assignment");
+      if (linked) {
+        // One slot per run, held only by a project's current run.
+        const p = value.projects[s.project_id];
+        const r = p?.runs.find((r: any) => r.run_id === s.run_id);
+        if (
+          !r ||
+          p.current_run_id !== s.run_id ||
+          runs.has(s.run_id) ||
+          r.orchestration?.mode !== "claude-native" ||
+          (r.engine ?? "claude") !== s.engine
+        )
+          fail("invalid_checkpoint", "Invalid pool assignment");
+        runs.add(s.run_id);
+      }
+    }
+  }
   return value;
 }
 export function required(obj: any, key: string): string {

@@ -36,9 +36,20 @@ const reasons = {
   operation_unknown: "외부 요청의 접수 여부를 확인해야 합니다.",
   resource_missing: "에이전트 실행 자원을 찾을 수 없습니다.",
   resource_owner_mismatch: "실행 자원의 소유 정보가 일치하지 않습니다.",
+  trust_required:
+    "프로젝트 폴더의 신뢰 확인이 필요합니다. 서버 계정으로 그 폴더에서 claude 를 한 번 실행해 신뢰를 수락한 뒤 작업을 재개하세요.",
+  pool_reset_failed:
+    "제작 pane 을 세 번 연속 초기화하지 못해 멈췄습니다. 제작 풀 상태를 확인한 뒤 작업을 재개하세요.",
   studio_plugin_missing:
     "homepage-studio 플러그인을 찾을 수 없습니다. 플러그인을 다시 설치한 뒤 작업을 재개하세요.",
 };
+// Two reasons ask for something the answer form cannot do (accept the folder
+// trust prompt in the pane, look at the pool), so their sentence stays in
+// front of "answer the question first" while a question is open.
+const outsideReason = (p, end) =>
+  ["trust_required", "pool_reset_failed"].includes(p.reason)
+    ? reasons[p.reason] + end
+    : "";
 const groups = [
   [
     "active",
@@ -71,7 +82,8 @@ let snapshot,
   offline = true,
   signature = "",
   lastSuccess = 0,
-  transport = "poll";
+  transport = "poll",
+  linkEpoch = 0;
 
 // All broker-provided strings become text nodes, never markup.
 function el(tag, cls, text) {
@@ -178,6 +190,66 @@ const currentTask = (p) =>
   );
 const executionReady = () => !offline && Date.now() - lastSuccess <= 10000;
 
+// ---- 제작 방식, 같은 요청의 실행, pane 풀 ----
+// Fields a broker without engines or a pool doesn't send read as the old
+// behaviour: Claude, the project is its own request, two at once, no pool.
+// (src/web/ui/engine.ts holds the same rules for the React parts.)
+const engineShort = { claude: "Claude", agy: "Gemini Neon" };
+const engineOf = (p) => (p.engine === "agy" ? "agy" : "claude");
+const requestOf = (p) => p.request_id ?? p.variant?.request_id ?? p.project_id;
+const engineStates = () =>
+  window.homepageEngines?.() ?? {
+    claude: {
+      available: true,
+      reason: null,
+      label: "Claude Opus 5.5 + Higgsfield",
+    },
+    agy: {
+      available: false,
+      reason: "사용할 수 있는지 확인하고 있습니다.",
+      label: "Gemini Neon (agy)",
+    },
+  };
+function engineBadge(p) {
+  const e = engineOf(p);
+  const b = el("span", "badge badge-muted engine-badge", engineShort[e]);
+  b.dataset.engine = e;
+  b.title = `제작 방식: ${engineStates()[e].label}`;
+  return b;
+}
+function maxParallel() {
+  const n = snapshot?.pool?.max_parallel;
+  return Number.isInteger(n) && n > 0 ? n : 2;
+}
+// A broker with the pool switched off still sends its shape, empty: without
+// panes and without a configured size there is no pool to show (engine.ts
+// poolActive).
+function poolOn() {
+  const pool = snapshot?.pool;
+  if (!pool) return false;
+  if (Array.isArray(pool.slots) && pool.slots.length) return true;
+  return Object.values(pool.engines ?? {}).some((e) => e?.configured > 0);
+}
+// Why a new run can't be made from this page right now, or null.
+function writeOff() {
+  const boot = window.homepageBoot;
+  if (boot && !boot.can_submit)
+    return "읽기 전용 화면에서는 새 실행을 만들 수 없습니다.";
+  if (!boot || offline) return "브로커 연결을 확인하고 있습니다.";
+  return null;
+}
+// 다시 만들기: a new run of the same request, queued only (actions.js dialog).
+function variantButton(p) {
+  const b = button("다시 만들기", "btn btn-sm", "again", () =>
+    window.homepage?.variantProject(p.project_id),
+  );
+  b.dataset.focus = `variant:${p.project_id}`;
+  const off = writeOff();
+  b.disabled = !!off;
+  b.title = off ?? "같은 문서로 새 실행을 만듭니다. 방식을 고를 수 있습니다.";
+  return b;
+}
+
 // React parts mount into persistent containers keyed by `key`, so a re-render
 // of the plain DOM moves them instead of remounting (terminal scroll survives).
 function slot(key, name, props, cls = "") {
@@ -195,6 +267,15 @@ function route() {
   const hash = location.hash;
   if (hash === "#/structure") return { view: "structure" };
   if (hash === "#/request") return { view: "request" };
+  if (hash === "#/pool") return { view: "pool" };
+  const compare = hash.match(/^#\/compare\/(.+)$/);
+  if (compare) {
+    try {
+      return { view: "compare", id: decodeURIComponent(compare[1]) };
+    } catch {
+      return { view: "overview" };
+    }
+  }
   const m = hash.match(/^#\/p\/(.+)$/) ?? hash.match(/^#([a-zA-Z0-9_-]+)$/);
   if (m) {
     try {
@@ -216,10 +297,15 @@ const go = (hash) => {
 // #view. The request page hides the inspector column by the one body class
 // `request-wide` (app.css), so another frame only changes that.
 function layout(r) {
-  const view =
-    r.view === "structure" || r.view === "request" ? r.view : "dashboard";
+  const view = ["structure", "request", "pool"].includes(r.view)
+    ? r.view
+    : "dashboard";
   document.body.dataset.view = view;
-  document.body.classList.toggle("request-wide", view === "request");
+  // The compare columns and the pool grid take the inspector's room too.
+  document.body.classList.toggle(
+    "request-wide",
+    ["request", "compare", "pool"].includes(r.view),
+  );
   document.querySelectorAll("[data-view]").forEach((a) => {
     a.setAttribute("aria-selected", String(a.dataset.view === view));
   });
@@ -242,6 +328,8 @@ function render() {
   else if (r.view === "structure") renderStructure(project);
   else if (r.view === "detail" && project) renderDetail(project);
   else if (r.view === "detail") renderMissing(r.id);
+  else if (r.view === "compare") renderCompare(r.id);
+  else if (r.view === "pool") renderPool();
   else renderOverview();
   renderInspector(r.view === "detail" ? project : null);
   window.BrokerUI?.end();
@@ -353,7 +441,15 @@ function renderList(selectedId) {
       const main = el("span", "list-main");
       const name = el("span", "list-title", p.project_id);
       name.title = p.project_id;
-      main.append(name, listSub(p), el("span", "list-meta", listEnd(p)));
+      const meta = el("span", "list-meta");
+      meta.append(engineBadge(p), el("span", "list-when", listEnd(p)));
+      main.append(name, listSub(p), meta);
+      // A run made from another project's request names that original.
+      if (p.variant) {
+        const origin = el("span", "list-origin", `원본 ${requestOf(p)}`);
+        origin.title = `요청 ${requestOf(p)}의 다른 실행`;
+        main.append(origin);
+      }
       row.append(thumb, main);
       box.append(row);
     }
@@ -434,7 +530,7 @@ function renderBanners(project, view) {
         "CLI에서 브로커 상태를 확인하세요.",
       ),
     );
-  if (view !== "structure" && view !== "request")
+  if (!["structure", "request", "pool"].includes(view))
     for (const p of project ? [project] : snapshot.projects)
       if (p.stall)
         out.push(
@@ -485,7 +581,7 @@ function liveCard(p) {
   const top = el("div", "card-head");
   const title = el("div", "card-title");
   const row = el("div", "card-title-row");
-  row.append(el("h2", "", p.project_id), statusBadge(p));
+  row.append(el("h2", "", p.project_id), statusBadge(p), engineBadge(p));
   const meta = el("div", "card-meta");
   meta.append(
     `접수 후 ${duration(minutesSince(p.created_at))} · ${p.slot ? "슬롯 사용" : "슬롯 없음"} · 작업 ${done(p)}/${p.tasks.length} · run `,
@@ -576,7 +672,7 @@ function rowCard(p, sub, actions) {
   title.href = `#/p/${encodeURIComponent(p.project_id)}`;
   const line = el("span", "row-sub", sub);
   main.append(title, line);
-  row.append(main, statusBadge(p), ...actions);
+  row.append(main, engineBadge(p), statusBadge(p), ...actions);
   return row;
 }
 function previewLink(p, cls = "btn btn-sm") {
@@ -600,6 +696,15 @@ function renderOverview() {
     [window.homepageMcpBadge?.() ?? el("span")],
   );
   const view = $("view");
+  // 풀 현황: only for a broker that keeps a pane pool.
+  const pool = poolOn()
+    ? slot("pool", "PoolPanel", {
+        pool: snapshot.pool,
+        engines: engineStates(),
+        projects: ps,
+      })
+    : null;
+  const max = maxParallel();
   if (!ps.length) {
     const empty = el("div", "empty-state");
     empty.append(
@@ -610,7 +715,7 @@ function renderOverview() {
         "툴바의 제작 요청에서 샘플을 채우거나 PRD와 디자인 문서를 작성해 접수하세요.",
       ),
     );
-    view.replaceChildren(empty);
+    view.replaceChildren(...[empty, pool].filter(Boolean));
     return;
   }
   const by = (g) => ps.filter((p) => groupOf(p) === g);
@@ -626,8 +731,8 @@ function renderOverview() {
   stats.append(
     stat(
       "실행 슬롯",
-      `${slots}/2`,
-      slots >= 2 ? "빈 슬롯 없음" : `빈 슬롯 ${2 - slots}개`,
+      `${slots}/${max}`,
+      slots >= max ? "빈 슬롯 없음" : `빈 슬롯 ${max - slots}개`,
     ),
     stat(
       "큐 대기",
@@ -657,11 +762,16 @@ function renderOverview() {
     ),
   );
   const parts = [stats];
+  if (pool) parts.push(pool);
   if (active.length) {
     const list = el("div", "stack");
     list.append(...active.map(liveCard));
     parts.push(
-      section(`진행 중 · ${active.length}`, `슬롯 ${slots}/2 사용 중`, list),
+      section(
+        `진행 중 · ${active.length}`,
+        `슬롯 ${slots}/${max} 사용 중`,
+        list,
+      ),
     );
   }
   if (queued.length) {
@@ -677,17 +787,20 @@ function renderOverview() {
         ),
       ),
     );
-    parts.push(section(`큐 대기 · ${queued.length}`, "최대 2개 동시 제작", g));
+    parts.push(
+      section(`큐 대기 · ${queued.length}`, `최대 ${max}개 동시 제작`, g),
+    );
   }
   if (paused.length) {
     const g = el("div", "group");
     g.append(
       ...paused.map((p) =>
         openQuestions(p).length
-          ? rowCard(p, "질문에 먼저 답해 주세요. 답한 뒤 작업을 재개합니다.", [
-              answerLink(p),
-              executeButton(p),
-            ])
+          ? rowCard(
+              p,
+              `${outsideReason(p, " ")}질문에 먼저 답해 주세요. 답한 뒤 작업을 재개합니다.`,
+              [answerLink(p), executeButton(p)],
+            )
           : rowCard(
               p,
               p.status === "paused"
@@ -710,10 +823,9 @@ function renderOverview() {
       const title = el("a", "row-title", p.project_id);
       title.href = `#/p/${encodeURIComponent(p.project_id)}`;
       const sub = el("div", "row-sub");
-      sub.append(
-        el("span", "", p.created_at ? day(p.created_at) : ""),
-        statusBadge(p),
-      );
+      const marks = el("span", "badge-row");
+      marks.append(engineBadge(p), statusBadge(p));
+      sub.append(el("span", "", p.created_at ? day(p.created_at) : ""), marks);
       const actions = el("div", "button-row");
       const link = previewLink(p);
       if (link) actions.append(link);
@@ -769,13 +881,29 @@ function renderDetail(p) {
   );
   stateButton.dataset.focus = "json-state";
   head(
-    [back, el("h1", "", p.project_id), statusBadge(p)],
-    `작업 ${done(p)}/${p.tasks.length} · 접수 ${p.created_at ? `${day(p.created_at)} ${hm(p.created_at)}` : "—"}`,
-    [previewLink(p), stateButton, focusButton(p)].filter(Boolean),
+    [back, el("h1", "", p.project_id), statusBadge(p), engineBadge(p)],
+    [
+      `작업 ${done(p)}/${p.tasks.length}`,
+      `접수 ${p.created_at ? `${day(p.created_at)} ${hm(p.created_at)}` : "—"}`,
+      p.variant ? `원본 ${requestOf(p)}` : "",
+      p.slot_id ? `pane ${p.slot_id}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    [previewLink(p), variantButton(p), stateButton, focusButton(p)].filter(
+      Boolean,
+    ),
   );
-  // Summary first, then what needs the user (never collapsed), then the
-  // collapsible stages, activity and assets.
-  const parts = [slot(`summary:${p.project_id}`, "RunSummary", { project: p })];
+  // Summary first, then the other runs of the same request (nothing while
+  // there is only this one), then what needs the user (never collapsed), then
+  // the collapsible stages, activity and assets.
+  const parts = [
+    slot(`summary:${p.project_id}`, "RunSummary", { project: p }),
+    slot(`runs:${p.project_id}`, "RequestRuns", {
+      project: p,
+      projects: snapshot.projects,
+    }),
+  ];
   const questions = openQuestions(p);
   if (needsResume(p) || (p.status === "queued" && !p.execution_requested)) {
     const resume = needsResume(p);
@@ -795,8 +923,8 @@ function renderDetail(p) {
         !snapshot.execution_enabled
           ? "관리자 설정에서 실행이 중지되어 있습니다."
           : resume && questions.length
-            ? `질문에 먼저 답해 주세요. 아래 답변을 보낸 뒤 작업을 재개할 수 있습니다.`
-            : `${resume && p.reason ? `${reasons[p.reason] ?? p.reason}\n` : ""}문서와 플러그인 준비를 확인한 뒤 시작·재개합니다. 최대 2개까지 동시에 진행합니다.`,
+            ? `${outsideReason(p, "\n")}질문에 먼저 답해 주세요. 아래 답변을 보낸 뒤 작업을 재개할 수 있습니다.`
+            : `${resume && p.reason ? `${reasons[p.reason] ?? p.reason}\n` : ""}문서와 플러그인 준비를 확인한 뒤 시작·재개합니다. 최대 ${maxParallel()}개까지 동시에 진행합니다.`,
       ),
     );
     const actions = el("div", "button-row");
@@ -849,6 +977,71 @@ function renderDetail(p) {
   $("view").replaceChildren(...parts);
 }
 
+// #/compare/<request_id>: the runs of one request side by side (Compare).
+function renderCompare(requestId) {
+  const runs = snapshot.projects.filter((p) => requestOf(p) === requestId);
+  if (!runs.length) {
+    head([el("h1", "", "실행 비교")], "", []);
+    const empty = el("div", "empty-state");
+    const back = el("a", "btn", "대시보드로");
+    back.href = "#/";
+    empty.append(
+      el("p", "display", requestId),
+      el("p", "muted", "이 브로커 상태에 없는 요청입니다."),
+      back,
+    );
+    $("view").replaceChildren(empty);
+    return;
+  }
+  // A new run copies the inputs of the request's original when it is there.
+  const source = runs.find((p) => !p.variant) ?? runs[0];
+  const back = el("a", "icon-btn");
+  back.href = `#/p/${encodeURIComponent(source.project_id)}`;
+  back.setAttribute("aria-label", `${source.project_id} 실행 화면으로`);
+  back.append(icon("back", "icon"));
+  head(
+    [
+      back,
+      el("h1", "", "실행 비교"),
+      badge(requestId, null, "badge badge-muted badge-mono"),
+    ],
+    `같은 요청의 실행 ${runs.length}개`,
+    [variantButton(source)],
+  );
+  $("view").replaceChildren(
+    slot(`compare:${requestId}`, "Compare", {
+      requestId,
+      projects: snapshot.projects,
+      engines: engineStates(),
+      writeOff: writeOff(),
+      onCreate: (engine) =>
+        window.homepage?.variantProject(source.project_id, engine),
+    }),
+  );
+}
+
+// #/pool 제작 풀: every pane the broker keeps ready, with its screen (PoolPage).
+function renderPool() {
+  const n = Array.isArray(snapshot.pool?.slots)
+    ? snapshot.pool.slots.length
+    : 0;
+  head(
+    [el("h1", "", "제작 풀")],
+    poolOn()
+      ? `미리 만들어 둔 pane ${n}개 · 동시 제작 최대 ${maxParallel()}개 · 읽기 전용`
+      : "",
+    [],
+  );
+  $("view").replaceChildren(
+    slot("pool-page", "PoolPage", {
+      pool: snapshot.pool ?? null,
+      engines: engineStates(),
+      projects: snapshot.projects,
+      link: linkEpoch,
+    }),
+  );
+}
+
 function renderStructure(project) {
   head([el("h1", "", "서비스 구조")], "시스템 · 제작 흐름 · 실행 상태", []);
   const selected =
@@ -880,6 +1073,13 @@ function renderInspector(p) {
           ["세션", mono("homepage")],
           ["버전", boot ? `v${boot.version}` : "—"],
           ["모델 실행", snapshot.execution_enabled ? "허용" : "중지됨"],
+          ["동시 제작", `최대 ${maxParallel()}개`],
+          [
+            "pane 풀",
+            poolOn()
+              ? `${(snapshot.pool.slots ?? []).length}개 · 대기 ${(snapshot.pool.slots ?? []).filter((x) => x.state === "idle" && (x.display ?? "idle") === "idle").length}${snapshot.pool.stale === true ? " · 마지막 값" : ""}`
+              : undefined,
+          ],
           [
             "응답 없음 기준",
             boot?.stall_after_minutes ? `${boot.stall_after_minutes}분` : "—",
@@ -950,6 +1150,9 @@ function renderInspector(p) {
       "",
       groupBox([
         ["상태", statusBadge(p)],
+        ["방식", engineStates()[engineOf(p)].label],
+        ["요청", p.variant ? mono(requestOf(p)) : undefined],
+        ["풀 pane", p.slot_id ? mono(p.slot_id) : undefined],
         ["run", mono(shortId(p.run_id))],
         [
           "모드",
@@ -1044,10 +1247,14 @@ function acceptSnapshot(data, via) {
     })),
   });
   snapshot = data;
+  // The broker is back, or the event stream is attached again: screens that
+  // are read on their own timer (the pool's panes) are read again now.
+  const attached = via === "stream" && transport !== "stream";
   transport = via;
   lastSuccess = Date.now();
   const reconnected = offline;
   offline = false;
+  if (reconnected || attached) linkEpoch++;
   document.querySelectorAll("[data-execution-control]").forEach((b) => {
     b.disabled = !snapshot.execution_enabled || !!b.dataset.blocked;
   });
@@ -1058,7 +1265,7 @@ function acceptSnapshot(data, via) {
     via === "stream" ? "실시간 연결" : "자동 갱신 중",
   );
   $("error").hidden = true;
-  if (reconnected || next !== signature) {
+  if (reconnected || attached || next !== signature) {
     signature = next;
     render();
   }
@@ -1095,6 +1302,7 @@ async function refresh() {
 }
 window.homepageRefresh = refresh;
 window.homepageRender = render;
+window.homepageSnapshot = () => snapshot;
 
 document.querySelectorAll("[data-icon]").forEach((node) => {
   node.prepend(

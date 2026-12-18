@@ -102,6 +102,9 @@
 .ds-w-form {
   width: min(100%, 440px);
 }
+.ds-w-pick {
+  width: min(100%, 560px);
+}
 .ds-flat {
   padding-inline: 0;
 }

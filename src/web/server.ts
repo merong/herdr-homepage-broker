@@ -2,7 +2,8 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { Config, Fault, fail } from "../contracts/types.js";
+import { Config, Fault, engines, fail } from "../contracts/types.js";
+import { ENGINE_LABELS, engineStatus, engineView } from "../agents/engines.js";
 import { projectDirectory, projectFiles, sample } from "../projects/manage.js";
 import { projectCli } from "./actions.js";
 import { Herdr } from "../herdr/transport.js";
@@ -15,6 +16,13 @@ import { readEvents } from "../storage/events.js";
 import { DEFAULT_STALL_MINUTES } from "../domain/stall.js";
 import { listAssets, listShots, resolveImage, runDir } from "./files.js";
 import { showcase } from "./showcase.js";
+import {
+  PoolView,
+  SlotView,
+  emptyPool,
+  publicPool,
+  withShots,
+} from "../pool/view.js";
 import { Concepts, type Live } from "../concept/store.js";
 import {
   ATTACHMENT_LIMITS,
@@ -23,6 +31,8 @@ import {
 } from "../concept/attach.js";
 
 type Snapshot = ReturnType<Broker["status"]>;
+const SLOT_ROUTE =
+  /^\/api\/pool(?:\/(screens)|\/((?:claude|neon)-[1-9])\/terminal)?$/;
 
 // HTTP gets only display fields. Never forward operation receipts, credentials,
 // agent capabilities, arbitrary files or broker command envelopes to the browser.
@@ -37,8 +47,12 @@ export function webSnapshot(s: Snapshot) {
     projection_pending: s.projection_pending,
     storage_fault: s.storage_fault,
     runtime_error: s.runtime_error,
+    // 풀 현황 without Herdr identifiers; Dashboard.snapshot() adds the shots.
+    pool: publicPool(s.pool ?? emptyPool()),
     projects: s.projects.map((p) => ({
       project_id: p.project_id,
+      // The pool pane this run works in, if any.
+      slot_id: p.slot_id ?? null,
       run_id: p.run_id,
       revision: p.revision,
       directory: p.directory,
@@ -49,6 +63,16 @@ export function webSnapshot(s: Snapshot) {
       reason: p.reason ?? null,
       workspace_id: p.herdr.workspace_id,
       orchestration: p.orchestration ?? null,
+      // 제작 방식과 요청 묶음: runs of one request share request_id.
+      engine: p.engine ?? "claude",
+      request_id: p.variant?.request_id ?? p.project_id,
+      variant: p.variant
+        ? {
+            request_id: p.variant.request_id,
+            seq: p.variant.seq,
+            source_project_id: p.variant.source.project_id,
+          }
+        : null,
       input_required: p.input_required,
       created_at: p.created_at,
       stall: p.stall,
@@ -178,6 +202,24 @@ function conceptError(e: unknown) {
         message: "대화를 처리하지 못했습니다. 다시 시도하세요.",
       };
 }
+
+// 새 실행 만들기: fixed Korean messages; an engine_unavailable reason comes
+// from the broker's own Korean text (engines.ts) and holds no path.
+const variantErrors: Record<string, string> = {
+  invalid_request: "요청 형식이 올바르지 않습니다.",
+  invalid_project: "프로젝트 ID 형식이 올바르지 않습니다.",
+  invalid_command: "요청 형식이 올바르지 않습니다.",
+  unknown_project: "프로젝트를 찾을 수 없습니다.",
+  command_conflict:
+    "같은 요청 ID 로 다른 내용이 이미 접수됐습니다. 새로 고친 뒤 다시 시도하세요.",
+  source_conflict: "새 실행의 폴더가 다른 프로젝트와 겹칩니다.",
+  storage_unknown:
+    "브로커 상태 저장에 문제가 있어 새 실행을 만들 수 없습니다. 브로커를 점검하세요.",
+  receipt_unknown:
+    "접수 여부를 확인하지 못했습니다. 같은 요청을 다시 보내면 중복 없이 결과를 확인합니다.",
+  ECONNREFUSED: "브로커에 연결하지 못했습니다. 브로커 실행 상태를 확인하세요.",
+  ENOENT: "브로커에 연결하지 못했습니다. 브로커 실행 상태를 확인하세요.",
+};
 
 const answerErrors: Record<string, [number, string]> = {
   invalid_request: [400, "답변 요청 형식이 올바르지 않습니다."],
@@ -314,9 +356,9 @@ export class Dashboard {
 
   // Several viewers (list thumbnail + detail mirror, more tabs) share one
   // `pane read` per pane per ~second instead of each spawning the Herdr CLI.
-  private paneText(pane: string) {
+  private paneText(pane: string, ttl = 900) {
     const hit = this.panes.get(pane);
-    if (hit && Date.now() - hit.at < 900) return hit.read;
+    if (hit && Date.now() - hit.at < ttl) return hit.read;
     const read = this.herdr!.text([
       "pane",
       "read",
@@ -333,9 +375,146 @@ export class Dashboard {
     return read;
   }
 
+  // The seated runs' newest look screenshot, looked up at most every 5 s
+  // however many browsers poll.
+  private shots?: { at: number; key: string; read: Promise<PoolView> };
+  private poolView(s: Snapshot) {
+    const view = s.pool ?? emptyPool();
+    const key = view.slots.map((x) => `${x.slot_id}:${x.run_id}`).join();
+    if (
+      !this.shots ||
+      this.shots.key !== key ||
+      Date.now() - this.shots.at > 5000
+    )
+      this.shots = {
+        at: Date.now(),
+        key,
+        read: withShots(
+          view,
+          (id) => s.projects.find((p) => p.project_id === id)?.directory,
+        ),
+      };
+    // Live fields come from this snapshot; only the shots are cached.
+    return this.shots.read.then((cached) => ({
+      ...publicPool(view),
+      slots: publicPool(view).slots.map((slot, i) => ({
+        ...slot,
+        shot: cached.slots[i]?.shot ?? null,
+      })),
+    }));
+  }
+  // One slot's visible screen. Slots that work are read every few seconds,
+  // waiting ones twice a minute; a seated slot shares the cache of its
+  // project's terminal route, so no pane is read by two paths.
+  private async slotScreen(slot: SlotView, limit: number, ttl: number) {
+    const base = {
+      slot_id: slot.slot_id,
+      project_id: slot.project_id,
+      run_id: slot.run_id,
+    };
+    const off = (reason: string) => ({ ...base, available: false, reason });
+    if (!this.herdr) return off("read_failed");
+    if (!slot.pane_id) return off("no_pane");
+    try {
+      const live = (await this.livePanes()).get(slot.pane_id);
+      if (!live) return off("no_pane");
+      if (live.terminal_id !== slot.terminal_id) return off("pane_unverified");
+    } catch {
+      return off("read_failed");
+    }
+    try {
+      const text = await this.paneText(slot.pane_id, ttl);
+      return {
+        ...base,
+        available: true,
+        text: text.slice(-limit),
+        read_at: new Date(
+          this.panes.get(slot.pane_id)?.at ?? Date.now(),
+        ).toISOString(),
+      };
+    } catch (e: any) {
+      return off(e.code ?? "read_failed");
+    }
+  }
+  // 풀 현황 routes. Read only: nothing here sends input to a pane.
+  private async poolRoute(
+    route: string,
+    req: http.IncomingMessage,
+    json: (code: number, body: unknown) => void,
+  ) {
+    if (!/^\/api\/pool(?:[/?]|$)/.test(route)) return false;
+    const m = route.match(SLOT_ROUTE);
+    if (!m) {
+      json(404, {
+        error: /^\/api\/pool\/[^/?]+\/terminal$/.test(route)
+          ? "unknown_slot"
+          : "not_found",
+      });
+      return true;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      json(405, { error: "method_not_allowed" });
+      return true;
+    }
+    let s: Snapshot;
+    try {
+      s = await this.read();
+    } catch {
+      json(503, { error: "status_unavailable" });
+      return true;
+    }
+    const view = s.pool ?? emptyPool();
+    if (!m[1] && !m[2]) {
+      json(200, await this.poolView(s));
+      return true;
+    }
+    if (m[1]) {
+      json(200, {
+        observed_at: new Date().toISOString(),
+        screens: await Promise.all(
+          view.slots.map((slot) =>
+            this.slotScreen(
+              slot,
+              64 * 1024,
+              slot.display === "idle" || slot.display === "stopped"
+                ? 30000
+                : 4000,
+            ),
+          ),
+        ),
+      });
+      return true;
+    }
+    const slot = view.slots.find((x) => x.slot_id === m[2]);
+    if (!slot) {
+      json(404, { error: "unknown_slot" });
+      return true;
+    }
+    const agent = s.projects
+      .find((p) => p.project_id === slot.project_id)
+      ?.agents.find((a) => a.herdr.pane_id === slot.pane_id);
+    const { slot_id, project_id, run_id, ...screen } = await this.slotScreen(
+      slot,
+      256 * 1024,
+      900,
+    );
+    json(200, {
+      slot_id,
+      project_id,
+      run_id,
+      agent_id: agent?.agent_id ?? null,
+      panes: [],
+      ...screen,
+    });
+    return true;
+  }
+
   private async snapshot() {
     if (!this.pending) {
-      const pending = this.read().then(webSnapshot);
+      const pending = this.read().then(async (s) => ({
+        ...webSnapshot(s),
+        pool: await this.poolView(s),
+      }));
       this.pending = pending;
       void pending
         .finally(() => {
@@ -488,6 +667,14 @@ export class Dashboard {
     if (
       req.method === "POST" &&
       this.config &&
+      route === "/api/projects/variant"
+    ) {
+      await this.variantRoute(req, json);
+      return;
+    }
+    if (
+      req.method === "POST" &&
+      this.config &&
       [
         "/api/projects/init",
         "/api/projects/submit",
@@ -535,8 +722,11 @@ export class Dashboard {
               "이 프로젝트의 PM 화면이 Herdr에 남아 있지 않습니다.",
             );
           // Display only: switches the Herdr client view, never business state.
+          // A seated run lives in one tab of the shared pool workspace.
+          const tab = own.find((a) => a.herdr.slot_id)?.herdr.tab_id;
           try {
             await this.herdr!.cli(["workspace", "focus", workspace], 5000);
+            if (tab) await this.herdr!.api("tab.focus", { tab_id: tab });
           } catch (e: any) {
             json(502, {
               error: e.code ?? "focus_failed",
@@ -582,9 +772,15 @@ export class Dashboard {
         }
         if (
           route === "/api/projects/submit" &&
-          Object.keys(input).some((key) => key !== "project_id")
+          (Object.keys(input).some(
+            (key) => !["project_id", "engine"].includes(key),
+          ) ||
+            (input.engine !== undefined && !engines.includes(input.engine)))
         )
-          fail("invalid_request", "submit accepts only project_id");
+          fail(
+            "invalid_request",
+            "submit accepts project_id and engine: claude | agy",
+          );
         const result = await projectCli(
           this.config,
           route === "/api/projects/init" ? "init" : "submit",
@@ -675,9 +871,23 @@ export class Dashboard {
       // Landing gallery: produced homepages and their look.py cover shots.
       // Images load through the per-project shots route below.
       try {
-        json(200, await showcase((await this.read()).projects, previewUrl));
+        const s = await this.read();
+        json(
+          200,
+          await showcase(s.projects, previewUrl, s.pool?.max_parallel ?? 2),
+        );
       } catch {
         json(503, { error: "status_unavailable" });
+      }
+      return;
+    }
+    if (route === "/api/engines") {
+      // 제작 방식별 사용 가능 여부(약 60초 캐시). A read-only dashboard
+      // cannot submit, so both are off there.
+      try {
+        json(200, { engines: await this.engines() });
+      } catch {
+        json(503, { error: "engines_unavailable" });
       }
       return;
     }
@@ -742,6 +952,33 @@ export class Dashboard {
             herdr,
             projects_root: c.projectsRoot,
             mcp: this.mcp.snapshot(),
+            engines: await this.engines(),
+            // 풀 요약: per engine, how many panes exist, wait and work.
+            pool: {
+              max_parallel: s.pool?.max_parallel ?? c.maxProjects,
+              running: s.pool?.running ?? 0,
+              waiting: s.pool?.queue.waiting ?? 0,
+              engines: Object.fromEntries(
+                (["claude", "agy"] as const).map((e) => {
+                  const slots = (s.pool?.slots ?? []).filter(
+                    (x) => x.engine === e,
+                  );
+                  return [
+                    e,
+                    {
+                      configured: s.pool?.engines[e].configured ?? 0,
+                      total: slots.length,
+                      // The same count as the summary line and `display`:
+                      // a pane whose standby agent is not ready is not idle.
+                      idle: slots.filter(
+                        (x) => x.display === "idle" && !x.project_id,
+                      ).length,
+                      in_use: slots.filter((x) => x.project_id).length,
+                    },
+                  ];
+                }),
+              ),
+            },
             skills_count: c.skills.length,
             model: c.model,
             effort: c.effort,
@@ -787,6 +1024,7 @@ export class Dashboard {
       }
       return;
     }
+    if (await this.poolRoute(route ?? "", req, json)) return;
     if (await this.projectRoute(route ?? "", req, res, json)) return;
     const match = route?.match(/^\/api\/projects\/([a-zA-Z0-9_-]+)\/state$/);
     if (match) {
@@ -818,6 +1056,86 @@ export class Dashboard {
       json(200, data);
     } catch {
       json(503, { error: "status_unavailable" });
+    }
+  }
+
+  private async engines() {
+    if (this.config) return engineView(await engineStatus(this.config));
+    const off = (name: (typeof engines)[number], model: string) => ({
+      available: false,
+      reason: "읽기 전용 화면에서는 제작을 요청할 수 없습니다.",
+      label: ENGINE_LABELS[name],
+      model,
+    });
+    return {
+      claude: off("claude", "claude-opus-5-5"),
+      agy: off("agy", "gemini-4-neon-high"),
+    };
+  }
+
+  // 새 실행 만들기: {project_id, engine, command_id} becomes the fixed
+  // `variant --file -` subcommand's stdin. The new project is queued only;
+  // starting it is the usual execute request on its own page.
+  private async variantRoute(
+    req: http.IncomingMessage,
+    json: (code: number, body: unknown) => void,
+  ) {
+    if (!this.actionAllowed(req)) {
+      json(403, { error: "action_token_required" });
+      return;
+    }
+    try {
+      let input;
+      try {
+        input = await readJson(req, 16 * 1024);
+      } catch {
+        fail("invalid_request", "Invalid variant request");
+      }
+      if (
+        !input ||
+        typeof input !== "object" ||
+        Array.isArray(input) ||
+        Object.keys(input).some(
+          (k) => !["project_id", "engine", "command_id"].includes(k),
+        ) ||
+        typeof input.project_id !== "string" ||
+        !engines.includes(input.engine) ||
+        typeof input.command_id !== "string" ||
+        !/^[a-zA-Z0-9_-]{8,128}$/.test(input.command_id)
+      )
+        fail("invalid_request", "Invalid variant request");
+      projectDirectory(this.config!, input.project_id);
+      const result = await projectCli(this.config!, "variant", {
+        schema_version: 1,
+        command_id: input.command_id,
+        type: "variant",
+        project_id: input.project_id,
+        payload: { engine: input.engine },
+      });
+      json(200, {
+        project_id: result.project_id,
+        run_id: result.run_id,
+        status: result.status,
+        request_id: result.request_id,
+        engine: result.engine,
+        seq: result.seq,
+      });
+    } catch (e: any) {
+      const code = e instanceof Fault ? e.code : "variant_failed";
+      // These carry the broker's own fixed Korean sentence (no path in it).
+      const own = [
+        "engine_unavailable",
+        "inputs_missing",
+        "variant_id_too_long",
+        "variant_folder_unavailable",
+      ].includes(code);
+      json(code === "receipt_unknown" ? 502 : 409, {
+        error: code,
+        message: own
+          ? e.message
+          : (variantErrors[code] ??
+            "새 실행을 만들지 못했습니다. 상태를 새로 고친 뒤 다시 확인하세요."),
+      });
     }
   }
 

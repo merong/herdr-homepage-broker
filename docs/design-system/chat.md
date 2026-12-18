@@ -17,7 +17,7 @@
 
 | 층 | 파일 | 맡는 것 |
 | --- | --- | --- |
-| 범위 | `src/web/public/actions.js:177` | 슬롯 컨테이너 클래스 `cw-kit cwv-slot` (위젯 전체가 kit 범위) |
+| 범위 | `src/web/public/actions.js:362` | 슬롯 컨테이너 클래스 `cw-kit cwv-slot` (위젯 전체가 kit 범위) |
 | 토큰 | `src/web/ui/chat/ui/theme.css` | `.cw-kit` 안의 색·반경·그림자 변수(라이트/다크) |
 | 유틸리티 | `src/web/ui/chat/ui/kit.css` | Tailwind v4 입력. `@theme inline`으로 토큰 → 유틸리티 이름 연결, 한정 preflight, DS 요소 규칙 `revert-layer` |
 | 손 CSS | `src/web/public/chat.css:1066-1591` | `cwv-` 클래스: 배역 톤 변수, 아바타, 흘러오는 글, keyframes, 좁은 열 규칙, 토론 장면 색 덮어쓰기 |

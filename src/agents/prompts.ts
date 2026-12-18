@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Agent, Config, Project, Run, Task } from "../contracts/types.js";
 import { atomic, hash } from "../storage/store.js";
 import { brokerCli, nativePrompt, shellQuote, studioPlan } from "./native.js";
+import { agyWord } from "./agy.js";
 import { studioPlugin, treeHash } from "./studio.js";
 import { projectExtensions } from "./extensions.js";
 import { brokerSocket, injectedSkills } from "../config.js";
@@ -111,8 +112,12 @@ export async function assignment(
   if (native) {
     const dir = path.join(p.directory, ".herdr/runs", r.run_id);
     const taskFile = path.join(dir, `task-${t.assignment_id}.md`);
-    // Shell-quoted: the project path may hold spaces, quotes or $.
-    const cli = shellQuote(await brokerCli(c, dir));
+    // Shell-quoted: the project path may hold spaces, quotes or $. An agy PM
+    // gets the bare path when it needs no quotes, so the command starts with
+    // the exact words of its allow rule (agy.ts).
+    const agy = r.engine === "agy";
+    const wrapper = await brokerCli(c, dir);
+    const cli = agy ? agyWord(wrapper) : shellQuote(wrapper);
     // Complete examples so the PM never has to read broker source. The token
     // stays only in the assignment file.
     const token = "TOKEN_FROM_ASSIGNMENT_FILE";
@@ -151,7 +156,7 @@ export async function assignment(
               }),
             ),
             json(
-              `preview-start (when the skill says to start the preview; send with ${cli} preview start --file <file>). argv runs in app/, its program must be node, npm, npx, pnpm, bun or python3, and it keeps {port} and binds 127.0.0.1; adjust the example to the actual build output:`,
+              `preview-start (when the ${agy ? "guide" : "skill"} says to start the preview; send with ${cli} preview start --file <file>). argv runs in app/, its program must be node, npm, npx, pnpm, bun or python3, and it keeps {port} and binds 127.0.0.1; adjust the example to the actual build output:`,
               {
                 schema_version: 1,
                 command_id: "REPLACE_WITH_UUID",
@@ -175,7 +180,7 @@ export async function assignment(
           ];
     await atomic(
       taskFile,
-      `${message}\n\n## Reports for this assignment\n\nWrite each command to its own JSON file and send it with the line below. The path is shell-quoted; paste it as written and replace only <file>:\n\n    ${cli} report --file <file>\n\nCall that path directly; do not keep a multi-word command in one shell variable. In each copy replace every REPLACE_WITH_UUID with a new UUID (uuidgen) and ${token} with payload.token from ${file}. Every other ID below is already correct. The sequence numbers below are starting values: every report needs a sequence above the last one the broker accepted, so count up by one per report (${a.seq + 1}, ${a.seq + 2}, ${a.seq + 3}, ...) and give the final report the next number after your last progress. Every new report gets new UUIDs; only to re-check a command whose result you did not see, resend the same file unchanged (same command_id and content) and the broker returns its original result without running it again. failed adds result; question adds question_kind, question and response_schema.\n\n${examples.join("\n")}`,
+      `${message}\n\n## Reports for this assignment\n\nWrite each command to its own JSON file and send it with the line below. ${agy ? "Run it outside the sandbox (BypassSandbox: true), typed as written, and replace only <file>" : "The path is shell-quoted; paste it as written and replace only <file>"}:\n\n    ${cli} report --file <file>\n\nCall that path directly; do not keep a multi-word command in one shell variable. In each copy replace every REPLACE_WITH_UUID with a new UUID (uuidgen) and ${token} with payload.token from ${file}. Every other ID below is already correct. The sequence numbers below are starting values: every report needs a sequence above the last one the broker accepted, so count up by one per report (${a.seq + 1}, ${a.seq + 2}, ${a.seq + 3}, ...) and give the final report the next number after your last progress. Every new report gets new UUIDs; only to re-check a command whose result you did not see, resend the same file unchanged (same command_id and content) and the broker returns its original result without running it again. failed adds result; question adds question_kind, question and response_schema.\n\n${examples.join("\n")}`,
     );
     const instructions = path.join(
       p.directory,

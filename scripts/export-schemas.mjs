@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { agyModels, engines, poolStates } from "../dist/src/contracts/types.js";
 import {
   activitySchema,
   fullCommandSchema,
@@ -53,6 +54,24 @@ const outputs = {
       },
       artifacts: { type: "object" },
       resume_required: { type: "boolean" },
+      // Optional: absent on claude runs and on a request's original project.
+      engine: { enum: engines },
+      variant: {
+        type: "object",
+        required: ["request_id", "seq", "source"],
+        properties: {
+          request_id: { type: "string" },
+          seq: { type: "integer", minimum: 1 },
+          source: {
+            type: "object",
+            required: ["project_id", "run_id"],
+            properties: {
+              project_id: { type: "string" },
+              run_id: { type: "string" },
+            },
+          },
+        },
+      },
       orchestration: {
         oneOf: [
           { type: "null" },
@@ -136,6 +155,7 @@ const outputs = {
       "Agent read projection",
       {
         orchestration_mode: { enum: ["claude-native", "pm-led", "legacy"] },
+        engine: { enum: engines },
         agents: {
           type: "array",
           items: {
@@ -152,8 +172,9 @@ const outputs = {
             ],
             properties: {
               role: { enum: ["pm", "developer", "designer"] },
-              model: { const: "claude-opus-5-5" },
-              effort: { const: "high" },
+              // Narrowed per engine by the allOf below.
+              model: { enum: ["claude-opus-5-5", ...agyModels] },
+              effort: { enum: ["low", "medium", "high", "xhigh"] },
               status: {
                 enum: ["ready", "working", "waiting", "stopped", "failed"],
               },
@@ -186,6 +207,43 @@ const outputs = {
       if: { required: ["orchestration_mode"] },
       then: { properties: { agents: { minItems: 3 } } },
     },
+    // Fixed per engine: Claude Opus 5.5 high, or a listed Neon model whose
+    // suffix is its effort (an agy run is one PM).
+    allOf: [
+      {
+        if: {
+          required: ["engine"],
+          properties: { engine: { const: "agy" } },
+        },
+        then: {
+          properties: {
+            orchestration_mode: { const: "claude-native" },
+            agents: {
+              items: {
+                oneOf: agyModels.map((model) => ({
+                  properties: {
+                    model: { const: model },
+                    effort: { const: model.slice("gemini-4-neon-".length) },
+                  },
+                })),
+              },
+            },
+          },
+        },
+        else: {
+          properties: {
+            agents: {
+              items: {
+                properties: {
+                  model: { const: "claude-opus-5-5" },
+                  effort: { const: "high" },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
   },
   checkpoint: {
     $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -205,6 +263,174 @@ const outputs = {
       queue_seq: { type: "integer", minimum: 0 },
       projects: { type: "object" },
       commands: { type: "object" },
+      // Pane pool (0.14.0); absent until it is first filled.
+      pool: {
+        type: "object",
+        additionalProperties: false,
+        required: ["workspace_id", "slots"],
+        properties: {
+          workspace_id: { type: "string", minLength: 1 },
+          slots: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "slot_id",
+                "engine",
+                "seq",
+                "pane_id",
+                "tab_id",
+                "terminal_id",
+                "state",
+                "generation",
+              ],
+              properties: {
+                slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
+                engine: { enum: engines },
+                seq: { type: "integer", minimum: 1 },
+                pane_id: { type: "string" },
+                tab_id: { type: "string" },
+                terminal_id: { type: "string" },
+                state: { enum: poolStates },
+                project_id: { type: "string" },
+                run_id: { type: "string" },
+                generation: { type: "integer", minimum: 0 },
+                agent_session: { type: "string" },
+                since: { type: "string" },
+                changed_at: { type: "string" },
+                error: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  // 풀 현황: `pool status`, GET /api/pool and the snapshot's `pool`. The web
+  // leaves out the Herdr identifiers (workspace_id, pane_id, tab_id,
+  // terminal_id, generation) and both error codes (the pool's and a slot's).
+  pool: {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "Pane pool view",
+    type: "object",
+    required: ["max_parallel", "running", "queue", "engines", "slots", "stale"],
+    properties: {
+      workspace_id: { type: ["string", "null"] },
+      error: { type: ["string", "null"] },
+      stale: { type: "boolean" },
+      max_parallel: { type: "integer", minimum: 1, maximum: 16 },
+      running: { type: "integer", minimum: 0 },
+      queue: {
+        type: "object",
+        additionalProperties: false,
+        required: ["waiting", "by_engine"],
+        properties: {
+          waiting: { type: "integer", minimum: 0 },
+          by_engine: {
+            type: "object",
+            additionalProperties: false,
+            required: engines,
+            properties: Object.fromEntries(
+              engines.map((e) => [e, { type: "integer", minimum: 0 }]),
+            ),
+          },
+        },
+      },
+      engines: {
+        type: "object",
+        additionalProperties: false,
+        required: engines,
+        properties: Object.fromEntries(
+          engines.map((e) => [
+            e,
+            {
+              type: "object",
+              additionalProperties: false,
+              required: ["available", "reason", "size", "configured"],
+              properties: {
+                available: { type: "boolean" },
+                reason: { type: ["string", "null"] },
+                size: { type: "integer", minimum: 0, maximum: 8 },
+                configured: { type: "integer", minimum: 0, maximum: 8 },
+              },
+            },
+          ]),
+        ),
+      },
+      slots: {
+        type: "array",
+        items: {
+          type: "object",
+          required: [
+            "slot_id",
+            "engine",
+            "seq",
+            "state",
+            "display",
+            "agent_status",
+            "project_id",
+            "run_id",
+            "run_status",
+            "task",
+            "since",
+            "changed_at",
+            "shot",
+            "reason",
+          ],
+          properties: {
+            slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
+            engine: { enum: engines },
+            seq: { type: "integer", minimum: 1 },
+            state: { enum: poolStates },
+            display: {
+              enum: [
+                "idle",
+                "resetting",
+                "working",
+                "needs_input",
+                "stalled",
+                "stopped",
+              ],
+            },
+            agent_status: { type: "string" },
+            project_id: { type: ["string", "null"] },
+            run_id: { type: ["string", "null"] },
+            run_status: { type: ["string", "null"] },
+            task: {
+              oneOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["task_id", "title"],
+                  properties: {
+                    task_id: { type: "string" },
+                    title: { type: "string" },
+                  },
+                },
+              ],
+            },
+            since: { type: ["string", "null"] },
+            changed_at: { type: ["string", "null"] },
+            reason: { type: ["string", "null"] },
+            shot: {
+              oneOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["path", "mtime"],
+                  properties: {
+                    path: { type: "string" },
+                    mtime: { type: "string" },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
     },
   },
 };

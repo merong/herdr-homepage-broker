@@ -9,7 +9,7 @@
 ### 1.1 뼈대
 
 ```html
-<!-- src/web/public/dashboard.html:22-300 을 줄인 것 -->
+<!-- src/web/public/dashboard.html:22-309 을 줄인 것 -->
 <body data-view="dashboard|structure|request" data-inspector="on|off">
   <a class="skip" href="#content">본문으로 이동</a>
   <header class="toolbar app-toolbar">…위 막대…</header>
@@ -44,14 +44,14 @@
 
 ### 1.2 위 막대
 
-순서는 브랜드(마스코트 + 이름) · 세션 배지 · 구분선 · 화면 전환 세그먼트(대시보드 / 구조) · 빈 공간 · 연결 상태 · 입력 필요 · 상태 체크 · 제작 요청(primary) · 구분선 · 테마 · 도움말 · 인스펙터 토글입니다(`dashboard.html:24-85`). 컴포넌트는 [components.md](components.md) 15절에 있습니다.
+순서는 브랜드(마스코트 + 이름) · 세션 배지 · 구분선 · 화면 전환 세그먼트(대시보드 / 구조 / 제작 풀) · 빈 공간 · 연결 상태 · 입력 필요 · 상태 체크 · 제작 요청(primary) · 구분선 · 테마 · 도움말 · 인스펙터 토글입니다(`dashboard.html:24-87`). 컴포넌트는 [components.md](components.md) 15절에 있습니다.
 
 - 가장 중요한 동작 하나(제작 요청)만 `btn-primary`이고 오른쪽 끝 묶음 앞에 둡니다.
 - 사용자 행동이 필요할 때만 나오는 "입력 필요"는 `btn-attn` + 숫자 배지이고 평소에는 `hidden`입니다.
 
 ### 1.3 목록 열
 
-위에서부터 검색칸(`.search-field`, 높이 28px) → 상태 필터 세그먼트(전체·진행·큐·검토, `role="radiogroup"`) → 프로젝트 목록(`.list`) → 바닥의 `revision`(`.sidebar-foot`, `margin-top: auto`)입니다(`dashboard.html:87-143`, `app.css:194-270`). 위쪽 묶음 여백은 `12px 12px 4px`, 간격 8px입니다.
+위에서부터 검색칸(`.search-field`, 높이 28px) → 상태 필터 세그먼트(전체·진행·큐·검토, `role="radiogroup"`) → 프로젝트 목록(`.list`) → 바닥의 `revision`(`.sidebar-foot`, `margin-top: auto`)입니다(`dashboard.html:89-145`, `app.css:194-270`). 위쪽 묶음 여백은 `12px 12px 4px`, 간격 8px입니다.
 
 ### 1.4 본문 열
 
@@ -70,18 +70,20 @@
 
 ## 2. 화면별 본문 구성
 
-화면 전환은 해시 라우트입니다(`app.js:194-223`). `body[data-view]`는 `dashboard`(개요와 프로젝트 상세)·`structure`·`request` 셋이고, 개요와 상세는 같은 틀에서 `#view`의 내용만 바뀝니다.
+화면 전환은 해시 라우트입니다(`app.js:266-309`). `body[data-view]`는 `dashboard`(개요·프로젝트 상세·비교)·`structure`·`request`·`pool` 넷이고, 개요·상세·비교는 같은 틀에서 `#view`의 내용만 바뀝니다.
 
 | 화면 | 라우트 | 본문 구성(위 → 아래) | 인스펙터 | 화면 |
 | --- | --- | --- | --- | --- |
 | 대시보드(개요) | `#/` | 통계 줄(`.stats`) → 상태별 구역: 진행 중(`.live-card` 묶음, 터미널 썸네일 포함) → 큐 대기 → 일시정지 → 검토 대기(`.review-grid`의 카드) → 종료. 해당 프로젝트가 없는 구역은 그리지 않음 | 실행·식별 정보 두 탭 | [dashboard-light-1440](screens/dashboard-light-1440.webp) |
 | 프로젝트 상세 | `#/p/<id>` | 진행 요약(`RunSummary`: 단계·경과·최근 보고·StageBar·썸네일) → 시작·재개 안내 노트와 질문 폼(접지 않음) → 제작 스튜디오(`.ws`) → 접는 구역(진행 단계·활동·에셋) | 같음 | [detail-light-1440](screens/detail-light-1440.webp), [detail-sections-light-1440](screens/detail-sections-light-1440.webp) |
+| 비교 | `#/compare/<요청 ID>` | 머리(뒤로 · 요청 ID · 실행 수) → 비교 열(`.cmp`, 실행마다 한 열, 실행이 없는 방식은 점선 열) | 없음(`request-wide`) | — |
+| 제작 풀 | `#/pool` | 요약 네 칸(`.stats.ppage-stats`) → 방식별 구역(머리 + 풀 칸 격자 `.pslots`) | 없음(`request-wide`) | — |
 | 구조 | `#/structure` | 구조도(`.diagram`) | 없음 | [structure-light-1440](screens/structure-light-1440.webp) |
 | 제작 요청 | `#/request` | 자기 머리(제목 · 밑줄 탭 · 보관 안내) → 대화 위젯 또는 문서 입력 → 바닥 버튼 줄 | 없음(`request-wide`) | [chat-light-1440](screens/chat-light-1440.webp), [request-docs-light-1440](screens/request-docs-light-1440.webp) |
 
 패턴:
 
-- **행동이 필요한 것은 접지 않고 위쪽에.** 질문 폼·재개 안내·배너는 요약 바로 아래, 접는 구역 밖에 둡니다(`app.js:776-849`). 기록성 정보(단계·활동·에셋)는 기본으로 접혀 있습니다.
+- **행동이 필요한 것은 접지 않고 위쪽에.** 질문 폼·재개 안내·배너는 요약 바로 아래, 접는 구역 밖에 둡니다(`app.js:897-977`). 기록성 정보(단계·활동·에셋)는 기본으로 접혀 있습니다.
 - **요약 → 자세히.** 목록 행 → 인스펙터 요약 → 상세 화면 → 대화상자(큰 터미널, 이미지 확대, 상태 JSON) 순으로 깊어집니다. 대화상자는 네이티브 `<dialog>`입니다([components.md](components.md) 13절).
 - **요청 페이지는 화면 높이에 고정.** `body[data-view="request"]`가 `height: 100dvh; overflow: hidden`이 되고, 스크롤은 대화 기록(위젯 안)이나 문서 입력 영역(`.request-docs`, 최대 폭 760px)만 합니다. 바닥 버튼 줄은 입력 폭이 끝나는 곳에 맞춥니다(`padding-right: max(24px, calc(100% - 784px))`)(`app.css:1565-1696`). 위젯 안의 배치는 [chat.md](chat.md) 3절에 있습니다.
 
@@ -92,9 +94,9 @@
 | 폭 | 바뀌는 것 | 근거 |
 | --- | --- | --- |
 | ≥ 1100px | 고정 세 열: 목록 `--sidebar-w`(280px) / 본문 나머지 / 인스펙터 `--inspector-w`(340px). `body`가 `height: 100vh; overflow: hidden`이 되고 세 열이 각자 스크롤 | `app.css:170-191` |
-| < 1100px | 열이 flex 기준 폭으로 줄바꿈(인스펙터가 먼저 아래로). 페이지 전체가 스크롤. 요청 페이지에서는 목록 열을 숨김 | `app.css:137-165,1596-1600` |
+| < 1100px | 열이 flex 기준 폭으로 줄바꿈(인스펙터가 먼저 아래로). 페이지 전체가 스크롤. 요청 페이지와 제작 풀 화면에서는 목록 열을 숨김 | `app.css:137-165,1596-1600,2224-2228` |
 | ≤ 880px | 위 막대에서 세션 배지와 구분선을 숨기고 버튼 좌우 여백을 7px로 | `app.css:50-61` |
-| ≤ 720px | 대시보드 화면의 목록 열이 전체 폭의 접는 줄("프로젝트 목록", `aria-expanded`)이 되고 펼친 목록은 `max-height: 42vh`. 본문 여백 `14px 12px 24px`·간격 16px. 통계가 5칸 고정으로 줄고 보조 글 숨김. 노트의 버튼이 글 아래로. 에셋 행 2열. 요청 페이지 여백 16px, 보관 안내 숨김 | `app.css:341-392,529-541,1366-1387,1700-1713` |
+| ≤ 720px | 대시보드 화면의 목록 열이 전체 폭의 접는 줄("프로젝트 목록", `aria-expanded`)이 되고 펼친 목록은 `max-height: 42vh`. 본문 여백 `14px 12px 24px`·간격 16px. 통계가 5칸 고정으로 줄고 보조 글 숨김. 노트의 버튼이 글 아래로. 에셋 행 2열. 요청 페이지 여백 16px, 보관 안내 숨김. 제작 풀 화면도 같은 본문 여백 | `app.css:341-392,529-541,1366-1387,1700-1713,2229-2237` |
 | ≤ 520px | 위 막대가 두 줄(빈 공간이 줄바꿈 자리가 됨), 아이콘 버튼 30px | `app.css:62-77` |
 | ≤ 380px | 요청 페이지 제목을 시각적으로 숨기고 탭이 폭을 나눠 가짐 | `app.css:1714-1730` |
 | ≤ 365px | 위 막대 간격 3px, 버튼 아이콘 숨김, 브랜드 14px, 아이콘 버튼 28px | `app.css:78-94` |

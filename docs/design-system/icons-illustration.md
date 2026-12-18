@@ -21,7 +21,7 @@
 | 클래스 | 크기 | 선 굵기 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | `.icon` | 16px | 1.75 | 아이콘 버튼(`.icon-btn`), 랜딩 버튼, 대화상자 닫기 |
-| `.icon.icon-sm` | 14px | 1.75 | 글자 옆 아이콘의 기본(`.btn` 안, 배너, 목록). 셸의 `icon()` 기본값(`app.js:83`) |
+| `.icon.icon-sm` | 14px | 1.75 | 글자 옆 아이콘의 기본(`.btn` 안, 배너, 목록). 셸의 `icon()` 기본값(`app.js:95`) |
 | `.icon.icon-xs` | 12px | 2 | 11~12px 글자 옆(메타 줄, 작은 링크, 꼬리표) |
 
 - 공통: `flex: none; stroke-linecap: round; stroke-linejoin: round`.
@@ -31,8 +31,8 @@
 
 ### 1.3 접근성
 
-- 아이콘은 장식입니다. 셸이 만드는 svg에는 늘 `aria-hidden="true"`가 붙고(`app.js:88`), React 쪽은 랜딩이 `aria-hidden`을 직접 적고, 그 밖에는 lucide-react가 접근성 속성이 없는 아이콘에 붙이는 기본값에 기댑니다.
-- 글자 없이 아이콘만 있는 버튼은 버튼에 `aria-label`을 둡니다(예: `dashboard.html:72-84`의 도움말·인스펙터 버튼). 상태가 있는 버튼은 `aria-pressed`를 함께 씁니다.
+- 아이콘은 장식입니다. 셸이 만드는 svg에는 늘 `aria-hidden="true"`가 붙고(`app.js:100`), React 쪽은 랜딩이 `aria-hidden`을 직접 적고, 그 밖에는 lucide-react가 접근성 속성이 없는 아이콘에 붙이는 기본값에 기댑니다.
+- 글자 없이 아이콘만 있는 버튼은 버튼에 `aria-label`을 둡니다(예: `dashboard.html:74-86`의 도움말·인스펙터 버튼). 상태가 있는 버튼은 `aria-pressed`를 함께 씁니다.
 - 배지·배너의 상태 아이콘 옆에는 글자가 함께 있습니다. 아이콘과 색만으로 상태를 전하는 곳은 상태 점(`.dot`)뿐이고, 그 옆에도 글자가 옵니다([components.md](components.md) 3절).
 
 ### 1.4 셸 아이콘 (`src/web/public/icons.js`)
@@ -40,38 +40,38 @@
 번들러 없는 셸(plain JS)은 lucide-react를 불러올 수 없어서, `scripts/icons.mjs`가 필요한 아이콘의 경로 데이터만 뽑아 `icons.js`(`window.BrokerIcons`)로 만들어 둡니다. 쓰는 방법은 둘입니다.
 
 ```html
-<!-- 1) 마크업: data-icon. app.js:1099-1107이 로드할 때 svg를 앞에 끼웁니다 -->
+<!-- 1) 마크업: data-icon. app.js:1307-1315이 로드할 때 svg를 앞에 끼웁니다 -->
 <button class="btn" data-icon="refresh">상태 체크</button>
 <button class="icon-btn" data-icon="help" aria-label="도움말"></button>
 ```
 
 ```js
-// 2) 코드: app.js:83-95 의 icon(name, cls = "icon icon-sm")
+// 2) 코드: app.js:95-107 의 icon(name, cls = "icon icon-sm")
 node.append(icon("external"), "미리보기 열기");
 ```
 
-`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1099-1107`).
+`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1307-1315`).
 
 | 키 | lucide 이름 | 쓰는 곳 |
 | --- | --- | --- |
-| `plus` | plus | 제작 요청 버튼 `dashboard.html:54` |
-| `refresh` | refresh-cw | 상태 체크 버튼 `dashboard.html:48` |
-| `external` | external-link | 미리보기 링크 `app.js:390` |
-| `globe` | globe | `app.js:585` |
-| `braces` | braces | 상태 JSON 버튼 `app.js:767` |
-| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:45`, `app.js:539,805` |
-| `help` | circle-question-mark | 도움말 버튼 `dashboard.html:75` (`question`과 같은 그림) |
-| `alert` | triangle-alert | 경고 배너 `app.js:118,833` |
+| `plus` | plus | 제작 요청 버튼 `dashboard.html:56` |
+| `refresh` | refresh-cw | 상태 체크 버튼 `dashboard.html:50` |
+| `external` | external-link | 미리보기 링크 `app.js:486` |
+| `globe` | globe | `app.js:681` |
+| `braces` | braces | 상태 JSON 버튼 `app.js:879` |
+| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:47`, `app.js:635,933` |
+| `help` | circle-question-mark | 도움말 버튼 `dashboard.html:77` (`question`과 같은 그림) |
+| `alert` | triangle-alert | 경고 배너 `app.js:130,961` |
 | `check` | circle-check | MCP 연결됨 배지 `live.js:64` |
-| `fail` | circle-x | 오류 배너 `dashboard.html:154` |
-| `pause` | circle-pause | `app.js:405` |
-| `play` | circle-play | `app.js:812` |
-| `search` | search | 검색칸 `dashboard.html:100` |
-| `panel` | panel-right | 인스펙터 토글 `dashboard.html:81` |
-| `back` | chevron-left | 뒤로 `app.js:766` |
-| `close` | x | 대화상자 닫기 `dashboard.html:310,337,349,364` |
-| `chat` | messages-square | 요청 탭 `dashboard.html:182` |
-| `doc` | file-text | 요청 탭 `dashboard.html:192` |
+| `fail` | circle-x | 오류 배너 `dashboard.html:156` |
+| `pause` | circle-pause | `app.js:501` |
+| `play` | circle-play | `app.js:940` |
+| `search` | search | 검색칸 `dashboard.html:102` |
+| `panel` | panel-right | 인스펙터 토글 `dashboard.html:83` |
+| `back` | chevron-left | 뒤로 `app.js:878` |
+| `close` | x | 대화상자 닫기 `dashboard.html:319,398,410,425` |
+| `chat` | messages-square | 요청 탭 `dashboard.html:184` |
+| `doc` | file-text | 요청 탭 `dashboard.html:194` |
 | `terminal` · `image` · `timer` · `more` | square-terminal · image · timer · ellipsis | 셸 코드에서 참조하지 않음 |
 
 22개 키, 그림은 21가지입니다.
@@ -88,7 +88,7 @@ React 컴포넌트는 `lucide-react`에서 직접 가져옵니다. 대시보드�
 
 ### 1.6 세트 밖의 아이콘
 
-- `dashboard.html:68-70`의 테마 토글(달)과 `dashboard.html:94-96`의 "프로젝트 목록" 화살표는 `icons.js`를 거치지 않고 마크업에 `<svg class="icon">`으로 직접 적혀 있습니다. 화살표는 lucide `chevron-down`과 같은 경로(`m6 9 6 6 6-6`)이고, 달은 세트에 없는 직접 적은 경로입니다.
+- `dashboard.html:70-72`의 테마 토글(달)과 `dashboard.html:96-98`의 "프로젝트 목록" 화살표는 `icons.js`를 거치지 않고 마크업에 `<svg class="icon">`으로 직접 적혀 있습니다. 화살표는 lucide `chevron-down`과 같은 경로(`m6 9 6 6 6-6`)이고, 달은 세트에 없는 직접 적은 경로입니다.
 - 랜딩 구역 제목 끝의 반짝이(`.spark`, `src/web/ui/Cast.tsx:92-105`)는 lucide가 아니라 손으로 그린 세 줄짜리 SVG입니다(`stroke: var(--lemon); stroke-width: 3.4`).
 
 ---
@@ -100,7 +100,7 @@ React 컴포넌트는 `lucide-react`에서 직접 가져옵니다. 대시보드�
 ### 2.1 구조 (`src/web/ui/agents/Character.tsx`)
 
 - 한 컴포넌트 `Character`가 랜딩·대시보드·채팅·토론 장면에서 함께 쓰입니다(파일 머리 주석 `:5-6`). 그림은 SVG 도형이 아니라 **투명 WebP 조각을 `<image>`로 합성**한 것이고, 눈 감은 모양·입 벌림·감탄 부호 같은 일부만 SVG path다.
-- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:441`).
+- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:620`).
 - 좌표계: `viewBox="0 0 120 120"`, 바닥 기준점 `(60, 107)`(`:29,158,362-364`). 몸 그림은 가로 중심 x=55, 아래 끝 y=100에 맞춥니다(`part(id+"-body", 55, 100 - h/2, w, h)`, `:392`). 모든 `<image>`는 `preserveAspectRatio="none"`(소품 `<image>`만 기본값, `:308-316`).
 - 역할별 리그 `rig[id]`(`:32-137`): `body[w,h]`, `eyes`(눈 높이 y), `span`(눈 사이 반폭), `free[x, y, 든 x]`(빈 손), `tool[x, y, size]`(소품), `grip[dx, dy]`(소품 중심 기준 쥔 손 위치).
 
@@ -171,7 +171,7 @@ props(`:326-338`):
 | 진행 방식 | concept / 단계 4종 / broker | 56 / 44 / 46px | `Landing.tsx:613,626-628,648` |
 | 제작 사례 빈 상태 | pm, image | 72px | `Showcase.tsx:251-254` |
 | 마무리 띠 | 10종, `mood="happy"` | `min(80px, 10.2cqw)` | `Landing.tsx:811-845` |
-| 대시보드 툴바 마스코트 | `agents/Character role="concept"`(래퍼 없이), 팔·그림자 숨김 | `#brand-mascot { width:32px; transform:translateY(-1px) }` | `main.tsx:87-89`, `app.css:43-49`, `dashboard.html:26` |
+| 대시보드 툴바 마스코트 | `agents/Character role="concept"`(래퍼 없이), 팔·그림자 숨김 | `#brand-mascot { width:32px; transform:translateY(-1px) }` | `main.tsx:94-96`, `app.css:43-49`, `dashboard.html:26` |
 | 대시보드 제작 스튜디오 | `agents/Character` 6~7명 | 자리 폭의 100%(자리는 `.ws-cast`(`min(96%, 790px)`)를 `flex:1 1 0`으로 나눔), 쉬는 자리 `scale(.84)`, 검토 대기 `scale(.95)` | `WorkStudio.tsx:139-149`, `work.css:175-222` |
 | 채팅 아바타 | `crop="head"`, 원 안 | 20·24·28·32·40px | `chat/Avatar.tsx:24,48-54`, `chat.css:1125-1139` |
 | 채팅 인사 렌즈 | `crop="head" mood="happy" arms="cheer"` | `--hello: calc(var(--av) * 1.6)`(32px 얼굴이면 51px, `chat.css:1198`) | `chat/Avatar.tsx:60-71`, `chat.css:1200-1214` |

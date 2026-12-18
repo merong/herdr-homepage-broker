@@ -77,6 +77,44 @@
     "resume_required": {
       "type": "boolean"
     },
+    "engine": {
+      "enum": [
+        "claude",
+        "agy"
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "seq",
+        "source"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "project_id",
+            "run_id"
+          ],
+          "properties": {
+            "project_id": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "orchestration": {
       "oneOf": [
         {

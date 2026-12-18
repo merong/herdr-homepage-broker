@@ -12,6 +12,8 @@ export interface ShowcaseProject {
   status: string;
   created_at: string;
   preview: { status: string; url?: string };
+  engine?: string;
+  variant?: { request_id: string } | null;
 }
 
 const ACTIVE = [
@@ -103,6 +105,8 @@ async function coverOf(p: ShowcaseProject) {
 export async function showcase(
   projects: ShowcaseProject[],
   preview: (status: string, url?: string) => string | null,
+  // config.ts maxProjects; a read-only server has no config and shows 2.
+  maxParallel = 2,
 ) {
   const items = [];
   for (const p of projects) {
@@ -118,6 +122,9 @@ export async function showcase(
     };
     items.push({
       project_id: p.project_id,
+      // Runs of one request share request_id, so the page can group them.
+      engine: p.engine === "agy" ? "agy" : "claude",
+      request_id: p.variant?.request_id ?? p.project_id,
       name: await nameOf(p),
       status: p.status,
       created_at: p.created_at,
@@ -154,8 +161,7 @@ export async function showcase(
       active: projects.filter((p) => ACTIVE.includes(p.status)).length,
       queued: projects.filter((p) => p.status === "queued").length,
       review: projects.filter((p) => p.status === "review_pending").length,
-      // Fixed by config.ts (maxProjects); repeated here for read-only servers.
-      max_parallel: 2,
+      max_parallel: maxParallel,
     },
     projects: items,
   };

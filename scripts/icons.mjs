@@ -25,6 +25,7 @@ const names = {
   play: "circle-play",
   chat: "messages-square",
   doc: "file-text",
+  again: "copy-plus",
 };
 const icons = {};
 for (const [key, file] of Object.entries(names)) {

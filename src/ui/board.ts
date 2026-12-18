@@ -4,6 +4,7 @@ import { ReadStream, WriteStream } from "node:tty";
 import { request } from "../broker/client.js";
 import { Config } from "../contracts/types.js";
 import { Herdr } from "../herdr/transport.js";
+import { poolLines } from "../pool/view.js";
 export const clean = (s: unknown) =>
   String(s ?? "").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 export async function board(
@@ -29,7 +30,7 @@ export async function board(
   const render = () => {
     if (closed) return;
     const lines = [
-      "HOMEPAGE  |  최대 2개 프로젝트 · 프로젝트당 PM 1명 · PM 직접 제작",
+      `HOMEPAGE  |  최대 ${status?.pool?.max_parallel ?? c.maxProjects}개 프로젝트 · 프로젝트당 PM 1명 · PM 직접 제작`,
     ];
     if (connectionError) {
       lines.push(
@@ -55,9 +56,12 @@ export async function board(
         ? "↑↓ 선택 · q 종료 · 연결 복구 전 작업 명령 사용 불가"
         : "↑↓ 선택 · p PM pane 이동 · r 재개 · c 취소 · q 종료",
     );
+    // 풀 현황: the same view the CLI (`pool status`) and the web show.
+    if (status?.pool?.slots?.length)
+      lines.push(...poolLines(status.pool).map(clean), "");
     for (const [i, p] of rows.entries())
       lines.push(
-        `${i === selected ? ">" : " "} ${clean(p.project_id)}  ${p.status}  ${p.input_required ? "입력 필요" : ""} ${clean(p.reason)}`,
+        `${i === selected ? ">" : " "} ${clean(p.project_id)}  ${p.status}  ${p.slot_id ? clean(p.slot_id) + "  " : ""}${p.input_required ? "입력 필요" : ""} ${clean(p.reason)}`,
       );
     const p = rows[selected];
     if (p) {

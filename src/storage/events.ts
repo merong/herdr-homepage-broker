@@ -16,7 +16,9 @@ export interface BrokerEvent {
     | "answered"
     | "preview"
     | "stall"
-    | "stall_cleared";
+    | "stall_cleared"
+    // A pool slot left this run: change is released | reclaimed | lost.
+    | "slot";
   [field: string]: unknown;
 }
 

@@ -1,11 +1,18 @@
 import fs from "node:fs/promises";
-import { Config, Project, Run } from "../contracts/types.js";
+import { Config, Project, Run, engineOf } from "../contracts/types.js";
 import { quiescent, unknown } from "../domain/engine.js";
 import { readInputs } from "../storage/store.js";
 import { Herdr } from "../herdr/transport.js";
 import { injectedSkills } from "../config.js";
+import { agyLook, agyPathWarning, agyRun, agyTools } from "../agents/agy.js";
+import { engineStatus } from "../agents/engines.js";
 import { studioPlugin, studioTools } from "../agents/studio.js";
 import { extensionStatus } from "../agents/extensions.js";
+// Playwright itself is there but its Chromium download is not.
+const toolsCode = (tools: { missing: string[] }) =>
+  tools.missing.includes("playwright chromium")
+    ? "look_browser_missing"
+    : "studio_tools_missing";
 export async function executionReadiness(
   config: Config,
   p: Project,
@@ -62,9 +69,32 @@ export async function executionReadiness(
     );
   }
   const mode = r.orchestration?.mode ?? "legacy";
+  const engine = engineOf(r);
   // Missing optional studio tools are reported as warnings and never block execution.
   const warnings: { code: string; detail: string }[] = [];
-  if (mode === "claude-native") {
+  if (engine === "agy") {
+    // An agy run needs agy itself instead of the Claude plugin, the extension
+    // skills and Higgsfield, which are not checked for it.
+    const agy = (await engineStatus(config, false, agyRun(config, r).model))
+      .agy;
+    if (!agy.available)
+      blockers.push({
+        code: agy.code ?? "engine_unavailable",
+        detail: agy.reason ?? "agy 를 지금 쓸 수 없습니다.",
+      });
+    try {
+      if (!(await fs.stat(agyLook())).isFile()) throw new Error("not a file");
+    } catch {
+      pluginIssues.push(
+        "화면 캡처 스크립트(look.py)가 없습니다. 플러그인을 다시 설치하세요.",
+      );
+    }
+    const tools = await studioTools();
+    if (tools.warning)
+      warnings.push({ code: toolsCode(tools), detail: tools.warning });
+    const quoted = agyPathWarning(p, r, await agyTools.python());
+    if (quoted) warnings.push({ code: "agy_path_quoted", detail: quoted });
+  } else if (mode === "claude-native") {
     try {
       await studioPlugin();
     } catch (e: any) {
@@ -72,12 +102,25 @@ export async function executionReadiness(
     }
     const tools = await studioTools();
     if (tools.warning)
-      warnings.push({ code: "studio_tools_missing", detail: tools.warning });
+      warnings.push({ code: toolsCode(tools), detail: tools.warning });
     const ext = await extensionStatus();
     if (ext.warning)
       warnings.push({ code: "extensions_missing", detail: ext.warning });
   }
-  for (const file of injectedSkills(config, mode)) {
+  // Why the run stopped, where the person about to resume it reads.
+  if (r.resume_required && r.reason === "trust_required")
+    warnings.push({
+      code: "trust_required",
+      detail:
+        "프로젝트 폴더의 신뢰 확인이 필요합니다. 이 서버 계정으로 그 폴더에서 claude 를 한 번 실행해 신뢰를 수락한 뒤 다시 재개하세요.",
+    });
+  if (r.resume_required && r.reason === "pool_reset_failed")
+    warnings.push({
+      code: "pool_reset_failed",
+      detail:
+        "제작 pane 을 세 번 연속 초기화하지 못해 멈췄습니다. Herdr homepage 세션의 제작 풀 상태를 확인한 뒤 다시 재개하세요.",
+    });
+  for (const file of engine === "agy" ? [] : injectedSkills(config, mode)) {
     try {
       if (!(await fs.stat(file)).isFile()) throw new Error("not a file");
       await fs.access(file, fs.constants.R_OK);
@@ -95,20 +138,31 @@ export async function executionReadiness(
         ? "prd.md와 design.md의 실행 사본이 준비되었습니다."
         : "문서가 없거나 변경되었습니다. 새 문서 버전을 적용하세요.",
     },
-    {
-      code: "plugin_ready",
-      label: "플러그인 준비",
-      ok: !pluginIssues.length,
-      detail: pluginIssues.length
-        ? pluginIssues.join(" ")
-        : "homepage 연결과 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
-    },
+    // An agy run has no Claude plugin: its second check is about agy itself.
+    engine === "agy"
+      ? {
+          code: "engine_ready",
+          label: "agy 준비",
+          ok: !pluginIssues.length,
+          detail: pluginIssues.length
+            ? pluginIssues.join(" ")
+            : "homepage 연결과 agy 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
+        }
+      : {
+          code: "plugin_ready",
+          label: "플러그인 준비",
+          ok: !pluginIssues.length,
+          detail: pluginIssues.length
+            ? pluginIssues.join(" ")
+            : "homepage 연결과 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
+        },
   ];
   return {
     project_id: p.project_id,
     run_id: r.run_id,
     revision: p.revision,
     status: r.status,
+    engine,
     action,
     ready: checks.every((c) => c.ok) && !blockers.length,
     checks,
@@ -117,8 +171,11 @@ export async function executionReadiness(
     slots_used: state.slots,
     max_slots: config.maxProjects,
     waiting_for_slot: state.slots >= config.maxProjects,
-    model: config.model,
-    effort: config.effort,
-    note: "프로젝트 경로·PM 실행 지침·모델·홈페이지 스킬은 자동 준비됩니다. 도구 연결과 모델 인증은 실제 실행 시 확인합니다.",
+    model: engine === "agy" ? agyRun(config, r).model : config.model,
+    effort: engine === "agy" ? agyRun(config, r).effort : config.effort,
+    note:
+      engine === "agy"
+        ? "프로젝트 경로·PM 실행 지침·모델은 자동 준비됩니다. agy 로그인과 이미지 생성은 실제 실행 시 확인합니다. 승인 요청이 뜨면 PM 화면에서 직접 처리합니다."
+        : "프로젝트 경로·PM 실행 지침·모델·홈페이지 스킬은 자동 준비됩니다. 도구 연결과 모델 인증은 실제 실행 시 확인합니다.",
   };
 }

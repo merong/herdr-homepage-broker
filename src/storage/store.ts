@@ -158,6 +158,9 @@ export class Store {
             "utf8",
           ),
         ),
+        // A lowered maxProjects must not refuse a checkpoint written under a
+        // higher one; the scheduler simply reserves nothing new.
+        16,
       );
       this.published = structuredClone(this.state);
     } catch (e: any) {
@@ -171,7 +174,12 @@ export class Store {
         "Writer stopped after a storage failure; restart and reconcile",
       );
     next.revision = this.state.revision + 1;
-    checkpoint(next);
+    // The scheduler never reserves beyond maxProjects; a limit lowered while
+    // more runs hold a reservation must not stop the writer.
+    const reserved = Object.values(this.state.projects).filter(
+      (p) => p.runs.find((r) => r.run_id === p.current_run_id)?.slot,
+    ).length;
+    checkpoint(next, Math.max(this.config.maxProjects ?? 2, reserved));
     const serialized = JSON.stringify(next, null, 2);
     try {
       await atomic(path.join(this.dir, "broker-checkpoint.json"), serialized);
@@ -225,6 +233,9 @@ export class Store {
         resume_required: r.resume_required,
         execution_requested: !!r.execution_requested,
         orchestration: r.orchestration ?? null,
+        // Present only on agy runs and variants; other files stay as before.
+        ...(r.engine ? { engine: r.engine } : {}),
+        ...(p.variant ? { variant: p.variant } : {}),
         slot_reserved: r.slot,
         operations: r.operations.map(({ request, ...op }) => op),
       },
@@ -232,6 +243,7 @@ export class Store {
       "agents.json": {
         ...common,
         orchestration_mode: r.orchestration?.mode ?? "legacy",
+        ...(r.engine ? { engine: r.engine } : {}),
         agents: r.agents.map(({ token, seq, ...a }) => ({
           ...a,
           project_id: p.project_id,

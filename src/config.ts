@@ -1,12 +1,41 @@
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { Config, fail } from "./contracts/types.js";
+import {
+  AGY_DEFAULTS,
+  Config,
+  POOL_MAX,
+  agyEffort,
+  agyModels,
+  agyModes,
+  fail,
+} from "./contracts/types.js";
+// Five panes per engine wait in the homepage session; how many build at once
+// is maxProjects, not the pool size.
+// `warm` is off by default: the panes are made ahead and hold a shell only;
+// an agent is started when a run is seated. Switching it on keeps a standby
+// agent in every free pane (it shows that the CLI starts and is logged in).
+export const POOL_DEFAULTS = { claude: 5, agy: 5, warm: false };
 export const defaultConfigFile = () =>
   path.join(
     process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
     "herdr-homepage/config.json",
   );
+// Herdr keeps a session's socket under $XDG_CONFIG_HOME/herdr whatever
+// HERDR_CONFIG_PATH says (that variable moves the config file only), while
+// this broker derives the socket path from HERDR_CONFIG_PATH. When the two
+// point at different folders the socket API and the `herdr --session` CLI
+// would talk to different sessions: `doctor` says so.
+export function herdrPathWarning(env: NodeJS.ProcessEnv = process.env) {
+  if (!env.HERDR_CONFIG_PATH) return null;
+  const home = path.join(
+    env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
+    "herdr",
+  );
+  return path.dirname(path.resolve(env.HERDR_CONFIG_PATH)) === home
+    ? null
+    : "HERDR_CONFIG_PATH 는 Herdr 의 설정 파일만 옮깁니다. Herdr 는 세션 소켓을 XDG_CONFIG_HOME 아래 herdr 폴더에 두므로, 세션을 따로 두려면 XDG_CONFIG_HOME 도 그 상위 폴더로 함께 지정하세요. 지금 조합에서는 브로커의 소켓 호출과 herdr 명령이 서로 다른 세션을 볼 수 있습니다.";
+}
 export async function config(file?: string): Promise<Config> {
   const root =
     process.env.HOMEPAGE_STATE_DIR ??
@@ -46,10 +75,51 @@ export async function config(file?: string): Promise<Config> {
     session: "homepage",
     model: "claude-opus-5-5",
     effort: "high",
-    maxProjects: 2,
-    maxPreviews: 2,
+    maxProjects: user.maxProjects ?? 2,
+    maxPreviews: user.maxPreviews ?? 2,
+    pool: { ...POOL_DEFAULTS, ...user.pool },
     web: { enabled: true, port: 7318, ...user.web },
+    agy: { ...AGY_DEFAULTS, ...user.agy },
   };
+  const whole = (v: unknown, min: number, max: number) =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  if (!whole(c.maxProjects, 1, 16) || !whole(c.maxPreviews, 1, 8))
+    fail(
+      "invalid_config",
+      "maxProjects must be an integer 1..16 and maxPreviews an integer 1..8",
+    );
+  if (
+    (user.pool !== undefined &&
+      (!user.pool ||
+        typeof user.pool !== "object" ||
+        Array.isArray(user.pool) ||
+        Object.keys(user.pool).some(
+          (key) => !["claude", "agy", "warm"].includes(key),
+        ))) ||
+    !whole(c.pool!.claude, 0, POOL_MAX) ||
+    !whole(c.pool!.agy, 0, POOL_MAX) ||
+    typeof c.pool!.warm !== "boolean"
+  )
+    fail(
+      "invalid_config",
+      `pool accepts claude: 0..${POOL_MAX}, agy: 0..${POOL_MAX} and warm: boolean`,
+    );
+  // Only the listed Neon models and modes; a typo never becomes a fallback.
+  if (
+    (user.agy !== undefined &&
+      (!user.agy ||
+        typeof user.agy !== "object" ||
+        Array.isArray(user.agy) ||
+        Object.keys(user.agy).some(
+          (key) => !["model", "mode"].includes(key),
+        ))) ||
+    !agyModels.includes(c.agy!.model) ||
+    !agyModes.includes(c.agy!.mode)
+  )
+    fail(
+      "invalid_config",
+      `agy accepts model: ${agyModels.join(" | ")} and mode: ${agyModes.join(" | ")}`,
+    );
   if (
     (user.web !== undefined &&
       (!user.web ||
@@ -150,6 +220,12 @@ export function actionGuard(c: Config) {
   )
     fail("session_mismatch", "Open this action in the homepage session");
 }
+// The agy run's model, mode and effort. Config objects built without
+// config() (tests) get the defaults.
+export const agySettings = (c: Config) => {
+  const agy = { ...AGY_DEFAULTS, ...c.agy };
+  return { ...agy, effort: agyEffort(agy.model) };
+};
 export const stateDir = (c: Config) =>
   path.join(c.stateRoot, "sessions/homepage");
 export const brokerSocket = (c: Config) =>
