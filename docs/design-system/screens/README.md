@@ -1,6 +1,6 @@
 # 화면 캡처
 
-2026-12-18에 로컬 브로커(`http://127.0.0.1:7318`, 앱 0.13.0)의 실제 화면을 찍은 것입니다. 실행 중인 브로커가 주는 CSS·JS가 기준 커밋 `7a9ac54`의 파일과 같은지 해시로 확인한 뒤 찍었습니다. WebP, 32장, 합계 약 2.6MB.
+2026-12-18에 로컬 브로커(`http://127.0.0.1:7318`, 앱 0.13.0)의 실제 화면을 찍은 것입니다. 실행 중인 브로커가 주는 CSS·JS가 기준 커밋 `7a9ac54`의 파일과 같은지 해시로 확인한 뒤 찍었습니다. WebP, 44장, 합계 약 3.0MB(디자인 시스템 페이지 12장은 아래에 적은 대로 따로 찍었습니다).
 
 파일 이름은 `<화면>-<테마>-<폭>.webp`입니다. 폭 1440은 1440×900, 900은 900×1000, 390은 390×844 뷰포트이고 `full`이 붙거나 세로가 긴 것은 페이지 전체입니다.
 
@@ -45,6 +45,23 @@
 | `chat-ask-preview-light-1440.webp` · `chat-ask-preview-dark-1440.webp` | 컨셉 카드의 "화면 구조 고치기"(미리보기 선택 컴포넌트) |
 | `chat-light-390.webp` · `chat-dark-390.webp` | 좁은 폭(카드 바) |
 | `request-docs-light-1440.webp` | 문서 직접 작성 탭 |
+
+## 디자인 시스템 페이지 (`/design-system`)
+
+같은 날, 이 페이지를 더한 빌드를 별도 포트의 격리된 뷰어(`node dist/tests/web-preview.js`, 임시 상태와 가짜 Herdr)로 띄워 찍었습니다. 화면의 프로젝트 이름·시각·터미널 글은 페이지에 적어 둔 고정 예시입니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `design-system-light-1440.webp` · `design-system-dark-1440.webp` | 첫 화면: 위 막대(내려받기 · 테마 전환), 목차, 개요, 색 토큰 |
+| `design-system-button-light-1440.webp` | 버튼, 아이콘 버튼, 배지 |
+| `design-system-card-light-1440.webp` · `design-system-card-dark-1440.webp` | 카드·패널(요약 줄, 그룹 상자, 행 카드, 검토 카드) |
+| `design-system-terminal-light-1440.webp` | 터미널 미러와 썸네일 |
+| `design-system-character-light-1440.webp` | 캐릭터 아트(재사용 대상 아님 표시)와 내려받기 |
+| `design-system-dialog-light-1440.webp` | 예시 대화상자를 연 상태 |
+| `design-system-light-390.webp` · `design-system-dark-390.webp` | 좁은 폭 첫 화면(가로로 미는 목차) |
+| `design-system-button-light-390.webp` · `design-system-button-dark-390.webp` | 좁은 폭의 버튼 구역 |
+
+이 페이지에서 눈으로 확인하지 못한 것: 1440·900·390px 밖의 폭, 동작 줄이기 설정, Chromium 밖의 브라우저(토큰 목록은 `document.styleSheets`의 사용자 정의 속성 열거에 기대므로 다른 엔진에서는 한 번 확인이 필요합니다), 실제 클립보드 권한 창.
 
 ## 가린 것
 

@@ -10,6 +10,7 @@ import { Concept } from "./Concept";
 import { Questions } from "./Questions";
 import { Character } from "./agents/Character";
 import { WorkStudio } from "./studio/WorkStudio";
+import { DesignCast, DesignKit } from "./DesignSystem";
 // Built by @tailwindcss/vite into ui/chat-kit.css (only dashboard.html links
 // it); in this IIFE build the CSS is extracted, never injected at runtime.
 import "./chat/ui/kit.css";
@@ -27,6 +28,8 @@ const components: Record<string, ComponentType<any>> = {
   Landing,
   Concept,
   Questions,
+  DesignCast,
+  DesignKit,
 };
 
 // The plain-JS shell rebuilds its DOM on every snapshot. Each React part lives
