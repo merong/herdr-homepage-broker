@@ -275,6 +275,43 @@ export class Dashboard {
       );
   }
 
+  // Who holds each pane ID right now. Herdr numbers workspaces and panes from
+  // 1 again in a recreated session, so an ID kept in the checkpoint can name
+  // another project's pane. One read-only snapshot per ~second serves every
+  // viewer.
+  private live?: {
+    at: number;
+    read: Promise<Map<string, { terminal_id?: string; workspace_id?: string }>>;
+  };
+  private livePanes() {
+    if (this.live && Date.now() - this.live.at < 900) return this.live.read;
+    const read = this.herdr!.snapshot().then(
+      (s: any) =>
+        new Map<string, { terminal_id?: string; workspace_id?: string }>(
+          [...(s.panes ?? []), ...(s.agents ?? [])].map((x: any) => [
+            x.pane_id,
+            x,
+          ]),
+        ),
+    );
+    this.live = { at: Date.now(), read };
+    read.catch(() => {
+      if (this.live?.read === read) this.live = undefined;
+    });
+    return read;
+  }
+  // True only when Herdr shows this pane ID under another terminal. A pane
+  // that is gone, or a Herdr that does not answer, is left for the caller's
+  // own Herdr call to report.
+  private async foreign(pane: string, terminal?: string | null) {
+    try {
+      const x = (await this.livePanes()).get(pane);
+      return !!x && !!terminal && x.terminal_id !== terminal;
+    } catch {
+      return false;
+    }
+  }
+
   // Several viewers (list thumbnail + detail mirror, more tabs) share one
   // `pane read` per pane per ~second instead of each spawning the Herdr CLI.
   private paneText(pane: string) {
@@ -465,6 +502,26 @@ export class Dashboard {
           const workspace = p.herdr.workspace_id;
           if (!workspace)
             fail("no_workspace", "아직 Herdr workspace가 없습니다.");
+          // The workspace ID may now belong to another project (see
+          // livePanes). Open it only while Herdr shows one of this project's
+          // own panes there; a workspace with no pane yet is the broker's.
+          const live = await this.livePanes().catch(() => null);
+          const own = p.agents.filter((a) => a.herdr.pane_id);
+          if (
+            live &&
+            own.length &&
+            !own.some((a) => {
+              const x = live.get(a.herdr.pane_id!);
+              return (
+                x?.terminal_id === a.herdr.terminal_id &&
+                x?.workspace_id === workspace
+              );
+            })
+          )
+            fail(
+              "workspace_gone",
+              "이 프로젝트의 PM 화면이 Herdr에 남아 있지 않습니다.",
+            );
           // Display only: switches the Herdr client view, never business state.
           try {
             await this.herdr!.cli(["workspace", "focus", workspace], 5000);
@@ -1092,6 +1149,10 @@ export class Dashboard {
       };
       if (!pane || agent.runtime.status === "stopped") {
         json(200, { ...base, available: false, reason: "no_pane" });
+        return true;
+      }
+      if (await this.foreign(pane, agent.herdr.terminal_id)) {
+        json(200, { ...base, available: false, reason: "pane_unverified" });
         return true;
       }
       try {

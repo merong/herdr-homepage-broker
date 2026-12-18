@@ -98,7 +98,7 @@ Herdr는 최소 0.8.0, socket protocol 19 이상이 필요하며 현재 검증 �
 
 ## 원격 배포
 
-`scripts/deploy.sh`(노트북에서 실행) + `deploy/`(서버 스크립트 `remote/`, LaunchAgent·cloudflared 템플릿, `.env.example`, 사용법 `README.md`)가 macOS 서버(ssh 별칭 `samdori`)에 릴리스를 올립니다. 서버에서는 LaunchAgent 두 개가 돕니다: 큐 워커인 전용 Herdr 세션 서버(`herdr --session homepage server`)와 브로커(`broker start`, 127.0.0.1:7318). 플러그인은 현재 릴리스 폴더를 `plugin link`로 연결합니다(GitHub 설치판 아님). 경로는 모두 `deploy/remote/env.sh`의 `HOMEPAGE_*` 환경 변수로 배포 폴더 `shared/` 아래에 둡니다.
+`scripts/deploy.sh`(노트북에서 실행) + `deploy/`(서버 스크립트 `remote/`, LaunchAgent·cloudflared 템플릿, `.env.example`, 사용법 `README.md`)가 macOS 서버(ssh 별칭 `samdori`)에 릴리스를 올립니다. 서버에서는 LaunchAgent 두 개가 돕니다: 큐 워커인 전용 Herdr 세션 서버(`herdr --session homepage server`)와 브로커(`broker start`, 127.0.0.1:7318). 플러그인은 현재 릴리스 폴더를 `plugin link`로 연결합니다(GitHub 설치판 아님). 상태·설정·확장 store 경로는 `deploy/remote/env.sh`의 `HOMEPAGE_*` 환경 변수로 배포 폴더 `shared/` 아래에 둡니다. 제작 프로젝트 위치는 배포 스크립트가 정하지 않고 브로커의 `projectsRoot` 기본값(서버 계정 홈의 `~/herdr-homepages`)을 따릅니다(사용자 결정 2026-12-18. 경로를 새로 하드코딩하지 않고 `projectsRoot` 설정으로만 참조).
 
 - 앱에는 인증이 없고 `Host`가 localhost일 때만 받습니다. 그래서 터널(`builder.oootool.com`)은 인증을 확인하는 공개 게이트(127.0.0.1:7319, 아직 없음)만 가리키고, `tunnel` 명령은 `PUBLIC_AUTH`와 게이트 health가 확인될 때만 동작합니다. cloudflared 템플릿의 `service`를 브로커 포트로 바꾸거나 `httpHostHeader`를 넣지 않습니다.
 - 서버의 다른 서비스, herdr `default` 세션, `~/.cloudflared`의 기존 파일은 건드리지 않습니다. `builderctl`이 다루는 것은 배포 폴더와 `com.oootool.builder.*` LaunchAgent뿐입니다.

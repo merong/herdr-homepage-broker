@@ -5,6 +5,7 @@ import {
   minutes,
   statusNames,
   taskNames,
+  taskTitle,
   useEvents,
   useNow,
   useShots,
@@ -53,13 +54,14 @@ const roles: Record<string, string> = {
   designer: "디자이너",
 };
 const stageName = (t: Task) =>
-  native.includes(t.task_id) ? t.task_id : t.title;
+  native.includes(t.task_id) ? t.task_id : taskTitle(t.task_id, t.title);
 
 // The one line that says where the run is: the current stage, or what the
 // run waits for when no task is in progress.
 function headline(p: Project): { stage: string; task?: string; at?: Task } {
   const t = p.tasks.find((x) => activeTask.has(x.status));
-  const extra = (x: Task) => (x.title !== stageName(x) ? x.title : undefined);
+  const extra = (x: Task) =>
+    x.task_id !== "plan" && x.title !== stageName(x) ? x.title : undefined;
   if (t)
     return activeRun.has(p.status)
       ? {

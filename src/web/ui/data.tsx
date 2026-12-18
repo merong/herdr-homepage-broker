@@ -123,6 +123,11 @@ export const statusNames: Record<string, string> = {
   cancelled: "취소됨",
   superseded: "대체됨",
 };
+// The first task of every run ("plan") carries the instruction written for the
+// PM as its title. The screen shows a short name instead; the instruction
+// stays available as a tooltip.
+export const taskTitle = (taskId: string | undefined, title: string) =>
+  taskId === "plan" ? "계획 세우기" : title;
 export const taskNames: Record<string, string> = {
   pending: "대기",
   running: "진행 중",

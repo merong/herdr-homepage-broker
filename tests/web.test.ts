@@ -540,6 +540,52 @@ test("W10 terminal mirror reads the PM pane through Herdr once per second per pa
   }
 });
 
+test("W22 a pane ID that another terminal now holds is neither mirrored nor focused", async () => {
+  const f = await setup();
+  try {
+    const { a } = await withPane(f);
+    const csrf = (await (await fetch(f.url + "/api/bootstrap")).json()).csrf;
+    const focus = () =>
+      fetch(f.url + "/api/projects/focus", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: f.url,
+          "X-Homepage-Token": csrf,
+        },
+        body: JSON.stringify({ project_id: "company" }),
+      });
+    const url = f.url + "/api/projects/company/terminal";
+    // The Herdr session was recreated: it numbers from w1:p1 again, so the
+    // ID in the checkpoint now names a pane that belongs to someone else.
+    const live = f.h.panes.find((x) => x.pane_id === "w1:p1");
+    live.terminal_id = "term-other";
+    f.h.paneText.set("w1:p1", "another project's screen");
+    const foreign = await fetch(url).then((r) => r.json());
+    assert.equal(foreign.available, false);
+    assert.equal(foreign.reason, "pane_unverified");
+    assert.equal("text" in foreign, false);
+    assert.deepEqual(f.h.reads, []);
+    const refused = await focus();
+    assert.equal(refused.status, 409);
+    assert.equal((await refused.json()).error, "workspace_gone");
+    assert.equal(
+      f.h.calls.some((c) => c[0] === "workspace" && c[1] === "focus"),
+      false,
+    );
+    // The project's own pane (same terminal) is read and opened as before.
+    live.terminal_id = a.herdr.terminal_id;
+    await new Promise((r) => setTimeout(r, 1000));
+    const own = await fetch(url).then((r) => r.json());
+    assert.equal(own.available, true);
+    assert.equal(own.text, "another project's screen");
+    assert.equal((await focus()).status, 200);
+    assert.deepEqual(f.h.calls.at(-1), ["workspace", "focus", "w1"]);
+  } finally {
+    await f.close();
+  }
+});
+
 test("W11 events.jsonl records commit differences and pages newest first", async () => {
   const f = await setup();
   try {

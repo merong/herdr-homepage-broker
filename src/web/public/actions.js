@@ -194,10 +194,12 @@
   }
   // Coming onto the page (toolbar button, landing link or hero, back/forward,
   // reload): a kept init/submit request opens where its retry buttons are.
+  // One that was already accepted has nothing to retry, so it doesn't pull
+  // the page away from the chat (a sentence from the landing hero lands there).
   // The focus goes to the chat input (Concept focuses it when it becomes
   // active) or, on the document tab, to that tab.
   function enterRequest() {
-    showRequestTab(draft ? "docs" : requestTab);
+    showRequestTab(draft && !draft.submitted ? "docs" : requestTab);
     if (requestTab === "docs")
       $("request-tab-docs").focus({ preventScroll: true });
     // Already on the page (the toolbar button again): active doesn't change,
@@ -439,7 +441,8 @@
   // known) and a kept init/submit request (restored below) opens its tab.
   let kept = false;
   try {
-    kept = !!JSON.parse(sessionStorage.getItem(key))?.request_id;
+    const saved = JSON.parse(sessionStorage.getItem(key));
+    kept = !!saved?.request_id && !saved.submitted;
   } catch {}
   $("request-chat-missing").hidden = !!window.BrokerUI;
   showRequestTab(kept ? "docs" : "chat");
@@ -553,11 +556,16 @@
           lock(true);
           directory();
           message(
-            "이전 요청이 보존되어 있습니다. 동일 요청으로 재시도하거나 새 요청 작성을 선택하세요.",
+            saved.submitted
+              ? "이 요청은 이미 접수했습니다. 다른 홈페이지를 요청하려면 새 요청 작성을 선택하세요."
+              : "이전 요청이 보존되어 있습니다. 동일 요청으로 재시도하거나 새 요청 작성을 선택하세요.",
           );
+          if (saved.submitted)
+            $("request-send").textContent =
+              "homepage로 전송 · 동일 요청 재사용";
         }
       } catch {}
-      showRequestTab(draft ? "docs" : "chat");
+      showRequestTab(draft && !draft.submitted ? "docs" : "chat");
       requestRoute();
     })
     .catch(() => {

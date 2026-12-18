@@ -925,6 +925,12 @@ body[data-view="structure"] .app-inspector {
   flex-wrap: wrap;
   row-gap: 0;
 }
+/* A long task title stays inside its stage (legacy runs use whole sentences). */
+.stage-label b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .stage-bar:indeterminate {
   background: linear-gradient(
       90deg,

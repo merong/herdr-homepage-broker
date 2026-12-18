@@ -78,13 +78,13 @@ install_node() {
 }
 
 ensure_dirs() {
-  mkdir -p "$ROOT/releases" "$ROOT/bin" "$ROOT/runtime" "$ROOT/shared/logs" "$ROOT/shared/projects" "$ROOT/shared/extensions"
+  mkdir -p "$ROOT/releases" "$ROOT/bin" "$ROOT/runtime" "$ROOT/shared/logs" "$ROOT/shared/extensions"
   mkdir -p "$ROOT/shared/state" "$ROOT/shared/tunnel"
   chmod 700 "$ROOT/shared/state" "$ROOT/shared/tunnel"
   if [ ! -f "$ROOT/shared/config.json" ]; then
     # 처음 한 번만 쓴다. 운영자가 고친 값(stallAfterMinutes, allowExecution 등)은 유지된다.
-    printf '{\n  "projectsRoot": "%s",\n  "web": { "enabled": true, "port": %s }\n}\n' \
-      "$ROOT/shared/projects" "$WEB_PORT" >"$ROOT/shared/config.json"
+    # projectsRoot 는 적지 않는다. 브로커 기본값(~/herdr-homepages)을 쓰고, 바꿀 때만 운영자가 이 파일에 적는다.
+    printf '{\n  "web": { "enabled": true, "port": %s }\n}\n' "$WEB_PORT" >"$ROOT/shared/config.json"
   fi
 }
 
