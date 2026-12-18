@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 홈페이지 브로커(웹 화면 127.0.0.1:@WEB_PORT@ + 큐 스케줄러). 환경 변수는 bin/env.sh가 넣는다.
+     생성물: builderctl이 deploy/launchd/builder.broker.plist.in 으로 그린다. 직접 고치지 않는다.
+     놓는 곳: @HOME@/Library/LaunchAgents/@LABEL_PREFIX@.broker.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>@LABEL_PREFIX@.broker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@ROOT@/bin/run-broker</string>
+  </array>
+  <key>WorkingDirectory</key><string>@ROOT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+    <key>SHELL</key><string>/bin/zsh</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>ExitTimeOut</key><integer>30</integer>
+  <key>StandardOutPath</key><string>@ROOT@/shared/logs/broker.log</string>
+  <key>StandardErrorPath</key><string>@ROOT@/shared/logs/broker.log</string>
+</dict>
+</plist>

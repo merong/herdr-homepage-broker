@@ -70,3 +70,7 @@ npm test
 ```
 
 테스트는 로컬 소켓·파일·프로세스·HTTP와 시험용 Herdr/MCP를 사용하며 모델 호출은 없습니다. 실제 세션을 사용하는 `test:herdr`, `test:plugin`은 운영 작업이 없는 개발 환경에서만 실행하세요.
+
+## 원격 배포
+
+macOS 서버에 LaunchAgent(전용 Herdr 세션 서버 + 브로커)로 올리는 방법은 [deploy/README.md](deploy/README.md)를 봅니다. `scripts/deploy.sh release` 한 번으로 빌드·업로드·전환·확인을 합니다.

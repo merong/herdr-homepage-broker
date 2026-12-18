@@ -1,0 +1,10 @@
+#!/bin/bash
+# LaunchAgent <prefix>.herdr 가 실행한다. 큐 워커(PM 에이전트 pane)를 맡는 전용 Herdr 세션 서버.
+# 세션 이름 homepage는 브로커가 고정한 값이다(src/config.ts). default 세션과 소켓·상태가 분리된다.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+. "$ROOT/bin/env.sh"
+HERDR="$(command -v herdr)"
+echo "[run-herdr] $(date '+%F %T') start $HERDR --session homepage server"
+cd "$HOME"
+exec "$HERDR" --session homepage server
