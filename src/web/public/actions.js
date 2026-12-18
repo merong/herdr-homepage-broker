@@ -638,6 +638,8 @@
     "timeout",
     "disconnected",
     "cli_failed",
+    "storage_unknown",
+    "variant_failed",
   ];
   async function createVariant(project_id, engine, say) {
     let request;

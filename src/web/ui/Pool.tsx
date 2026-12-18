@@ -214,9 +214,11 @@ function usePoolScreens(
 }
 
 const screenFaults: Record<string, string> = {
-  no_pane: "화면 없음",
+  // engine-contract 9.a: not made yet or gone / the ID belongs to another
+  // terminal now / Herdr could not read it.
+  no_pane: "pane 없음",
   pane_not_found: "pane 없음",
-  pane_unverified: "pane 닫힘",
+  pane_unverified: "pane 확인 안 됨",
   read_failed: "읽기 실패",
 };
 
