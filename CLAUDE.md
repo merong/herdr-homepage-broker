@@ -106,6 +106,6 @@ Herdr는 최소 0.8.0, socket protocol 19 이상이 필요하며 현재 검증 �
 
 ## 저장소 관례
 
-- `dist/`, `.runtime/`(로컬 실험 스크립트·로그), 그리고 `docs/installation.md`와 `docs/usage.md`를 제외한 `docs/*`는 gitignore 대상입니다. docs의 기획·리서치·검증 문서는 로컬에만 있습니다.
+- `dist/`, `.runtime/`(로컬 실험 스크립트·로그), 그리고 `docs/installation.md`, `docs/usage.md`, `docs/design-system/`을 제외한 `docs/*`는 gitignore 대상입니다. docs의 기획·리서치·검증 문서는 로컬에만 있습니다. `docs/design-system/`은 웹 UI에 구현된 디자인 시스템의 기록(토큰·컴포넌트·레이아웃·아이콘·불일치 목록)과 재사용 토큰 패키지 `export/`입니다. `export/`의 파일은 `node docs/design-system/export/sync.mjs build`로 만들고 `check`로 원본 `src/web/public/tokens.css`와 대조하므로 직접 고치지 않습니다.
 - Herdr의 `plugin install`이 `herdr-plugin.toml`의 `[[build]]`(`npm ci --ignore-scripts`, `npm run build`, `node dist/src/cli.js extensions sync --best-effort`)를 실행하므로 dist는 커밋하지 않습니다. 확장 store는 저장소 밖이라 플러그인을 다시 설치해도 프로젝트의 링크가 유지됩니다.
 - 버전을 올릴 때는 `package.json`, `package-lock.json`, `herdr-plugin.toml`, `src/version.ts`, `claude-plugin/homepage-studio/.claude-plugin/plugin.json`, README.md와 `docs/installation.md`의 `--ref vX.Y.Z`를 함께 바꿉니다. 사용자에게 보이는 변경 사항은 `docs/usage.md`에 `## … (X.Y.Z)` 섹션으로 추가합니다.

@@ -1,0 +1,322 @@
+# 아이콘·일러스트
+
+아이콘 세트와 쓰는 규칙(1절), 에이전트 캐릭터 아트(2~3절), 그 밖의 그림(4절)을 적습니다. 경로는 저장소 루트 기준이고 줄 번호는 커밋 `7a9ac54`의 값입니다.
+
+| 구분 | 다른 앱에서 참조할 때 |
+| --- | --- |
+| 1절 아이콘 | **가져다 씁니다.** 세트는 공개 라이브러리(lucide)이고 규칙은 `.icon` 클래스 세 개입니다. |
+| 2~3절 캐릭터 아트 | **재사용 대상이 아닙니다.** 이 제품의 고유 자산입니다. 구조만 기록합니다. |
+| 4절 장면 그림·영상·견본 그림 | **재사용 대상이 아닙니다.** 제품 화면 전용입니다. |
+
+## 1. 아이콘
+
+### 1.1 세트
+
+- [lucide](https://lucide.dev) `lucide-react` 1.55.0, ISC 라이선스(`package.json:38`). 다른 아이콘 세트는 쓰지 않습니다.
+- 모양: `viewBox="0 0 24 24"`, 채움 없이 선만(`fill: none; stroke: currentColor`), 끝과 모서리가 둥급니다(`round`).
+- 색은 늘 `currentColor`입니다. 아이콘에 색을 따로 주지 않고 부모의 글자색을 따릅니다.
+
+### 1.2 크기와 선 굵기 (`src/web/public/bundle.css:38-57`)
+
+| 클래스 | 크기 | 선 굵기 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `.icon` | 16px | 1.75 | 아이콘 버튼(`.icon-btn`), 랜딩 버튼, 대화상자 닫기 |
+| `.icon.icon-sm` | 14px | 1.75 | 글자 옆 아이콘의 기본(`.btn` 안, 배너, 목록). 셸의 `icon()` 기본값(`app.js:83`) |
+| `.icon.icon-xs` | 12px | 2 | 11~12px 글자 옆(메타 줄, 작은 링크, 꼬리표) |
+
+- 공통: `flex: none; stroke-linecap: round; stroke-linejoin: round`.
+- 글자와의 간격은 아이콘이 아니라 부모가 정합니다(`.btn`의 `gap`, 채팅 kit Button의 `gap-1.5`).
+- 맥락에서 크기를 다시 정한 곳이 있습니다: 요청 탭 16px(`app.css:1659-1662`), 랜딩의 예시 버튼 18px·전송 버튼 19px(선 2.2)·진행 창 체크 24px(선 3)([inconsistencies.md](inconsistencies.md) C.7).
+- 채팅 위젯은 `.icon` 클래스 대신 Tailwind 크기 유틸리티를 씁니다. kit `Button` 안의 svg는 기본 `size-4`(16px), `xs`·`icon-xs` 크기에서는 `size-3.5`(14px)이고(`src/web/ui/chat/ui/button.tsx:7,24,28`), 그 밖에는 `size-3`~`size-5`를 요소마다 적습니다. 선 굵기는 lucide 기본값(2)이고 체크·보내기 화살표만 `strokeWidth` 2.4~3으로 굵게 씁니다([chat.md](chat.md) 2절).
+
+### 1.3 접근성
+
+- 아이콘은 장식입니다. 셸이 만드는 svg에는 늘 `aria-hidden="true"`가 붙고(`app.js:88`), React 쪽은 랜딩이 `aria-hidden`을 직접 적고, 그 밖에는 lucide-react가 접근성 속성이 없는 아이콘에 붙이는 기본값에 기댑니다.
+- 글자 없이 아이콘만 있는 버튼은 버튼에 `aria-label`을 둡니다(예: `dashboard.html:72-84`의 도움말·인스펙터 버튼). 상태가 있는 버튼은 `aria-pressed`를 함께 씁니다.
+- 배지·배너의 상태 아이콘 옆에는 글자가 함께 있습니다. 아이콘과 색만으로 상태를 전하는 곳은 상태 점(`.dot`)뿐이고, 그 옆에도 글자가 옵니다([components.md](components.md) 3절).
+
+### 1.4 셸 아이콘 (`src/web/public/icons.js`)
+
+번들러 없는 셸(plain JS)은 lucide-react를 불러올 수 없어서, `scripts/icons.mjs`가 필요한 아이콘의 경로 데이터만 뽑아 `icons.js`(`window.BrokerIcons`)로 만들어 둡니다. 쓰는 방법은 둘입니다.
+
+```html
+<!-- 1) 마크업: data-icon. app.js:1099-1107이 로드할 때 svg를 앞에 끼웁니다 -->
+<button class="btn" data-icon="refresh">상태 체크</button>
+<button class="icon-btn" data-icon="help" aria-label="도움말"></button>
+```
+
+```js
+// 2) 코드: app.js:83-95 의 icon(name, cls = "icon icon-sm")
+node.append(icon("external"), "미리보기 열기");
+```
+
+`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1099-1107`).
+
+| 키 | lucide 이름 | 쓰는 곳 |
+| --- | --- | --- |
+| `plus` | plus | 제작 요청 버튼 `dashboard.html:54` |
+| `refresh` | refresh-cw | 상태 체크 버튼 `dashboard.html:48` |
+| `external` | external-link | 미리보기 링크 `app.js:390` |
+| `globe` | globe | `app.js:585` |
+| `braces` | braces | 상태 JSON 버튼 `app.js:767` |
+| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:45`, `app.js:539,805` |
+| `help` | circle-question-mark | 도움말 버튼 `dashboard.html:75` (`question`과 같은 그림) |
+| `alert` | triangle-alert | 경고 배너 `app.js:118,833` |
+| `check` | circle-check | MCP 연결됨 배지 `live.js:64` |
+| `fail` | circle-x | 오류 배너 `dashboard.html:154` |
+| `pause` | circle-pause | `app.js:405` |
+| `play` | circle-play | `app.js:812` |
+| `search` | search | 검색칸 `dashboard.html:100` |
+| `panel` | panel-right | 인스펙터 토글 `dashboard.html:81` |
+| `back` | chevron-left | 뒤로 `app.js:766` |
+| `close` | x | 대화상자 닫기 `dashboard.html:310,337,349,364` |
+| `chat` | messages-square | 요청 탭 `dashboard.html:182` |
+| `doc` | file-text | 요청 탭 `dashboard.html:192` |
+| `terminal` · `image` · `timer` · `more` | square-terminal · image · timer · ellipsis | 셸 코드에서 참조하지 않음 |
+
+22개 키, 그림은 21가지입니다.
+
+### 1.5 React 쪽 아이콘
+
+React 컴포넌트는 `lucide-react`에서 직접 가져옵니다. 대시보드·랜딩 컴포넌트는 `className="icon icon-sm"`처럼 1.2절의 클래스를 붙이고, 채팅 위젯은 Tailwind 크기 유틸리티를 붙입니다. `src/web/ui` 전체에서 가져오는 이름은 57개입니다(그중 `CheckIcon`·`ChevronRightIcon`·`CircleIcon`은 번들에 들어가지 않는 kit 사본에만 있습니다).
+
+| 쓰는 곳 | 이름 |
+| --- | --- |
+| 대시보드·랜딩만 (12) | ArrowUpRight, CircleCheck, CircleQuestionMark, Clapperboard, Dices, ExternalLink, History, LayoutDashboard, Maximize2, Menu, Pause, Play |
+| 양쪽 (7) | ArrowRight, Check, ChevronDown, ChevronRight, Sparkles, Square, X |
+| 채팅 위젯만 (38) | ArrowDown, ArrowUp, BriefcaseBusiness, Camera, CheckIcon, ChevronRightIcon, CircleAlert, CircleIcon, CircleStop, ClipboardList, CodeXml, Copy, CornerDownLeft, FileText, ImageUp, Info, Lightbulb, ListChecks, LockKeyhole, MessageCircle, MessageCircleQuestion, Minus, MousePointerClick, Palette, PanelsTopLeft, Paperclip, PenLine, PencilLine, Plus, RefreshCw, RotateCcw, Rows3, Search, Signature, Store, Type, Users, UsersRound |
+
+### 1.6 세트 밖의 아이콘
+
+- `dashboard.html:68-70`의 테마 토글(달)과 `dashboard.html:94-96`의 "프로젝트 목록" 화살표는 `icons.js`를 거치지 않고 마크업에 `<svg class="icon">`으로 직접 적혀 있습니다. 화살표는 lucide `chevron-down`과 같은 경로(`m6 9 6 6 6-6`)이고, 달은 세트에 없는 직접 적은 경로입니다.
+- 랜딩 구역 제목 끝의 반짝이(`.spark`, `src/web/ui/Cast.tsx:92-105`)는 lucide가 아니라 손으로 그린 세 줄짜리 SVG입니다(`stroke: var(--lemon); stroke-width: 3.4`).
+
+---
+
+> **2~4절은 다른 앱에서 재사용하지 않습니다.** 에이전트 캐릭터, 장면 그림, 회의 영상, 견본 그림은 이 제품을 위해 만든 고유 자산입니다. 다른 애플리케이션이 이 디자인 시스템을 참조할 때는 토큰·컴포넌트·아이콘 규칙만 가져가고 아래 자산은 가져가지 않습니다. 여기서는 이 저장소 안에서 어떻게 구성되고 쓰이는지만 기록합니다.
+
+## 2. 캐릭터 아트
+
+### 2.1 구조 (`src/web/ui/agents/Character.tsx`)
+
+- 한 컴포넌트 `Character`가 랜딩·대시보드·채팅·토론 장면에서 함께 쓰입니다(파일 머리 주석 `:5-6`). 그림은 SVG 도형이 아니라 **투명 WebP 조각을 `<image>`로 합성**한 것이고, 눈 감은 모양·입 벌림·감탄 부호 같은 일부만 SVG path다.
+- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:441`).
+- 좌표계: `viewBox="0 0 120 120"`, 바닥 기준점 `(60, 107)`(`:29,158,362-364`). 몸 그림은 가로 중심 x=55, 아래 끝 y=100에 맞춥니다(`part(id+"-body", 55, 100 - h/2, w, h)`, `:392`). 모든 `<image>`는 `preserveAspectRatio="none"`(소품 `<image>`만 기본값, `:308-316`).
+- 역할별 리그 `rig[id]`(`:32-137`): `body[w,h]`, `eyes`(눈 높이 y), `span`(눈 사이 반폭), `free[x, y, 든 x]`(빈 손), `tool[x, y, size]`(소품), `grip[dx, dy]`(소품 중심 기준 쥔 손 위치).
+
+합성 순서(아래 → 위, `:359-435`):
+
+| 순서 | 요소 | 클래스 | 비고 |
+| --- | --- | --- | --- |
+| 1 | 바닥 그림자 `<ellipse cx=58 cy=107 rx=32 ry=4 fill="#20172c" opacity=".14">` | `.hud-shadow` | `crop="head"`면 없음 |
+| 2 | 묶음 | `g.hud-bob.cast-float` → `g.hud-lean`(`rotate(lean deg)`) → `g.hud-squash` → `g.hud-breath` | 모두 `transform-origin: 60px 107px` |
+| 3 | 몸 `<role>-body.webp` | `[data-part]` | 폭·높이는 `rig.body` |
+| 4 | 베레 `beret.webp`(48×32) | `g.agent-hat` | designer만(`:393-397`) |
+| 5 | 얼굴 `Face` | `g translate(55, eyes)` → `.hud-turn`(시선: `translate(turn*12px, …) rotate() scaleX()`) → `.hud-nod` → `.agent-gaze` → (`crop="head"`면 `scale(1.13)`) | `:160-252` |
+| 5a | 눈 2개 `eye.webp` | `g.hud-eyes` | 기본 10×14.6, developer 8.2×12, surprise·curious(오른쪽) 12×17, focus 높이 9 + ±11° 기울임. happy·cheer면 `<path>` 웃는 눈(`stroke="#281b1b"`, 폭 3.6) |
+| 5b | 안경 `glasses.webp`(56×24) | — | developer만 |
+| 5c | 입 | `g.hud-mouth` | 기본 `smile.webp`(10×5, happy 13×6.5, focus 10×2.6), surprise·curious는 타원 `#301d22`, cheer는 path `#361825` |
+| 5d | 말하는 입(타원 `#361825` + 혀 `#f88989`) | `g.hud-mouth-talk` | `talk`일 때만 렌더 |
+| 6 | 빈 손 `<role>-paw.webp`(16×19) | `g.hud-arm.hud-arm-f` → `g.hud-arm-wave` → `g.agent-free` | `crop="head"`면 `arms="cheer"`일 때만 |
+| 7 | 소품 `<role>-tool.webp`(size×size) + 쥔 손(15×17, `rotate(-24)`) | `g.hud-arm.hud-arm-b` → `g.hud-arm-wave` → `g.agent-grip` → `image.agent-tool` | 소품은 `crop="head"`면 없음 |
+| 8 | 감탄·물음 부호 | `g.hud-emote` | `fill="#ffba32" stroke="#50331e"`, `emote` prop |
+
+props(`:326-338`):
+
+| prop | 값 | 효과 |
+| --- | --- | --- |
+| `role` | `AgentId` 12종 | 리그·아트 선택, `data-role` |
+| `mood` | `normal`(기본) · `happy` · `curious` · `focus` · `surprise` · `cheer` | 눈·입 모양, `data-mood` |
+| `arms` | `rest`(기본) · `talk` · `work` · `cheer` | 두 손 위치(`Paws`, `:256-324`) |
+| `talk` | boolean | 말하는 입 렌더, `data-talk` |
+| `look` | 각도(−90~90으로 자름) | 얼굴 좌우 이동 |
+| `lean` | 각도 | 몸 기울임 |
+| `emote` | `ques` · `excl` | 머리 위 부호 |
+| `crop` | `"head"` | `viewBox`를 얼굴 중심 76×76(`55-38, eyes+1-38`)로 바꾸고 그림자·소품을 뺌, `data-crop` |
+| `className` `style` `ref` `aria-label` | — | SVG에 전달. 그 밖의 `data-*`도 `...svg`로 전달됨 |
+
+- 접근성 규칙(코드): `aria-label`이 있으면 `role="img"`, 없으면 `aria-hidden`(`:365-366`). `focusable="false"`. 랜딩 래퍼 `Cast.tsx`는 `label` prop이 true일 때만 `aria-label={이름}`을 넘기는데, 랜딩에서 `label`을 쓰는 곳은 없습니다(전부 `aria-hidden`, 이름은 주변 글자가 말함).
+- 랜딩 래퍼 `Character`(`Cast.tsx:57-89`): 클래스 `cast`, `data-cast=<id>`, `data-tone`, `data-active`, `data-off`를 붙이고 `mood`가 있으면 `arms="cheer"`, `active`면 `arms="work"; look=21; lean=3`, 아니면 `rest`. 랜딩에서 쓸 수 있는 id는 designer·developer를 뺀 10종(`CastId`, `:10`).
+
+### 2.2 역할 목록
+
+몸·소품 묘사는 아트 파일을 직접 열어 본 것과 FAQ 문구(`Landing.tsx:779-780`)를 함께 적었습니다. "랜딩 tone"은 `Cast.tsx:20-31`, "채팅 tone"은 `chat/huddle/roles.ts:11-60`, "스튜디오 조명색"은 `work.css:182-207`의 `--light`.
+
+| id | 이름(랜딩 / 채팅 / 대시보드 스튜디오) | 몸 | 소품 | 랜딩 tone | 채팅 tone | 스튜디오 `--light` | 실행되는 에이전트인가 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `concept` | 상담 에이전트 / 상담 / — | 보라 구름 | 말풍선(점 셋) | violet `#ae8bff` | `#b39bde` | — | 실제(`claude -p · 도구 없음`, `Landing.tsx:83`). 로고·마스코트도 이 캐릭터 |
+| `broker` | 브로커 / — / — | 초록 새싹(꼭지 달린 물방울) | 체크 클립보드 | sage `#56cfaa` | — | — | 에이전트가 아니라 "로컬 프로그램"(`Landing.tsx:89`) |
+| `pm` | Claude PM / PM(총괄) / 기획 | 주황 별 | 파란 깃발 | coral `#ff7970` | `#ff8742` | `#f39337` | 실제(프로젝트마다 한 명, `Landing.tsx:93-95`) |
+| `image` | 이미지 서브에이전트 / — / 이미지 | 노란 고양이 | 카메라 | yellow `--lemon` | — | `#f6a94e` | 실제(PM이 부르는 서브에이전트, `Landing.tsx:101,768`) |
+| `seo` | SEO 에이전트 / SEO / SEO | 하늘색 꽃 | 막대 차트 | sky `#4dcaff` | `#86d1fe` | 기본 `#6a9ff5` | 실제(서브에이전트, `Landing.tsx:107,772`) |
+| `security` | 보안 에이전트 / 보안 / 보안 | 파란 곰 | 체크 방패 | cobalt `#5284e4` | `#458edb` | `#4174eb` | 실제(서브에이전트·읽기 전용, `Landing.tsx:113,772`) |
+| `designer` | — / 디자이너 / 디자인 | 분홍 하트 + 남색 베레 | 팔레트 | (랜딩에서 안 씀) | `#f77d9b` | `#f277a6` | native run에서는 PM 한 세션의 역할 표시("PM 한 세션 · 역할별 표시", `WorkStudio.tsx:339`). 레거시 run은 "에이전트별 배정" |
+| `developer` | — / 개발담당 / 개발 | 살구색 둥근 몸 + 안경 | `</>` 키캡 | (랜딩에서 안 씀) | `#f1c050` | `#f5b433` | designer와 같음 |
+| `direction` | 방향 잡기 | 빨간 네 꼭지 별 | 붓 | coral | — | — | PM의 단계를 그린 것(FAQ: "붓·연필·돋보기·로켓을 든 네 캐릭터는 PM 한 명이 차례로 진행하는 작업 단계") |
+| `first-screen` | 첫 화면 | 연노랑 부채꼴(잎 모양) | 연필 | yellow | — | — | PM의 단계 |
+| `look` | 화면 검수 / — / 검수 | 청록 토끼 | 돋보기 | sage | — | `#26bdb5` | PM의 단계(대시보드에서는 `look` 역할로 자리에 앉음) |
+| `build-out` | 전체 페이지 | 보라 물방울 | 로켓 | violet | — | — | PM의 단계 |
+
+- 채팅의 여섯 역할(concept·pm·designer·developer·seo·security)은 `src/concept/catalog.ts:154-199`의 `TEAM_LIST`다. 대화에서 답을 쓰는 것은 claude 하나이고 역할은 주제 표시라는 설명은 저장소 `CLAUDE.md`에 있습니다.
+- 대시보드 스튜디오의 역할 이름은 `src/web/work.ts:34-42`의 `roleNames`.
+
+### 2.3 쓰이는 곳과 크기
+
+| 곳 | 호출 | 크기 | 근거 |
+| --- | --- | --- | --- |
+| 랜딩 머리·푸터 로고 | `Cast.Character id="concept" className="lp-logo"`; 팔·그림자 숨김 | 44px(≤559px 37px), `translateY(-2px)` | `Landing.tsx:193-200`, `landing.css:248-254,327-329` |
+| 히어로 단계 줄 | 단계 4종, `active`·`mood` | 약 88~156px([landing.md](landing.md) 1.3절) | `Landing.tsx:454-459` |
+| 스튜디오 미리보기 | 단계 4종 | 14cqw / 16cqw | `Studio.tsx:97-107` |
+| 팀 | 6종 | `clamp(88px, 11vw, 132px)` | `Landing.tsx:565` |
+| 진행 방식 | concept / 단계 4종 / broker | 56 / 44 / 46px | `Landing.tsx:613,626-628,648` |
+| 제작 사례 빈 상태 | pm, image | 72px | `Showcase.tsx:251-254` |
+| 마무리 띠 | 10종, `mood="happy"` | `min(80px, 10.2cqw)` | `Landing.tsx:811-845` |
+| 대시보드 툴바 마스코트 | `agents/Character role="concept"`(래퍼 없이), 팔·그림자 숨김 | `#brand-mascot { width:32px; transform:translateY(-1px) }` | `main.tsx:87-89`, `app.css:43-49`, `dashboard.html:26` |
+| 대시보드 제작 스튜디오 | `agents/Character` 6~7명 | 자리 폭의 100%(자리는 `.ws-cast`(`min(96%, 790px)`)를 `flex:1 1 0`으로 나눔), 쉬는 자리 `scale(.84)`, 검토 대기 `scale(.95)` | `WorkStudio.tsx:139-149`, `work.css:175-222` |
+| 채팅 아바타 | `crop="head"`, 원 안 | 20·24·28·32·40px | `chat/Avatar.tsx:24,48-54`, `chat.css:1125-1139` |
+| 채팅 인사 렌즈 | `crop="head" mood="happy" arms="cheer"` | `--hello: calc(var(--av) * 1.6)`(32px 얼굴이면 51px, `chat.css:1198`) | `chat/Avatar.tsx:60-71`, `chat.css:1200-1214` |
+| 문서 쓰는 중 토론 장면 | 전신, `mood/arms/look/lean/talk/emote` | `--cs: min(calc(var(--h) * var(--cap)), calc(var(--fit) * 1cqw))` | `chat/huddle/Huddle.tsx:177-185`, `chat.css:192,258-267` |
+
+### 2.4 아트 파일
+
+`src/web/ui/agents/art/` — WebP 40개, 합계 316,338바이트.
+
+| 종류 | 개수 | 픽셀 크기 | 용량 |
+| --- | --- | --- | --- |
+| `<role>-body.webp` | 12 | 긴 변 336px(예: concept 336×252, broker 258×336, pm 336×324, image 332×336, seo 312×336, security 336×331, designer 336×298, developer 336×295, direction 336×336, first-screen 336×281, look 304×336, build-out 279×336) | 13.6~24.1KB |
+| `<role>-paw.webp` | 12 | 85×96(designer만 84×96) | 2.0~2.6KB |
+| `<role>-tool.webp` | 12 | 긴 변 160px(예: pm 142×160, concept 160×150, image 160×131) | 2.4~5.3KB |
+| `eye.webp` | 1 | 64×80 | 1,260B |
+| `smile.webp` | 1 | 80×39 | 784B |
+| `glasses.webp` | 1 | 216×95 | 3,522B |
+| `beret.webp` | 1 | 216×142 | 3,980B |
+
+`src/web/ui/studio/art/` — WebP 12개, 합계 158,588바이트. `Studio.tsx:7-11`의 `layer(name)`으로 꺼냅니다.
+
+| 파일 | 픽셀 | 용량 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `cloud.webp` | 760×474 | 16,712B | 히어로 하늘, 대시보드 스튜디오 `.ws-cloud` |
+| `wisp.webp` | 680×341 | 10,810B | 히어로 하늘, `.ws-wisp` |
+| `star.webp` | 118×124 | 2,208B | 히어로 별 2개, `.ws-star` |
+| `heart.webp` | 116×103 | 2,780B | 히어로 |
+| `plane.webp` | 216×160 | 4,418B | 히어로, `.ws-plane` |
+| `rainbow.webp` | 300×200 | 10,658B | 마무리 띠 |
+| `bakery.webp` | 360×355 | 30,876B | 칩 아이콘 + 가상 브라우저 그림 |
+| `florist.webp` | 327×360 | 23,074B | 같음 |
+| `pilates.webp` | 360×251 | 10,836B | 같음 |
+| `dental.webp` | 360×358 | 11,718B | 같음 |
+| `motors.webp` | 360×247 | 17,364B | 같음 |
+| `studio.webp` | 360×239 | 17,134B | 같음 |
+
+그 밖: `src/web/ui/watch/*.svg` 6개([landing.md](landing.md) 3.13절), `src/web/public/media/meeting.webm`·`meeting.webp`([landing.md](landing.md) 0절).
+
+### 2.5 코드에 드러난 사용 규칙
+
+- 장식으로 쓸 때는 `aria-hidden`(기본), 뜻을 전해야 하면 `aria-label` → `role="img"`(`Character.tsx:365-366`). 대시보드 스튜디오는 SVG가 아니라 자리 `div.ws-seat`에 `role="img" aria-label="<역할> · <상태>" title`을 붙입니다(`WorkStudio.tsx:128-137`).
+- 배경·소품 이미지는 전부 `alt=""`(`Landing.tsx:470-479,529,829`, `Studio.tsx:69`, `WorkStudio.tsx:309-312`).
+- 캐릭터 본체 색은 테마와 무관합니다(아트가 비트맵, `chat.css:9`·`:150` 주석). 테마에 따라 바뀌는 것은 아바타 바탕 `--hud-wash-<role>`(라이트 `chat.css:10-18`, 다크 `:19-26`)와 대시보드 스튜디오 무대색(`work.css:3-20`), 다크에서 장면 이미지 `opacity:.47`(`work.css:149-151`).
+- 움직임은 조상 클래스로 켭니다: 랜딩은 `.cast`(landing.css), 대시보드·채팅은 `.hud-live`/`.hud-still`(`chat.css:38-75`). `.hud-still, .hud-still * { transition:none !important; animation:none !important }`.
+- 로고·마스코트로 쓸 때는 `.hud-arm`과 `.hud-shadow`를 숨깁니다(`landing.css:252-254`, `app.css:47-49`).
+- 랜딩 팀 구역에는 실행되는 주체만(6명), 단계 캐릭터는 단계 그림에만 쓴다는 구분이 `crew`(`Landing.tsx:78-115`)·`stages`(`Studio.tsx:26-31`)·FAQ 문구로 드러납니다.
+
+### 2.6 `chat.css` 1~148줄 (캐릭터 공통 CSS; 대시보드에서만 로드)
+
+| 규칙 | 값 | 줄 |
+| --- | --- | --- |
+| `--hud-wash-*` 라이트 | concept `#eeeaff`, pm `#ffecdc`, designer `#ffe9f0`, developer `#fbf3dc`, seo `#e6f4fd`, security `#e5edf8` | 10-18 |
+| `--hud-wash-*` 다크 | `#4e4957`, `#594033`, `#573d4a`, `#564b2c`, `#40505d`, `#324256` | 19-26 |
+| `.hud-char` | `display:block; overflow:visible`; `[data-crop="head"]`는 `overflow:hidden` | 27-33 |
+| `.hud-char .hud-mouth-talk` | `opacity:0` | 34-36 |
+| 전환(no-preference 안) | `.hud-turn` `transform .34s cubic-bezier(.3,.9,.3,1), opacity .34s ease` / `.hud-arm` `.36s cubic-bezier(.34,1.45,.62,1)` / `.hud-lean` `.4s cubic-bezier(.34,1.3,.62,1)` | 38-49 |
+| `.hud-live .hud-eyes` | `hud-blink var(--hud-blink, 3.7s) var(--hud-blink-at, 0s) infinite` | 51-55 |
+| `.hud-live .hud-breath` | `hud-breath 2.6s ease-in-out var(--hud-breath-at, 0s) infinite alternate`(`scale(.993, 1.017)`까지) | 56-59, 87-94 |
+| `.hud-live .hud-char[data-talk]` | `.hud-mouth` `hud-flap-a`, `.hud-mouth-talk` `hud-flap-b`, 둘 다 0.96s ease-in-out infinite | 60-65, 95-139 |
+| `.hud-live .hud-emote` | `hud-emote .42s cubic-bezier(.34,1.7,.6,1) both` | 66-68, 140-147 |
+| `.hud-still` | 전환·애니메이션 모두 끔 | 71-75 |
+
+## 3. 대시보드 제작 스튜디오의 캐릭터
+
+랜딩의 스튜디오 미리보기(`Studio.tsx`)는 [landing.md](landing.md) 3.6절에 있습니다. 여기는 대시보드의 제작 스튜디오(`src/web/ui/studio/WorkStudio.tsx`, 스타일 `work.css`)의 마크업·상태·캐릭터 사용 방식입니다.
+
+### 3.1 구성
+
+```html
+<section class="ws" aria-label="<project_id> 제작 스튜디오" data-state="working">
+  <div class="ws-head">
+    <h3><svg class="icon"/>제작 스튜디오</h3>
+    <span class="ws-state" role="status">작업 중</span>
+    <div class="ws-tools"><button class="ws-action" type="button">…</button></div>
+  </div>
+  <div class="ws-scene hud-live">            <!-- 또는 hud-still -->
+    <img class="ws-cloud" alt=""><img class="ws-wisp" alt=""><img class="ws-star" alt=""><img class="ws-plane" alt="">
+    <div class="ws-line">화면을 구현하고 있어요</div>
+    <div class="ws-cast">
+      <div class="ws-seat" data-worker="seo" role="img" aria-label="SEO · 대기" title="SEO · 대기" style="--hud-blink:…">
+        <div class="ws-puppet"><svg class="hud-char" data-role="seo" …/></div>
+        <span class="ws-name">SEO</span>
+      </div>
+      … (image, pm)
+      <div class="ws-page" aria-hidden="true">
+        <div class="ws-pane">
+          <div class="ws-chrome"><i/><i/><i/></div>
+          <img src="…" alt="">                 <!-- 없으면 <div class="ws-draft"><i/><b/><i/><i/><i/></div> -->
+          <div class="ws-scan"></div>          <!-- look이 일할 때만 -->
+        </div>
+        <span class="ws-check"><svg class="icon"/></span>   <!-- review_pending일 때만 -->
+      </div>
+      … (designer, developer, security)
+    </div>
+  </div>
+  <input class="ws-scrub" type="range" aria-label="작업 기록 순서">   <!-- 기록 재생 중에만 -->
+  <div class="ws-foot">
+    <div class="ws-key"><span>PM 한 세션 · 역할별 표시</span><b>첫 화면</b></div>
+    <details><summary><span class="num">최근 보고 12:34</span><span class="ws-text">…</span><svg class="icon icon-sm"/></summary><p>…</p></details>
+  </div>
+</section>
+```
+
+- 좌석: 고정 순서 `seo, image, pm | (미니 브라우저) | designer, developer, security`(`WorkStudio.tsx:81-96,316-324`). `look`이 일하면 오른쪽 세 자리 중 일하지 않는 역할의 자리를 대신 차지하고, 빈자리가 없으면 일곱 번째로 붙습니다.
+- 말풍선 `.ws-line`: `headline(frame)` 한 줄(`:50-77`). `key`가 상태·활성 역할로 바뀌어 다시 마운트됩니다(등장 애니메이션용, `:313`).
+- 미니 브라우저 `.ws-page`: 이 run의 look.py 데스크톱(전체 화면 아님) 캡처 중 가장 최근 것, 기록 재생이면 그 시점 이전 것(`:158-208`). 이미지가 없거나 실패하면 `.ws-draft`(뼈대).
+- 머리 도구 `.ws-tools`: 기록 재생 중이면 `n / 전체` + 일시정지·종료, 기록이 있으면 "작업 다시 보기", 그 밖에 일하는 역할이 있고 동작 줄이기가 아니면 캐릭터 동작 멈춤/재생 토글(`:280-305`). 토글 버튼에는 `data-focus="motion-<project_id>"`.
+- 바닥 `.ws-foot`: native run이면 "PM 한 세션 · 역할별 표시", 아니면 "에이전트별 배정"(`:339`), 현재 단계 `<b>`, 최근 보고는 `<details>`.
+
+### 3.2 상태 속성
+
+| 속성 | 요소 | 값 | 근거 |
+| --- | --- | --- | --- |
+| `data-state` | `section.ws` | `frame.state`. 표시 이름이 정의된 값: `statusNames`의 키 + `working`·`stale`·`offline`·`idle`·`stalled`·`replay` | `WorkStudio.tsx:40-48,269` |
+| `hud-live` / `hud-still` | `.ws-scene` 클래스 | `shown && !paused && !reduced && frame.active.length > 0`이면 live | `:233,308` |
+| `data-worker` | `.ws-seat` | `pm`·`designer`·`developer`·`image`·`look`·`seo`·`security`(`WorkRole`) | `:130`, `src/contracts/types.ts:5-12` |
+| `data-active` | `.ws-seat` | 이 역할이 `frame.active`에 있을 때 | `:131` |
+| `data-attention` | `.ws-seat` | 이 역할이 `frame.attention`에 있을 때(확인 필요) | `:132` |
+| 인라인 변수 | `.ws-seat` | `--hud-blink: 3.3 + i*0.23 s`, `--hud-blink-at: -i*0.92 s`, `--hud-breath-at: -i*0.74 s`, `--beat: -i*0.32 s` | `:121-126` |
+
+캐릭터 props 대응(`WorkStudio.tsx:139-149`; `side`는 왼쪽 세 자리 +1, 오른쪽 −1이라 모두 가운데를 봅니다):
+
+| 상황 | `mood` | `arms` | `look` | `lean` | 그 밖 |
+| --- | --- | --- | --- | --- | --- |
+| 일하는 중(`active`) | `focus` | `work` | `side*28` | `side*5` | pm이면 `talk` |
+| 확인 필요(`asking`) | `curious` | `talk` | `side*13` | 0 | `emote="ques"` |
+| 검토 대기(`done`) | `happy` | `cheer` | 0 | 0 | — |
+| 대기 | `normal` | `rest` | `side*13` | 0 | — |
+
+### 3.3 쓰는 아트
+
+- 캐릭터: `agents/Character`를 래퍼 없이 직접 씁니다(`.cast` 클래스가 없어 landing.css의 `cast-*` 애니메이션은 걸리지 않고, `chat.css`의 `.hud-live` 규칙과 `work.css:389-450`의 `ws-*` 애니메이션이 걸립니다).
+- 배경: `studio/art`의 `cloud`·`wisp`·`star`·`plane` 네 장을 `layer()`로(`WorkStudio.tsx:29,309-312`). 랜딩 히어로와 같은 파일.
+- 미니 브라우저 안 그림: 실제 스크린샷(`shotUrl`).
+
+## 4. 그 밖의 그림
+
+모두 제품 화면 전용이고 재사용 대상이 아닙니다.
+
+| 자산 | 위치 | 형식 | 쓰는 곳 | 자세한 기록 |
+| --- | --- | --- | --- | --- |
+| 장면 그림 12장(구름·별·비행기·무지개, 업종 그림 6장) | `src/web/ui/studio/art/*.webp` | 투명 WebP, 번들에 인라인 | 랜딩 히어로·스튜디오 미리보기·마무리 띠, 대시보드 제작 스튜디오 배경 | 2.4절 |
+| 지켜보기 아이콘 6개 | `src/web/ui/watch/*.svg` | `viewBox="0 0 96 96"` SVG, 그라디언트 색은 파일 안 hex, `<img alt="">`로 사용 | 랜딩 지켜보기 구역 | [landing.md](landing.md) 3.13절 |
+| 협업 영상과 포스터 | `src/web/public/media/meeting.webm`·`meeting.webp` | 무음 20초 영상, 1440×560 포스터 | 랜딩 스튜디오 미리보기 | [landing.md](landing.md) 3.6절 |
+| 견본 그림 16개(화면 구조 5, 서체 11) | `src/web/ui/chat/art/*.svg` | `currentColor` SVG, `?raw`로 번들에 넣어 인라인 | 채팅 위젯의 미리보기 선택·컨셉 카드·문서 요약 | [chat.md](chat.md) 2.9절. 서체 견본은 글꼴 윤곽선이라 출처·라이선스가 `src/web/ui/chat/art/README.md`에 있습니다 |
+| 토론 장면(문서·말풍선·색종이) | `src/web/public/chat.css`의 `hud-` 규칙 | CSS 도형 | 채팅 위젯의 문서 쓰는 중 카드 | [chat.md](chat.md) 5.4절 |
+
+화면: 캐릭터와 장면 그림이 실제로 놓인 모습은 [screens/landing-hero-light-1440.webp](screens/landing-hero-light-1440.webp), [landing-team](screens/landing-team-light-1440.webp), [detail-light-1440](screens/detail-light-1440.webp)(대시보드 제작 스튜디오), [chat-light-1440](screens/chat-light-1440.webp)(아바타)에서 볼 수 있습니다.
