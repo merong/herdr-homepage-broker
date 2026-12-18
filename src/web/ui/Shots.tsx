@@ -63,7 +63,7 @@ function Lightbox(props: { src: string; title: string; onClose: () => void }) {
     </dialog>
   );
 }
-function useLightbox() {
+export function useLightbox() {
   const [shown, setShown] = useState<{ src: string; title: string } | null>(
     null,
   );
