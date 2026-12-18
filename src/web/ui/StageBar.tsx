@@ -1,4 +1,10 @@
-import { minutes, useEvents, useNow, type BrokerEvent } from "./data";
+import {
+  minutes,
+  taskTitle,
+  useEvents,
+  useNow,
+  type BrokerEvent,
+} from "./data";
 
 interface Task {
   task_id: string;
@@ -87,7 +93,9 @@ export function StageBar({ project: p }: { project: Project }) {
                 : state === "failed"
                   ? "실패"
                   : "대기";
-        const name = native.includes(t.task_id) ? t.task_id : t.title;
+        const name = native.includes(t.task_id)
+          ? t.task_id
+          : taskTitle(t.task_id, t.title);
         return (
           <div className="stage" data-state={state} key={t.task_id}>
             <div className="stage-label">

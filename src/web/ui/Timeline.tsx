@@ -6,6 +6,7 @@ import {
   projectApi,
   statusNames,
   taskNames,
+  taskTitle,
   useEvents,
   type BrokerEvent,
 } from "./data";
@@ -52,11 +53,14 @@ export function describe(e: BrokerEvent): {
               : e.to === "running"
                 ? "running"
                 : undefined,
-        title: `${e.title}: ${e.from ? (taskNames[e.from] ?? e.from) : "계획"} → ${taskNames[e.to] ?? e.to}${e.attempt > 1 ? ` (${e.attempt}회차)` : ""}`,
+        title: `${taskTitle(e.task_id, e.title)}: ${e.from ? (taskNames[e.from] ?? e.from) : "계획"} → ${taskNames[e.to] ?? e.to}${e.attempt > 1 ? ` (${e.attempt}회차)` : ""}`,
         detail: e.result ?? undefined,
       };
     case "report":
-      return { title: `${e.title} 보고`, detail: e.result ?? undefined };
+      return {
+        title: `${taskTitle(e.task_id, e.title)} 보고`,
+        detail: e.result ?? undefined,
+      };
     case "input":
       return {
         tone: "warn",

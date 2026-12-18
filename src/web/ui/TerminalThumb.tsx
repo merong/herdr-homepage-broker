@@ -303,6 +303,7 @@ const faults: Record<string, string> = {
   offline: "연결 끊김",
   read_failed: "읽기 실패",
   pane_not_found: "pane 없음",
+  pane_unverified: "PM 화면 닫힘",
 };
 
 // Shows that the PM is working, not what it types: a scaled-down screen that

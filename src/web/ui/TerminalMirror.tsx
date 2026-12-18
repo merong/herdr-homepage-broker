@@ -25,6 +25,8 @@ const roleNames: Record<string, string> = {
 const reasons: Record<string, string> = {
   no_pane: "아직 Herdr pane이 없습니다. 제작이 시작되면 PM 화면이 보입니다.",
   pane_not_found: "Herdr에서 이 pane을 찾지 못했습니다.",
+  pane_unverified:
+    "이 pane 번호를 지금은 다른 터미널이 쓰고 있어 화면을 읽지 않습니다. 이 프로젝트의 PM 화면은 닫혔습니다.",
   read_failed: "Herdr에서 화면을 읽지 못했습니다. 잠시 후 다시 읽습니다.",
 };
 function runtimeDot(a?: Agent) {
