@@ -134,6 +134,9 @@ export function durationText(ms: number) {
   if (m < 2880) return `${Math.floor(m / 60)}시간 ${m % 60}분`;
   return `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간`;
 }
+// How long a pane has been in its state: "방금" under a minute, "12분째".
+export const sinceText = (ms: number) =>
+  ms < 60000 ? "방금" : `${durationText(ms)}째`;
 
 // ---- 비교할 스크린샷 ----
 // The delivered screens (look round "final"); while a run has none yet, its
@@ -192,6 +195,17 @@ export interface Pool {
 export function maxParallel(pool: Pool | null | undefined) {
   const n = pool?.max_parallel;
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 2;
+}
+
+// A broker with the pool switched off (or none configured) still sends the
+// pool's shape, empty: no panes and no configured size is "no pool".
+export function poolActive(pool: Pool | null | undefined) {
+  if (!pool) return false;
+  if (poolSlots(pool).length) return true;
+  return ENGINES.some((e) => {
+    const n = pool.engines?.[e]?.configured;
+    return typeof n === "number" && n > 0;
+  });
 }
 
 export function poolSlots(

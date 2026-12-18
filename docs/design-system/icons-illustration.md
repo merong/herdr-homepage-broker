@@ -40,7 +40,7 @@
 번들러 없는 셸(plain JS)은 lucide-react를 불러올 수 없어서, `scripts/icons.mjs`가 필요한 아이콘의 경로 데이터만 뽑아 `icons.js`(`window.BrokerIcons`)로 만들어 둡니다. 쓰는 방법은 둘입니다.
 
 ```html
-<!-- 1) 마크업: data-icon. app.js:1280-1288이 로드할 때 svg를 앞에 끼웁니다 -->
+<!-- 1) 마크업: data-icon. app.js:1289-1297이 로드할 때 svg를 앞에 끼웁니다 -->
 <button class="btn" data-icon="refresh">상태 체크</button>
 <button class="icon-btn" data-icon="help" aria-label="도움말"></button>
 ```
@@ -50,25 +50,25 @@
 node.append(icon("external"), "미리보기 열기");
 ```
 
-`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1280-1288`).
+`data-icon`은 `.icon-btn`에는 16px(`icon`), 그 밖에는 14px(`icon icon-sm`)로 그립니다(`app.js:1289-1297`).
 
 | 키 | lucide 이름 | 쓰는 곳 |
 | --- | --- | --- |
 | `plus` | plus | 제작 요청 버튼 `dashboard.html:56` |
 | `refresh` | refresh-cw | 상태 체크 버튼 `dashboard.html:50` |
-| `external` | external-link | 미리보기 링크 `app.js:465` |
-| `globe` | globe | `app.js:660` |
-| `braces` | braces | 상태 JSON 버튼 `app.js:857` |
-| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:47`, `app.js:614,911` |
+| `external` | external-link | 미리보기 링크 `app.js:474` |
+| `globe` | globe | `app.js:669` |
+| `braces` | braces | 상태 JSON 버튼 `app.js:866` |
+| `question` | circle-question-mark | 입력 필요 버튼 `dashboard.html:47`, `app.js:623,920` |
 | `help` | circle-question-mark | 도움말 버튼 `dashboard.html:77` (`question`과 같은 그림) |
-| `alert` | triangle-alert | 경고 배너 `app.js:118,939` |
+| `alert` | triangle-alert | 경고 배너 `app.js:118,948` |
 | `check` | circle-check | MCP 연결됨 배지 `live.js:64` |
 | `fail` | circle-x | 오류 배너 `dashboard.html:156` |
-| `pause` | circle-pause | `app.js:480` |
-| `play` | circle-play | `app.js:918` |
+| `pause` | circle-pause | `app.js:489` |
+| `play` | circle-play | `app.js:927` |
 | `search` | search | 검색칸 `dashboard.html:102` |
 | `panel` | panel-right | 인스펙터 토글 `dashboard.html:83` |
-| `back` | chevron-left | 뒤로 `app.js:856` |
+| `back` | chevron-left | 뒤로 `app.js:865` |
 | `close` | x | 대화상자 닫기 `dashboard.html:319,398,410,425` |
 | `chat` | messages-square | 요청 탭 `dashboard.html:184` |
 | `doc` | file-text | 요청 탭 `dashboard.html:194` |
@@ -100,7 +100,7 @@ React 컴포넌트는 `lucide-react`에서 직접 가져옵니다. 대시보드�
 ### 2.1 구조 (`src/web/ui/agents/Character.tsx`)
 
 - 한 컴포넌트 `Character`가 랜딩·대시보드·채팅·토론 장면에서 함께 쓰입니다(파일 머리 주석 `:5-6`). 그림은 SVG 도형이 아니라 **투명 WebP 조각을 `<image>`로 합성**한 것이고, 눈 감은 모양·입 벌림·감탄 부호 같은 일부만 SVG path다.
-- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:441`).
+- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:621`).
 - 좌표계: `viewBox="0 0 120 120"`, 바닥 기준점 `(60, 107)`(`:29,158,362-364`). 몸 그림은 가로 중심 x=55, 아래 끝 y=100에 맞춥니다(`part(id+"-body", 55, 100 - h/2, w, h)`, `:392`). 모든 `<image>`는 `preserveAspectRatio="none"`(소품 `<image>`만 기본값, `:308-316`).
 - 역할별 리그 `rig[id]`(`:32-137`): `body[w,h]`, `eyes`(눈 높이 y), `span`(눈 사이 반폭), `free[x, y, 든 x]`(빈 손), `tool[x, y, size]`(소품), `grip[dx, dy]`(소품 중심 기준 쥔 손 위치).
 

@@ -8,7 +8,8 @@ import { TerminalMirror } from "./TerminalMirror";
 import { Layer, trim } from "./TerminalThumb";
 import {
   DISPLAY_NAMES,
-  durationText,
+  poolActive,
+  sinceText,
   ENGINE_SHORT,
   engineOf,
   ENGINES,
@@ -39,6 +40,8 @@ const agentNames: Record<string, string> = {
   blocked: "blocked",
   stopped: "정지",
   unknown: "알 수 없음",
+  // The pane holds a shell and no agent (a pool that is not kept warm).
+  none: "없음",
 };
 const dots: Record<string, string> = {
   idle: "ok",
@@ -343,9 +346,7 @@ function PaneCell(props: {
           {DISPLAY_NAMES[display]}
         </span>
         {Number.isFinite(since) && (
-          <span className="pslot-time num">
-            {durationText(props.now - since)}째
-          </span>
+          <span className="pslot-time num">{sinceText(props.now - since)}</span>
         )}
       </div>
       <div className="pslot-view">
@@ -440,7 +441,7 @@ export function PoolPage(props: {
     parsed.current.set(id, next);
     return next.lines;
   };
-  if (!props.pool)
+  if (!poolActive(props.pool))
     return (
       <div className="empty-state">
         <p className="display">pane 풀이 없습니다</p>

@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import http from "node:http";
-import { fixture, FakeHerdr } from "./helpers.js";
+import path from "node:path";
+import vm from "node:vm";
+import { fixture, FakeHerdr, agyInstalled } from "./helpers.js";
+import { current } from "../src/domain/engine.js";
 import { Broker } from "../src/broker/broker.js";
 import {
   ENGINES,
@@ -12,6 +15,7 @@ import {
   inactiveSlots,
   maxParallel,
   missingEngines,
+  poolActive,
   poolCounts,
   poolLoad,
   poolScreens,
@@ -21,6 +25,7 @@ import {
   requestRuns,
   runName,
   screensEvery,
+  sinceText,
   slotDisplay,
   sourceRun,
   workedMs,
@@ -437,6 +442,302 @@ test("U08 dashboard markup, shell scripts, styles and the bundle carry the engin
     assert.deepEqual(status.projects, []);
   } finally {
     await b.close();
+    await fs.rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("U09 a pool that is switched off is no pool, and a pane's time in its state", () => {
+  const off = {
+    max_parallel: 2,
+    engines: {
+      claude: { available: true, reason: null, size: 0, configured: 0 },
+      agy: { available: true, reason: null, size: 0, configured: 0 },
+    },
+    slots: [],
+  };
+  assert.equal(poolActive(null), false);
+  assert.equal(poolActive(undefined), false);
+  assert.equal(poolActive(off), false);
+  // Configured but not filled yet (execution stopped, before the first fill).
+  assert.equal(
+    poolActive({
+      ...off,
+      engines: {
+        ...off.engines,
+        claude: { ...off.engines.claude, size: 2, configured: 2 },
+      },
+    }),
+    true,
+  );
+  // An engine that can't run here keeps its configured cells.
+  assert.equal(
+    poolActive({
+      ...off,
+      engines: {
+        ...off.engines,
+        agy: { available: false, reason: "x", size: 0, configured: 3 },
+      },
+    }),
+    true,
+  );
+  // Panes without the engines block (an older shape).
+  assert.equal(
+    poolActive({ slots: [{ slot_id: "claude-1", state: "idle" }] }),
+    true,
+  );
+  assert.equal(sinceText(0), "방금");
+  assert.equal(sinceText(59_999), "방금");
+  assert.equal(sinceText(60_000), "1분째");
+  assert.equal(sinceText(125 * 60_000), "2시간 5분째");
+});
+
+// ---- U10: actions.js itself, run against the real web server ----
+// A small stand-in for the page: elements are made on demand, so the script's
+// own wiring runs unchanged. Only what actions.js reads is modelled (radio
+// groups, selectors of its own markup, dialogs).
+function page() {
+  const made: any[] = [];
+  const byId = new Map<string, any>();
+  class El {
+    tagName: string;
+    children: any[] = [];
+    parent: any = null;
+    dataset: Record<string, string> = {};
+    style: Record<string, string> = {};
+    attrs: Record<string, string> = {};
+    stubs = new Map<string, any>();
+    classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    hidden = false;
+    disabled = false;
+    open = false;
+    textContent = "";
+    value = "";
+    className = "";
+    id = "";
+    type = "";
+    name = "";
+    on = false;
+    constructor(tag: string) {
+      this.tagName = tag.toUpperCase();
+      made.push(this);
+    }
+    get checked() {
+      return this.on;
+    }
+    // One radio of a name is on at a time, as in a browser.
+    set checked(v: boolean) {
+      this.on = !!v;
+      if (v && this.type === "radio")
+        for (const e of made)
+          if (e !== this && e.type === "radio" && e.name === this.name)
+            e.on = false;
+    }
+    append(...nodes: any[]) {
+      for (const n of nodes)
+        if (n instanceof El) {
+          n.parent = this;
+          this.children.push(n);
+        }
+    }
+    replaceChildren(...nodes: any[]) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    setAttribute(k: string, v: unknown) {
+      this.attrs[k] = String(v);
+    }
+    getAttribute(k: string) {
+      return this.attrs[k] ?? null;
+    }
+    removeAttribute(k: string) {
+      delete this.attrs[k];
+    }
+    addEventListener() {}
+    removeEventListener() {}
+    focus() {}
+    showModal() {
+      this.open = true;
+    }
+    close() {
+      this.open = false;
+    }
+    // tag, .class and [attr="value"] parts of one compound selector.
+    matches(selector: string) {
+      const tag = selector.match(/^[a-z]+/)?.[0];
+      if (tag && tag.toUpperCase() !== this.tagName) return false;
+      for (const m of selector.matchAll(/\.([\w-]+)/g))
+        if (!this.className.split(" ").includes(m[1])) return false;
+      for (const m of selector.matchAll(/\[([\w-]+)="([^"]*)"\]/g))
+        if (String((this as any)[m[1]] ?? this.attrs[m[1]] ?? "") !== m[2])
+          return false;
+      return true;
+    }
+    all(): any[] {
+      return this.children.flatMap((c) => [c, ...c.all()]);
+    }
+    querySelectorAll(selector: string) {
+      return this.all().filter((e) => e.matches(selector));
+    }
+    // Static markup this stand-in doesn't hold (a legend) is made on demand.
+    querySelector(selector: string) {
+      const hit = this.querySelectorAll(selector)[0];
+      if (hit) return hit;
+      if (!this.stubs.has(selector)) this.stubs.set(selector, new El("span"));
+      return this.stubs.get(selector);
+    }
+    closest(selector: string) {
+      for (let e: any = this; e; e = e.parent)
+        if (e.matches(selector)) return e;
+      return null;
+    }
+  }
+  const document = {
+    getElementById(id: string) {
+      if (!byId.has(id)) {
+        const e = new El("div");
+        e.id = id;
+        byId.set(id, e);
+      }
+      return byId.get(id);
+    },
+    createElement: (tag: string) => new El(tag),
+    querySelectorAll: () => [],
+    querySelector: () => new El("div"),
+    activeElement: null,
+    body: new El("body"),
+  };
+  return { document, $: (id: string) => document.getElementById(id) };
+}
+
+test("U10 execution dialog: the other engine makes a new queued run through the variant route and never calls execute", async () => {
+  const f = await fixture();
+  f.config.web = { enabled: true, port: 0 };
+  // The run must be ready to start, or pressing the button could never reach
+  // execute and the check below would prove nothing. Herdr is the test
+  // double, nothing ticks and autoStart is off, so no run starts here.
+  f.config.allowExecution = true;
+  f.config.autoStart = false;
+  const restore = agyInstalled();
+  const b = new Broker(f.config, new FakeHerdr(f.config));
+  await b.start(false);
+  clearInterval(b.timer);
+  try {
+    await b.handle(f.submit("A"));
+    const url = b.dashboard!.url!;
+    const run = current(b.store.state.projects.A).run_id;
+    // Every request the script makes, in order; POSTs go out as a page of
+    // this origin would send them.
+    const calls: string[] = [];
+    const bodies: any[] = [];
+    const request = (route: string, init: any = {}) => {
+      const method = init.method ?? "GET";
+      calls.push(`${method} ${route}`);
+      if (method === "POST") bodies.push(JSON.parse(init.body));
+      return fetch(url + route, {
+        ...init,
+        headers: {
+          ...init.headers,
+          ...(method === "POST" ? { Origin: url } : {}),
+        },
+      });
+    };
+    const { document, $ } = page();
+    const store = new Map<string, string>();
+    let status: any = { projects: [] };
+    const window: any = {
+      document,
+      location: { hash: `#/p/A` },
+      history: { replaceState() {} },
+      addEventListener() {},
+      navigator: {},
+      sessionStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+      fetch: request,
+      crypto,
+      AbortSignal,
+      setTimeout,
+      clearTimeout,
+      console,
+      // What app.js gives the dialogs: the snapshot and a way to read it again.
+      homepageSnapshot: () => status,
+      homepageRefresh: async () => {
+        status = await (await fetch(url + "/api/status")).json();
+      },
+    };
+    window.window = window;
+    const source = await fs.readFile(
+      path.join(import.meta.dirname, "../src/web/public/actions.js"),
+      "utf8",
+    );
+    vm.runInNewContext(source, window, { filename: "actions.js" });
+    const until = async (what: string, ok: () => boolean) => {
+      for (let i = 0; i < 400 && !ok(); i++)
+        await new Promise((r) => setTimeout(r, 25));
+      assert.ok(ok(), what);
+    };
+    await until("bootstrap", () => !!window.homepageBoot);
+
+    // 제작 시작 on the queued Claude run: readiness answers, the choice shows.
+    await window.homepage.executeProject("A", run);
+    await until("engine choice", () => !$("execution-engine").hidden);
+    const radio = (e: string) =>
+      $("execution-engine").querySelector(`input[type="radio"][value="${e}"]`);
+    assert.deepEqual(
+      [radio("claude").checked, radio("agy").checked, radio("agy").disabled],
+      [true, false, false],
+    );
+    assert.equal($("execution-switch").hidden, true);
+    // With the run's own engine the button would send execute (not pressed).
+    assert.equal($("execution-send").disabled, false);
+    assert.equal($("execution-send").textContent, "확인 후 제작 시작");
+
+    // The other engine: the button becomes "make a new run".
+    radio("agy").checked = true;
+    $("execution-engine").onchange({ target: radio("agy") });
+    assert.equal($("execution-switch").hidden, false);
+    assert.match($("execution-switch").textContent, /큐 대기로 남습니다/);
+    assert.equal($("execution-send").textContent, "이 방식으로 새 실행 만들기");
+    assert.equal($("execution-send").disabled, false);
+    await $("execution-send").onclick();
+
+    // One variant request, and no execute request at any point.
+    const posts = calls.filter((c) => c.startsWith("POST "));
+    assert.deepEqual(posts, ["POST /api/projects/variant"]);
+    assert.equal(
+      calls.some((c) => c.includes("/api/projects/execute")),
+      false,
+    );
+    assert.deepEqual(
+      [bodies[0].project_id, bodies[0].engine, typeof bodies[0].command_id],
+      ["A", "agy", "string"],
+    );
+    assert.deepEqual(Object.keys(bodies[0]).sort(), [
+      "command_id",
+      "engine",
+      "project_id",
+    ]);
+    // The dialog closed on the new run's page.
+    assert.equal($("execution-dialog").open, false);
+    assert.equal(window.location.hash, "#/p/A--agy-1");
+    assert.equal(store.size, 0);
+    // In the broker: a new queued agy run nobody asked to start, and the
+    // original exactly as it was.
+    const made = current(b.store.state.projects["A--agy-1"]),
+      origin = current(b.store.state.projects.A);
+    assert.deepEqual(
+      [made.status, made.engine, made.execution_requested ?? false],
+      ["queued", "agy", false],
+    );
+    assert.deepEqual(
+      [origin.run_id, origin.status, origin.execution_requested ?? false],
+      [run, "queued", false],
+    );
+  } finally {
+    await b.close();
+    restore();
     await fs.rm(f.root, { recursive: true, force: true });
   }
 });

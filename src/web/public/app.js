@@ -209,6 +209,15 @@ function maxParallel() {
   const n = snapshot?.pool?.max_parallel;
   return Number.isInteger(n) && n > 0 ? n : 2;
 }
+// A broker with the pool switched off still sends its shape, empty: without
+// panes and without a configured size there is no pool to show (engine.ts
+// poolActive).
+function poolOn() {
+  const pool = snapshot?.pool;
+  if (!pool) return false;
+  if (Array.isArray(pool.slots) && pool.slots.length) return true;
+  return Object.values(pool.engines ?? {}).some((e) => e?.configured > 0);
+}
 // Why a new run can't be made from this page right now, or null.
 function writeOff() {
   const boot = window.homepageBoot;
@@ -675,8 +684,8 @@ function renderOverview() {
     [window.homepageMcpBadge?.() ?? el("span")],
   );
   const view = $("view");
-  // 풀 현황: only a broker that keeps a pane pool sends `pool`.
-  const pool = snapshot.pool
+  // 풀 현황: only for a broker that keeps a pane pool.
+  const pool = poolOn()
     ? slot("pool", "PoolPanel", {
         pool: snapshot.pool,
         engines: engineStates(),
@@ -1005,7 +1014,7 @@ function renderPool() {
     : 0;
   head(
     [el("h1", "", "제작 풀")],
-    snapshot.pool
+    poolOn()
       ? `미리 만들어 둔 pane ${n}개 · 동시 제작 최대 ${maxParallel()}개 · 읽기 전용`
       : "",
     [],
@@ -1053,8 +1062,8 @@ function renderInspector(p) {
           ["동시 제작", `최대 ${maxParallel()}개`],
           [
             "pane 풀",
-            Array.isArray(snapshot.pool?.slots)
-              ? `${snapshot.pool.slots.length}개 · 대기 ${snapshot.pool.slots.filter((x) => x.state === "idle").length}`
+            poolOn()
+              ? `${(snapshot.pool.slots ?? []).length}개 · 대기 ${(snapshot.pool.slots ?? []).filter((x) => x.state === "idle").length}`
               : undefined,
           ],
           [
