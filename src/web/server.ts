@@ -576,6 +576,18 @@ export class Dashboard {
       ["/app.css", "app.css", css],
       ["/chat.css", "chat.css", css],
       ["/work.css", "work.css", css],
+      // The living style guide: a static page over the same CSS, and the
+      // reusable token package the build copies from docs/design-system/export.
+      ["/design-system", "design-system.html", html],
+      ["/design-system.css", "design-system.css", css],
+      ["/design-system.js", "design-system.js", js],
+      ["/design-system/tokens.css", "design-system/tokens.css", css],
+      [
+        "/design-system/tokens.json",
+        "design-system/tokens.json",
+        "application/json; charset=utf-8",
+      ],
+      ["/design-system/typography.css", "design-system/typography.css", css],
       ["/ui/components.js", "ui/components.js", js],
       // The chat kit's Tailwind output, built with the bundle (kit.css).
       ["/ui/chat-kit.css", "ui/chat-kit.css", css],
