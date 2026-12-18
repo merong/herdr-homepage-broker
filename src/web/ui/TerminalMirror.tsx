@@ -29,6 +29,10 @@ const reasons: Record<string, string> = {
     "이 pane 번호를 지금은 다른 터미널이 쓰고 있어 화면을 읽지 않습니다. 이 프로젝트의 PM 화면은 닫혔습니다.",
   read_failed: "Herdr에서 화면을 읽지 못했습니다. 잠시 후 다시 읽습니다.",
 };
+// The server answers no_pane both before a pane exists and after its agent
+// stopped. An agent that still carries a pane ID had one, so it is closed.
+const closed =
+  "이 화면은 닫혀 있습니다. 작업을 마쳤거나 멈춰서 Herdr pane이 끝났습니다.";
 function runtimeDot(a?: Agent) {
   if (!a?.runtime.fresh) return undefined;
   if (["working", "busy"].includes(a.runtime.status)) return "running";
@@ -136,7 +140,8 @@ export function TerminalMirror(props: {
       ) : (
         <div className="term-empty">
           {data
-            ? (reasons[data.reason ?? ""] ??
+            ? ((data.reason === "no_pane" && agent ? closed : undefined) ??
+              reasons[data.reason ?? ""] ??
               `Herdr에서 화면을 읽지 못했습니다 (${data.reason}).`)
             : error
               ? `터미널을 불러오지 못했습니다 (${error}).`

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   currentWork,
   recordedWork,
+  stageName,
+  taskName,
+  TITLE_MAX,
   type WorkProject,
 } from "../src/web/work.js";
 import { command } from "../src/contracts/validate.js";
@@ -135,6 +138,47 @@ test("Work studio replays only recorded milestones of this reviewed run", () => 
     recordedWork(p, events).map((f) => f.active),
     [["developer"], ["look"], ["seo", "security"]],
   );
+});
+
+test("A task whose title is a whole assignment is named by its task ID in the stage bar, studio and replay", () => {
+  // Titles as pm-led runs planned them (morrow-corporate-20261007: 220 to 750
+  // characters per task), next to titles that are names.
+  const brief =
+    "Generate exactly ONE 16:9 hero image via installed Higgsfield MCP (count=1, max 1 submission) using design.md section 4 prompt verbatim; save assets/hero-morrow-studio.png + web derivative";
+  assert.equal(taskName("design-hero-asset", brief), "design-hero-asset");
+  assert.equal(taskName("build", "정적 사이트 구현"), "정적 사이트 구현");
+  assert.equal(
+    taskName("copy", "가".repeat(TITLE_MAX)),
+    "가".repeat(TITLE_MAX),
+  );
+  assert.equal(taskName("copy", "가".repeat(TITLE_MAX + 1)), "copy");
+  assert.equal(taskName("two-lines", "첫 줄\n둘째 줄"), "two-lines");
+  // An event without a task ID has nothing shorter to show.
+  assert.equal(taskName(undefined, brief), brief);
+
+  const p = running(),
+    t = p.tasks[0];
+  p.orchestration = { mode: "pm-led" };
+  p.agents[0].role = "developer";
+  t.task_id = "dev-build-page";
+  t.title = brief;
+  p.agents[0].task_id = t.task_id;
+  assert.equal(stageName(t), "dev-build-page");
+  assert.equal(currentWork(p).stage, "dev-build-page");
+  // The native stages keep their own names whatever the title says.
+  assert.equal(stageName({ ...t, task_id: "first-screen" }), "첫 화면");
+  p.status = "review_pending";
+  const [frame] = recordedWork(p, [
+    {
+      run_id: "fresh",
+      kind: "task",
+      to: "running",
+      task_id: t.task_id,
+      at: "2026-10-06T18:11:00Z",
+    },
+  ]);
+  assert.equal(frame.stage, "dev-build-page");
+  assert.equal(frame.report?.text, "dev-build-page 작업 시작");
 });
 
 test("Only known, distinct activity labels are accepted in a broker report", () => {

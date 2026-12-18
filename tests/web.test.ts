@@ -586,6 +586,53 @@ test("W22 a pane ID that another terminal now holds is neither mirrored nor focu
   }
 });
 
+test("W23 project detail layout holds for a wrapped head over a tall page and for assignment-length task titles", async () => {
+  const f = await setup();
+  try {
+    const css =
+      (await (await fetch(f.url + "/bundle.css")).text()) +
+      (await (await fetch(f.url + "/app.css")).text());
+    // Declarations of every top-level rule with exactly this selector.
+    const rule = (selector: string) =>
+      [
+        ...css.matchAll(
+          new RegExp(
+            `(?:^|\\n)${selector.replace(/[.\\-]/g, "\\$&")} \\{([^}]*)\\}`,
+            "g",
+          ),
+        ),
+      ]
+        .map((m) => m[1])
+        .join("\n");
+    // The head wraps its actions onto a second row. With an explicit
+    // min-height it must not be a shrinkable item of the scrolling main
+    // column, or a page taller than the window squeezes it back to one row
+    // and the actions lie over the first card.
+    const head = rule(".content-head");
+    assert.match(head, /flex-wrap: wrap;/);
+    assert.match(head, /min-height: var\(--panel-header-h\);/);
+    assert.match(head, /flex: none;/);
+    // Stage labels switch between one line and two for all stages at once
+    // (equal columns, one container query), never by wrapping per stage.
+    assert.match(rule(".stage"), /container-type: inline-size;/);
+    assert.doesNotMatch(rule(".stage-label"), /flex-wrap/);
+    assert.match(rule(".stage-label b"), /text-overflow: ellipsis;/);
+    assert.match(rule(".stage-label .num"), /flex: none;/);
+    assert.match(
+      css,
+      /@container \(max-width: \d+px\) \{\s*\.stage-label \{[^}]*flex-direction: column;/,
+    );
+    // The current task's assignment under the headline is clamped.
+    assert.match(rule(".summary-task"), /-webkit-line-clamp: 3;/);
+    // The task list names a task and puts the assignment under the name.
+    const bundle = await (await fetch(f.url + "/ui/components.js")).text();
+    assert.ok(bundle.includes("task-brief"));
+    assert.match(rule(".task-list .task-brief"), /white-space: pre-line;/);
+  } finally {
+    await f.close();
+  }
+});
+
 test("W11 events.jsonl records commit differences and pages newest first", async () => {
   const f = await setup();
   try {

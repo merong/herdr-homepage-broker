@@ -270,7 +270,12 @@ body[data-view="structure"] .app-inspector {
 }
 
 /* ---- content ---- */
+/* The head keeps the height of its rows. From 1100px the main column is a
+   fixed-height scroller, and a flex item with an explicit min-height may
+   shrink down to it: a tall page then squeezed a wrapped head back to one row
+   and its second row (the action buttons) lay over the first card. */
 .content-head {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -657,6 +662,17 @@ body[data-view="structure"] .app-inspector {
   color: var(--text-2);
   white-space: pre-line;
 }
+.task-list .task-brief {
+  color: var(--text-3);
+  white-space: pre-line;
+}
+.task-list .task-brief b,
+.task-list .task-result b {
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
 
 /* ---- inspector ---- */
 .inspector-tabs {
@@ -917,19 +933,30 @@ body[data-view="structure"] .app-inspector {
 }
 
 /* ---- stage bar: running stage has no measurable fraction ---- */
-/* Long labels wrap; bars stay on one baseline across the stages. */
+/* Every stage lays its label out the same way, so names, states and bars line
+   up across the row. Name and state share a line while a stage has room for
+   both; below that they stack. The stages are equal columns, so the container
+   query flips all of them together (wrapping per stage left one state beside
+   its name and the others under theirs). A name that still does not fit is
+   cut with an ellipsis and never pushes the state out. */
 .stage {
   justify-content: space-between;
+  container-type: inline-size;
 }
-.stage-label {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-/* A long task title stays inside its stage (legacy runs use whole sentences). */
 .stage-label b {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.stage-label .num {
+  flex: none;
+}
+@container (max-width: 170px) {
+  .stage-label {
+    flex-direction: column;
+    gap: 0;
+  }
 }
 .stage-bar:indeterminate {
   background: linear-gradient(
@@ -1071,7 +1098,13 @@ body[data-view="structure"] .app-inspector {
   font-size: 15px;
   font-weight: 600;
 }
+/* The current task's assignment can be a paragraph; the full text is in the
+   task list and the tooltip. */
 .summary-task {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   font-size: 12.5px;
   color: var(--text-2);
 }

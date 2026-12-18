@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { taskName } from "../work";
 
 // Several components ask for the same project data at once (list thumbnail,
 // card strip, gallery; stage bar and timeline). Identical URLs share one
@@ -124,10 +125,11 @@ export const statusNames: Record<string, string> = {
   superseded: "대체됨",
 };
 // The first task of every run ("plan") carries the instruction written for the
-// PM as its title. The screen shows a short name instead; the instruction
-// stays available as a tooltip.
+// PM as its title, and older plans did the same for every task. The screen
+// shows a short name instead (`taskName`); the instruction stays available as
+// a tooltip and in the task list.
 export const taskTitle = (taskId: string | undefined, title: string) =>
-  taskId === "plan" ? "계획 세우기" : title;
+  taskId === "plan" ? "계획 세우기" : taskName(taskId, title);
 export const taskNames: Record<string, string> = {
   pending: "대기",
   running: "진행 중",

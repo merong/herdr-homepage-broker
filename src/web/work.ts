@@ -46,8 +46,15 @@ const stageNames = new Map([
   ["first-screen", "첫 화면"],
   ["build-out", "전체 페이지"],
 ]);
+// A title is shown as a name only while it reads like one. pm-led runs and
+// the first native runs put the whole assignment into `title` (up to 750
+// characters); those are named by their task ID, as the native stages are,
+// and the assignment is shown as text where there is room for it.
+export const TITLE_MAX = 48;
+export const taskName = (taskId: string | undefined, title: string) =>
+  taskId && (title.length > TITLE_MAX || title.includes("\n")) ? taskId : title;
 export const stageName = (task: WorkTask) =>
-  stageNames.get(task.task_id) ?? task.title;
+  stageNames.get(task.task_id) ?? taskName(task.task_id, task.title);
 
 function rolesFor(
   native: boolean,
