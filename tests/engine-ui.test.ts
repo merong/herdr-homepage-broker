@@ -380,6 +380,18 @@ test("U08 dashboard markup, shell scripts, styles and the bundle carry the engin
     );
     assert.ok(variant.length > 200);
     assert.doesNotMatch(variant, /\/api\/projects\/execute/);
+    // 제작 시작 and 작업 재개 both offer the choice; the other engine makes a
+    // new run and leaves this one queued or paused.
+    assert.match(
+      actions,
+      /\["start", "resume"\]\.includes\(executionInfo\?\.action\)/,
+    );
+    assert.match(actions, /"일시정지로" : "큐 대기로"/);
+    // 다시 만들기 starts on an engine the request has no run for yet.
+    assert.match(actions, /variantDefault = \(\) =>\s+ENGINES\.find\(/);
+    // The help reads the limit from the pool.
+    assert.doesNotMatch(actions, /최대 2개/);
+    assert.match(actions, /동시 제작 한도\(지금 \$\{maxParallel\(\)\}개\)/);
 
     const app = (await get(`${url}/app.js`)).body;
     assert.match(app, /#\/compare\//);
@@ -403,6 +415,9 @@ test("U08 dashboard markup, shell scripts, styles and the bundle carry the engin
     assert.match(css, /grid-template-rows:\s*subgrid/);
 
     const bundle = (await get(`${url}/ui/components.js`)).body;
+    // The landing no longer states the limit as a fixed fact.
+    assert.ok(bundle.includes("설정된 한도(기본 2개)까지 동시에 만들고"));
+    assert.ok(!bundle.includes("동시에 2개 프로젝트까지"));
     for (const text of [
       "같은 요청의 실행",
       "이 방식으로 실행 만들기",

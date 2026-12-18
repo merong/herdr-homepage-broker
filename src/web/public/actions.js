@@ -157,10 +157,18 @@
     }
   }
   // A choice or the availability changed: the dialogs' buttons follow.
-  function engineChanged() {
+  // Called for a user's change (with the event) and when the engine states
+  // arrive (without one).
+  function engineChanged(event) {
+    if (event?.target?.name === "variant-engine") variantAuto = false;
     executionButtons();
     variantButtons();
   }
+  // How many projects are made at once: the pool's limit, 2 without a pool.
+  const maxParallel = () => {
+    const n = window.homepageSnapshot?.()?.pool?.max_parallel;
+    return Number.isInteger(n) && n > 0 ? n : 2;
+  };
   function directory() {
     $("request-directory").value = boot?.projects_root
       ? `${boot.projects_root}/${$("request-project").value || "프로젝트-ID"}`
@@ -423,26 +431,31 @@
     $("execution-result").hidden = false;
     $("execution-result").textContent = text;
   };
-  // 작업 재개 with the other engine picked: nothing resumes. A new run of the
-  // same request is made with that engine and this one stays paused.
+  // 제작 시작·작업 재개 with the other engine picked: this run is not started
+  // or resumed. A new run of the same request is made with that engine and
+  // this one stays as it is (queued or paused).
+  const choosing = () =>
+    ["start", "resume"].includes(executionInfo?.action) &&
+    !!executionEngine &&
+    !!engineData;
   const switching = () =>
     !!executionEngine &&
     !$("execution-engine").hidden &&
     picked("execution-engine") !== executionEngine;
   function executionButtons() {
     const o = pickers["execution-engine"];
-    // The choice appears for a resume only, and only when this server told
-    // which engines it has. An execute request whose result is still unknown
-    // is settled first.
-    $("execution-engine").hidden = !(
-      executionInfo?.action === "resume" &&
-      executionEngine &&
-      engineData
-    );
+    // The choice appears once the run's readiness answered, and only when
+    // this server told which engines it has. An execute request whose result
+    // is still unknown is settled first.
+    $("execution-engine").hidden = !choosing();
     o.locked = executionBusy || !!pendingExecution;
     syncPicker("execution-engine");
     const other = switching();
     $("execution-switch").hidden = !other;
+    // What this run is left as: a paused run stays paused, one that never
+    // started stays in the queue.
+    $("execution-switch").textContent =
+      `이 방식으로 처음부터 새 실행을 만듭니다. 지금 실행은 ${executionInfo?.action === "resume" ? "일시정지로" : "큐 대기로"} 남습니다. 새 실행은 큐 대기 상태로 만들어지고, 제작은 그 화면의 제작 시작에서 준비를 확인한 뒤에 시작합니다.`;
     $("execution-refresh").disabled = executionBusy;
     $("execution-send").disabled =
       executionBusy ||
@@ -484,20 +497,28 @@
         });
       }
       executionInfo = info;
-      // A run never changes its engine, so on a resume the other option
-      // makes a new run instead. The first answer after opening selects the
-      // run's own engine; a later re-check keeps what the user picked.
+      // A run never changes its engine, so the other option makes a new run
+      // instead. The first answer after opening selects the run's own
+      // engine; a later re-check keeps what the user picked.
       const own = info.engine === "agy" ? "agy" : "claude";
+      const resume = info.action === "resume";
       const o = pickers["execution-engine"];
       o.keep = own;
       o.hints = Object.fromEntries(
         ENGINES.map((e) => [
           e,
           e === own
-            ? "지금 방식 · 멈춘 곳부터 이어서 진행"
-            : "처음부터 새 실행 만들기 · 지금 실행은 일시정지로 남음",
+            ? resume
+              ? "지금 방식 · 멈춘 곳부터 이어서 진행"
+              : "지금 방식 · 이 실행을 시작"
+            : resume
+              ? "처음부터 새 실행 만들기 · 지금 실행은 일시정지로 남음"
+              : "새 실행 만들기 · 지금 실행은 큐 대기로 남음",
         ]),
       );
+      $("execution-engine").querySelector("legend").textContent = resume
+        ? "재개할 방식"
+        : "제작할 방식";
       if (executionEngine !== own) pick("execution-engine", own);
       executionEngine = own;
       $("execution-title").textContent =
@@ -706,13 +727,19 @@
     );
   }
   let variantTarget = null,
-    variantBusy = false;
+    variantBusy = false,
+    // The dialog's own default still stands (the user picked nothing yet),
+    // so it follows the engine states when they arrive.
+    variantAuto = false,
+    variantDefault = () => "claude";
   const variantMessage = (text) => {
     $("variant-result").hidden = false;
     $("variant-result").textContent = text;
   };
   function variantButtons() {
     const o = pickers["variant-engine"];
+    if (variantAuto && !variantBusy && $("variant-dialog").open)
+      pick("variant-engine", variantDefault());
     o.locked = variantBusy;
     syncPicker("variant-engine");
     $("variant-send").disabled =
@@ -724,8 +751,9 @@
       ? "새 실행을 만드는 중…"
       : "새 실행 만들기";
   }
-  // `engine` preselects one (the compare page's 실행 만들기); without it the
-  // choice starts on the run's own engine.
+  // `engine` preselects one (the compare page's 실행 만들기). Without it the
+  // choice starts on an engine this request has no run for yet, if this
+  // server can use one, else on the run's own engine.
   function openVariant(id, engine) {
     if (variantBusy) return;
     const projects = window.homepageSnapshot?.()?.projects ?? [];
@@ -750,14 +778,23 @@
         return [e, n ? `이 요청의 실행 ${n}개` : "이 요청에 아직 없는 방식"];
       }),
     );
-    pick("variant-engine", engine ?? (p?.engine === "agy" ? "agy" : "claude"));
-    variantButtons();
+    const engineOf = (x) => (x?.engine === "agy" ? "agy" : "claude");
+    variantDefault = () =>
+      ENGINES.find(
+        (e) =>
+          engineStates()[e].available && !runs.some((x) => engineOf(x) === e),
+      ) ?? engineOf(p);
+    variantAuto = !engine;
+    pick("variant-engine", engine ?? variantDefault());
     $("variant-dialog").showModal();
+    variantButtons();
     void loadEngines();
   }
   $("variant-send").onclick = async () => {
     if (variantBusy || !variantTarget) return;
     variantBusy = true;
+    // What is sent is what was shown: the default no longer moves.
+    variantAuto = false;
     variantButtons();
     const made = await createVariant(
       variantTarget,
@@ -847,7 +884,11 @@
       "/api/checks",
       "플러그인 연결과 자동 구성 상태를 확인합니다. 실제 생성이나 모델 호출은 수행하지 않습니다.",
     );
-  $("help-open").onclick = () => $("help-dialog").showModal();
+  $("help-open").onclick = () => {
+    // Drawn again on opening: the limit it states comes from the snapshot.
+    if (boot) help();
+    $("help-dialog").showModal();
+  };
   function help() {
     const target = $("help-content");
     target.replaceChildren();
@@ -891,7 +932,7 @@
     );
     section(
       "제작 방식과 다시 만들기",
-      "제작 방식은 두 가지입니다: Claude Opus 5.5 + Higgsfield(기본)와 agy 터미널의 Gemini Neon. 제작 요청의 문서 직접 작성 탭에서 접수할 때 고르고, 이 서버에서 쓸 수 없는 방식은 꺼진 채 이유가 보입니다. 한 실행의 방식은 바뀌지 않습니다. 프로젝트 상세의 다시 만들기는 같은 문서로 새 실행을 만들어 큐에 올리기만 하며(프로젝트 ID는 요청-방식-번호), 제작은 새 실행 화면의 제작 시작으로 시작합니다. 일시정지된 작업의 재개 창에서 다른 방식을 고르면 재개 대신 그 방식의 새 실행을 만들고 원래 실행은 일시정지로 남습니다. 같은 요청의 실행이 둘 이상이면 상세 화면의 비교에서 방식·상태·걸린 시간·최종 스크린샷을 나란히 봅니다.",
+      "제작 방식은 두 가지입니다: Claude Opus 5.5 + Higgsfield(기본)와 agy 터미널의 Gemini Neon. 제작 요청의 문서 직접 작성 탭에서 접수할 때 고르고, 이 서버에서 쓸 수 없는 방식은 꺼진 채 이유가 보입니다. 한 실행의 방식은 바뀌지 않습니다. 프로젝트 상세의 다시 만들기는 같은 문서로 새 실행을 만들어 큐에 올리기만 하며(프로젝트 ID는 요청-방식-번호), 제작은 새 실행 화면의 제작 시작으로 시작합니다. 다시 만들기 창은 그 요청에 아직 없는 방식을 먼저 골라 둡니다. 제작 시작 창과 작업 재개 창에서도 방식을 고를 수 있고, 다른 방식을 고르면 시작·재개 대신 그 방식의 새 실행을 만들며 원래 실행은 그대로(큐 대기 또는 일시정지) 남습니다. 같은 요청의 실행이 둘 이상이면 상세 화면의 비교에서 방식·상태·걸린 시간·최종 스크린샷을 나란히 봅니다.",
     );
     section(
       "대시보드 화면",
@@ -903,7 +944,7 @@
     );
     section(
       "4. 상태 체크와 실행 전제",
-      "제작 시작 또는 작업 재개에서 문서 준비와 플러그인 준비 두 항목만 확인합니다. 실행 구성은 자동 준비되며 설치된 Claude의 Higgsfield MCP를 그대로 사용합니다. 시작한 프로젝트만 실행하고 최대 2개를 넘으면 대기합니다. 별도 stdio MCP 설정은 선택 사항입니다. homepage-studio의 필수 번들 파일이 없으면 재설치를 안내하고, 화면 캡처에 쓰는 Python Playwright 누락은 경고만 표시합니다. 메인 화면의 MCP 서버 패널에서 설치된 서버 목록과 Higgsfield 연결을 자동 검사합니다. 최근 결과를 60초간 공유하고 다시 확인 버튼으로 갱신합니다. 연결됨은 접속 검사 결과이며, 각 에이전트의 도구 로딩과 실제 이미지 생성 완료는 작업 보고로 확인합니다. 실제 인증 오류나 미응답 질문은 작업 상태에 표시됩니다.",
+      `제작 시작 또는 작업 재개에서 문서 준비와 플러그인 준비 두 항목만 확인합니다. 실행 구성은 자동 준비되며 설치된 Claude의 Higgsfield MCP를 그대로 사용합니다. 시작한 프로젝트만 실행하고 동시 제작 한도(지금 ${maxParallel()}개)를 넘으면 대기합니다. 별도 stdio MCP 설정은 선택 사항입니다. homepage-studio의 필수 번들 파일이 없으면 재설치를 안내하고, 화면 캡처에 쓰는 Python Playwright 누락은 경고만 표시합니다. 메인 화면의 MCP 서버 패널에서 설치된 서버 목록과 Higgsfield 연결을 자동 검사합니다. 최근 결과를 60초간 공유하고 다시 확인 버튼으로 갱신합니다. 연결됨은 접속 검사 결과이며, 각 에이전트의 도구 로딩과 실제 이미지 생성 완료는 작업 보고로 확인합니다. 실제 인증 오류나 미응답 질문은 작업 상태에 표시됩니다.`,
     );
     section(
       "5. 공개 GitHub에서 플러그인 설치",
