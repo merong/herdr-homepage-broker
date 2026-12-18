@@ -42,11 +42,12 @@ scripts/deploy.sh release      # 또는 npm run deploy
     deploy.env      노트북 설정의 사본(생성물)
     config.json     브로커 설정(처음 한 번만 생성, 이후 고친 값 유지)
     state/          브로커 checkpoint·소켓·잠금 (HOMEPAGE_STATE_DIR)
-    projects/       제작 프로젝트 (HOMEPAGE_PROJECTS_ROOT)
     extensions/     품질 확장 store (HOMEPAGE_EXTENSIONS_DIR)
     logs/           broker.log, herdr.log, tunnel.log
     tunnel/         터널 설정·자격 파일(0600, 공개 뒤에만)
 ```
+
+제작 프로젝트는 배포 폴더가 아니라 서버 계정 홈의 `~/herdr-homepages/<project-id>` 에 만들어집니다(브로커 `projectsRoot` 기본값, 노트북과 같은 규칙). 배포 스크립트는 이 경로를 정하지 않습니다. 바꿀 때만 `shared/config.json` 에 `projectsRoot` 를 적습니다.
 
 LaunchAgent(`~/Library/LaunchAgents`, 사용자 `gui` 도메인, `RunAtLoad` + `KeepAlive`):
 
