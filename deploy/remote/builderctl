@@ -234,6 +234,9 @@ plugin_link() {
   fi
 }
 
+# cli.js 는 실행 경로가 자기 실제 경로와 같을 때만 동작하므로 current 링크를 풀어서 부른다.
+run_cli() { "$NODE" "$(cd "$ROOT/current" && pwd -P)/dist/src/cli.js" "$@"; }
+
 prune() {
   local cur prev r
   cur="$(current_id)"
@@ -440,8 +443,8 @@ activate) cmd_activate "$@" ;;
 rollback) cmd_rollback "$@" ;;
 status) cmd_status ;;
 logs) tail -n "${1:-80}" "$ROOT/shared/logs/broker.log" "$ROOT/shared/logs/herdr.log" 2>/dev/null ;;
-cli) "$NODE" "$ROOT/current/dist/src/cli.js" "$@" ;;
-doctor) "$NODE" "$ROOT/current/dist/src/cli.js" doctor ;;
+cli) run_cli "$@" ;;
+doctor) run_cli doctor ;;
 claude-check) cmd_claude_check ;;
 start) cmd_start ;;
 stop) cmd_stop ;;
