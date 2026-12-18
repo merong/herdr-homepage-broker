@@ -5,7 +5,14 @@ import { fileURLToPath } from "node:url";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
-import { config, brokerSocket, actionGuard, stateDir } from "./config.js";
+import {
+  config,
+  brokerSocket,
+  actionGuard,
+  stateDir,
+  herdrPathWarning,
+} from "./config.js";
+import { poolRoot } from "./pool/manager.js";
 import { Broker } from "./broker/broker.js";
 import { request } from "./broker/client.js";
 import { command } from "./contracts/validate.js";
@@ -289,10 +296,41 @@ export async function main(argv = process.argv.slice(2)) {
         transport.close();
       }
     }
+    const pathWarning = herdrPathWarning();
+    if (pathWarning) host = { ...host, warning: pathWarning };
+    // 풀: what is configured and, when the broker answers, what a person has
+    // to do for it (the folder to trust is named here and in `pool status`).
+    const pool: any = { configured: c.pool ?? null, root: poolRoot(c) };
+    try {
+      const view = (
+        await request(socket, {
+          schema_version: 1,
+          command_id: randomUUID(),
+          type: "status",
+          payload: {},
+        })
+      ).pool;
+      pool.slots = view.slots.length;
+      pool.stale = view.stale;
+      pool.error = view.error;
+      const waiting = view.slots.filter((s: any) => s.reason);
+      pool.warnings = waiting.length
+        ? [
+            {
+              code: "trust_required",
+              slots: waiting.map((s: any) => s.slot_id),
+              detail: waiting[0].reason,
+            },
+          ]
+        : [];
+    } catch {
+      pool.broker = "not_running";
+    }
     output({
       node: process.version,
       node24_verified: process.versions.node.startsWith("24."),
       herdr: host,
+      pool,
       claude,
       higgsfield: {
         transport: c.mcp ? "broker-stdio" : "claude-installed",
