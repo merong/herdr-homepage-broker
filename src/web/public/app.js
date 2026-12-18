@@ -36,6 +36,10 @@ const reasons = {
   operation_unknown: "외부 요청의 접수 여부를 확인해야 합니다.",
   resource_missing: "에이전트 실행 자원을 찾을 수 없습니다.",
   resource_owner_mismatch: "실행 자원의 소유 정보가 일치하지 않습니다.",
+  trust_required:
+    "프로젝트 폴더의 신뢰 확인이 필요합니다. 서버 계정으로 그 폴더에서 claude 를 한 번 실행해 신뢰를 수락한 뒤 작업을 재개하세요.",
+  pool_reset_failed:
+    "제작 pane 을 세 번 연속 초기화하지 못해 멈췄습니다. 제작 풀 상태를 확인한 뒤 작업을 재개하세요.",
   studio_plugin_missing:
     "homepage-studio 플러그인을 찾을 수 없습니다. 플러그인을 다시 설치한 뒤 작업을 재개하세요.",
 };

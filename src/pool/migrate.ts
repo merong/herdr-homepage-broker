@@ -1,4 +1,4 @@
-import { Checkpoint, Config, now, terminal } from "../contracts/types.js";
+import { Checkpoint, Config, Run, now, terminal } from "../contracts/types.js";
 import { current, unknown } from "../domain/engine.js";
 
 // `migrate pool`: makes runs from before the pane pool fit it, without editing
@@ -15,6 +15,57 @@ export interface Migration {
   after: Record<string, unknown>;
 }
 const ACTIVE = new Set(["starting", "running", "retrying", "cancelling"]);
+
+// Drops a run's references to panes that are not there any more, and to its
+// workspace with them. A reference is alive only when the snapshot has the
+// same pane_id with the same terminal_id in the run's workspace. Nothing is
+// sent to Herdr, and a workspace that still exists is left open.
+export function dropDead(
+  r: Run,
+  snapshot: any,
+  before: Record<string, unknown> = {},
+  after: Record<string, unknown> = {},
+) {
+  let dead = false;
+  for (const a of r.agents) {
+    if (!a.herdr.pane_id) continue;
+    const alive = (snapshot.panes ?? []).some(
+      (x: any) =>
+        x.pane_id === a.herdr.pane_id &&
+        x.terminal_id === a.herdr.terminal_id &&
+        x.workspace_id === r.herdr.workspace_id,
+    );
+    if (alive) continue;
+    dead = true;
+    before[`agent.${a.role}`] = {
+      pane_id: a.herdr.pane_id,
+      terminal_id: a.herdr.terminal_id ?? null,
+      started: a.herdr.started === true,
+      runtime: a.runtime.status ?? null,
+    };
+    a.herdr = { session_name: "homepage" };
+    a.runtime = { status: "stopped", fresh: true, observed_at: now() };
+    after[`agent.${a.role}`] = {
+      pane_id: null,
+      terminal_id: null,
+      started: false,
+      runtime: "stopped",
+    };
+  }
+  let changed = dead;
+  if (
+    r.herdr.workspace_id &&
+    (dead ||
+      !(snapshot.workspaces ?? []).some(
+        (w: any) => w.workspace_id === r.herdr.workspace_id,
+      ))
+  ) {
+    before.workspace_id = r.herdr.workspace_id;
+    after.workspace_id = r.herdr.workspace_id = null;
+    changed = true;
+  }
+  return { changed };
+}
 
 export function migratePool(
   state: Checkpoint,
@@ -62,44 +113,7 @@ export function migratePool(
       before.engine = null;
       after.engine = r.engine = "claude";
     }
-    // A reference is alive only when the snapshot has the same pane_id with
-    // the same terminal_id in the run's workspace.
-    let dead = false;
-    for (const a of r.agents) {
-      if (!a.herdr.pane_id) continue;
-      const alive = (snapshot.panes ?? []).some(
-        (x: any) =>
-          x.pane_id === a.herdr.pane_id &&
-          x.terminal_id === a.herdr.terminal_id &&
-          x.workspace_id === r.herdr.workspace_id,
-      );
-      if (alive) continue;
-      dead = true;
-      before[`agent.${a.role}`] = {
-        pane_id: a.herdr.pane_id,
-        terminal_id: a.herdr.terminal_id ?? null,
-        started: a.herdr.started === true,
-        runtime: a.runtime.status ?? null,
-      };
-      a.herdr = { session_name: "homepage" };
-      a.runtime = { status: "stopped", fresh: true, observed_at: now() };
-      after[`agent.${a.role}`] = {
-        pane_id: null,
-        terminal_id: null,
-        started: false,
-        runtime: "stopped",
-      };
-    }
-    if (
-      r.herdr.workspace_id &&
-      (dead ||
-        !(snapshot.workspaces ?? []).some(
-          (w: any) => w.workspace_id === r.herdr.workspace_id,
-        ))
-    ) {
-      before.workspace_id = r.herdr.workspace_id;
-      after.workspace_id = r.herdr.workspace_id = null;
-    }
+    dropDead(r, snapshot, before, after);
     if (!Object.keys(after).length) {
       out.push(skip("up_to_date"));
       continue;

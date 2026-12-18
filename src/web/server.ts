@@ -503,7 +503,6 @@ export class Dashboard {
       project_id,
       run_id,
       agent_id: agent?.agent_id ?? null,
-      pane_id: slot.pane_id,
       panes: [],
       ...screen,
     });
@@ -969,8 +968,10 @@ export class Dashboard {
                     {
                       configured: s.pool?.engines[e].configured ?? 0,
                       total: slots.length,
+                      // The same count as the summary line and `display`:
+                      // a pane whose standby agent is not ready is not idle.
                       idle: slots.filter(
-                        (x) => x.state === "idle" && !x.project_id,
+                        (x) => x.display === "idle" && !x.project_id,
                       ).length,
                       in_use: slots.filter((x) => x.project_id).length,
                     },

@@ -19,8 +19,9 @@ import { current, unknown } from "../domain/engine.js";
 import { agySettings } from "../config.js";
 import { claudeArgs } from "../agents/prompts.js";
 import { shellQuote } from "../agents/native.js";
-import { engineStatus } from "../agents/engines.js";
+import { engineKnown, engineStatus } from "../agents/engines.js";
 import { appendEvents } from "../storage/events.js";
+import { TRUST_REQUIRED } from "./view.js";
 
 // Pane pool (0.14.0). One Herdr workspace holds a tab per slot; a run takes a
 // free slot of its engine instead of a workspace of its own, and the slot is
@@ -52,13 +53,33 @@ const IN_FLIGHT = new Set(["starting", "running", "retrying", "cancelling"]);
 // not end it). When the shell is not seen in time the tab is replaced.
 const EXIT: Record<Engine, string> = { claude: "/exit", agy: "/exit" };
 const SLOT_LABEL = /^(claude|neon)-\d+( · .*)?$/;
+// An agent in one of these states is not in the middle of anything, so its
+// pane may be given to another run. "none" is a pane back at its shell.
+const QUIET = new Set(["idle", "done", "none", "stopped"]);
+// A pane a run holds is given up only after this many snapshots in a row
+// (of different ticks) do not show it: one short or partial
+// snapshot must not end a working PM's tab.
+const LOST_AFTER = 3;
+// A run whose pane could not be reset this many times in a row is paused.
+const RESET_TRIES = 3;
+// Keys of the retry gates that are not slots.
+const WORKSPACE = "workspace";
+const UPKEEP = "upkeep";
 // Test seam: how long an agent gets to leave, and the pause after a failed step.
 export const poolTiming = {
   exitWaitMs: 6000,
   pollMs: 300,
   retryMs: 30000,
   checkMs: 1000, // at most one snapshot per second for upkeep
+  // A standby Claude that waits at its folder trust prompt is looked at
+  // again this often: only a person can answer that prompt.
+  trustMs: 5 * 60_000,
 };
+// Slot error: the standby agent stopped at Claude's "trust this folder?"
+// prompt. The broker never answers it (no key is sent to that pane).
+export const TRUST = TRUST_REQUIRED;
+const TRUST_PROMPT = /trust\s+(this|the)\s+(folder|workspace|directory)/i;
+const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -92,8 +113,25 @@ export class PoolManager {
   live = new Map<string, { agent_status: string; changed_at: string }>();
   // Engine availability as last probed (60 s cache), for the pool view.
   engines?: Awaited<ReturnType<typeof engineStatus>>;
+  // The last upkeep failure that is not one slot's (the pool workspace could
+  // not be made, a step threw). Shown in `pool status`; memory only.
+  error: string | null = null;
   private notBefore = new Map<string, number>();
   private checked = 0;
+  // Snapshots in a row that did not show a held slot's pane (or the pool
+  // workspace), and when the last one was counted.
+  private misses = new Map<string, { n: number; at: number }>();
+  // Resets that failed in a row, by run.
+  private fails = new Map<string, number>();
+  // The agent session each slot's pane showed just before its last reset.
+  private seen = new Map<string, string>();
+  // True while Herdr's snapshot cannot be read: what the pool view shows is
+  // then the last known state, not the present one.
+  stale = false;
+  // Tabs that were to become a slot's and were given up before they got its
+  // label: closed by ID once a snapshot shows them under the same terminal.
+  private orphans: { tab_id: string; pane_id: string; terminal_id: string }[] =
+    [];
   // Root pane of a workspace just created; it becomes the first slot.
   private root?: { pane_id: string; tab_id: string; terminal_id: string };
   constructor(private b: Broker) {}
@@ -141,6 +179,54 @@ export class PoolManager {
           x.pane_id === slot.pane_id && x.terminal_id === slot.terminal_id,
       ) ?? this.pane(slot, snapshot)
     );
+  }
+  private status(slot: PoolSlot, snapshot: any) {
+    const agent = this.agent(slot, snapshot);
+    return agent.agent === null
+      ? "none"
+      : String(agent.agent_status ?? "unknown");
+  }
+  private due(key: string) {
+    return (this.notBefore.get(key) ?? 0) <= Date.now();
+  }
+  // Counts one more snapshot without `key`; true once it is given up.
+  private gone(key: string) {
+    const m = this.misses.get(key) ?? { n: 0, at: 0 };
+    // Half the upkeep interval: snapshots of two ticks, whatever each took.
+    if (!m.n || Date.now() - m.at >= poolTiming.checkMs / 2) {
+      m.n++;
+      m.at = Date.now();
+    }
+    this.misses.set(key, m);
+    return m.n >= LOST_AFTER;
+  }
+  private runOf(slot: PoolSlot) {
+    const p = this.b.store.state.projects[slot.project_id ?? ""];
+    const r = p && current(p);
+    return r && r.run_id === slot.run_id ? r : undefined;
+  }
+  // Whether the agent in a held slot's pane is at rest. Without a snapshot
+  // this is what upkeep last saw; with one, what Herdr shows now (a status
+  // Herdr cannot name counts only if upkeep found the pane at its shell).
+  private quiet(slot: PoolSlot, snapshot?: any) {
+    const seen = this.live.get(slot.slot_id)?.agent_status ?? "";
+    if (!snapshot) return QUIET.has(seen);
+    const status = this.status(slot, snapshot);
+    return QUIET.has(status) || (status === "unknown" && seen === "none");
+  }
+  // A run is not reserved again right after a failed reset, nor while its own
+  // pane is missing from a snapshot and not yet given up.
+  ready(r: Run) {
+    const own = this.slotOf(r.run_id);
+    return (
+      this.due(`run:${r.run_id}`) && !(own && this.misses.has(own.slot_id))
+    );
+  }
+  // A failure of upkeep as a whole: kept for the pool view, and upkeep
+  // pauses for the retry interval so the tick is not spent on it.
+  fault(e: any) {
+    this.error = e?.code ?? "pool_upkeep_failed";
+    this.notBefore.set(UPKEEP, Date.now() + poolTiming.retryMs);
   }
   private touch(slot: PoolSlot, state: PoolState) {
     slot.state = state;
@@ -194,6 +280,8 @@ export class PoolManager {
     slot.pane_id = slot.tab_id = slot.terminal_id = "";
     delete slot.agent_session;
     this.live.delete(slot.slot_id);
+    this.misses.delete(slot.slot_id);
+    this.seen.delete(slot.slot_id);
     this.touch(slot, "lost");
   }
   // Back to standby. No Herdr call here: the pane is cleaned by a later step,
@@ -204,20 +292,40 @@ export class PoolManager {
   }
 
   // Compares the saved pool with a snapshot. Returns true when state changed.
-  reconcile(snapshot: any) {
+  async reconcile(snapshot: any) {
     const pool = this.pool;
     if (!pool) return false;
     let changed = false;
     for (const slot of pool.slots) {
       if (slot.state === "creating" || slot.state === "lost") continue;
       if (!this.pane(slot, snapshot)) {
+        // A waiting slot is simply made again. One a run holds may have a
+        // PM at work in a tab this snapshot left out, and giving it up ends
+        // with that tab closed: it takes LOST_AFTER snapshots in a row.
+        if (slot.project_id && !this.gone(slot.slot_id)) continue;
         this.lose(slot);
         changed = true;
         continue;
       }
+      this.misses.delete(slot.slot_id);
+      // With `warm` switched off no standby agent is expected, so what the
+      // last standby start left behind says nothing any more.
+      if (!this.c.pool?.warm && slot.state === "idle" && slot.error) {
+        delete slot.error;
+        changed = true;
+      }
       const agent = this.agent(slot, snapshot);
-      const agent_status =
-        agent.agent === null ? "none" : String(agent.agent_status ?? "unknown");
+      let agent_status = this.status(slot, snapshot);
+      // Herdr may have no name for the state of a pane whose agent has left.
+      // For a held slot of a stopped run, the foreground process tells.
+      const held = this.runOf(slot);
+      if (
+        agent_status === "unknown" &&
+        held &&
+        !IN_FLIGHT.has(held.status) &&
+        (await this.shell(slot.pane_id))
+      )
+        agent_status = "none";
       const prior = this.live.get(slot.slot_id);
       this.live.set(slot.slot_id, {
         agent_status,
@@ -245,16 +353,43 @@ export class PoolManager {
 
   // How many slots each engine should have now. An engine that cannot run
   // gets no new slots; the ones it has are left alone.
-  private async desired() {
-    const status = (this.engines = await engineStatus(this.c));
+  // A tick never waits for the engine probe (a login shell and three CLI
+  // calls, inside the single writer): until an answer is known the agy slots
+  // are simply left for a later tick. `pool ensure` does wait.
+  private async desired(wait: boolean) {
+    const known = wait ? await engineStatus(this.c) : engineKnown(this.c);
+    if (known) this.engines = known;
     return {
       claude: poolSize(this.c, "claude"),
-      agy: status.agy.available ? poolSize(this.c, "agy") : 0,
+      agy: (known ?? this.engines)?.agy.available ? poolSize(this.c, "agy") : 0,
     };
   }
   private async shell(pane_id: string) {
     try {
       return await this.b.herdr.shellReady(pane_id);
+    } catch {
+      return false;
+    }
+  }
+  // Whether the agent in this pane waits at Claude's folder trust prompt.
+  // Read only: Herdr's state for the pane, then its visible screen.
+  async trustAsked(pane_id: string) {
+    try {
+      const snapshot = await this.b.herdr.snapshot();
+      const live =
+        snapshot.agents?.find((x: any) => x.pane_id === pane_id) ??
+        snapshot.panes?.find((x: any) => x.pane_id === pane_id);
+      if (live?.agent_status !== "blocked") return false;
+      const text = await this.b.herdr.text([
+        "pane",
+        "read",
+        pane_id,
+        "--source",
+        "visible",
+        "--format",
+        "ansi",
+      ]);
+      return TRUST_PROMPT.test(text.replace(ANSI, ""));
     } catch {
       return false;
     }
@@ -314,6 +449,12 @@ export class PoolManager {
     snapshot: any,
   ) {
     if (!this.pane(slot, snapshot)) fail("pool_slot_lost", "Slot pane is gone");
+    // What is in the pane now may not be what was last recorded for the slot
+    // (a PM can start a new session of its own): both are compared with the
+    // session of the agent started next.
+    const before = this.agent(slot, snapshot).agent_session?.value;
+    if (typeof before === "string") this.seen.set(slot.slot_id, before);
+    else this.seen.delete(slot.slot_id);
     let shell = await this.shell(slot.pane_id);
     const ask = EXIT[slot.engine];
     if (
@@ -375,34 +516,74 @@ export class PoolManager {
           slot.engine,
           "--pane",
           slot.pane_id,
+          // Upkeep holds the single writer: a standby agent that is slow to
+          // come up is left for the run's own start (which gets 30 s).
           "--timeout",
-          "30000",
+          "15000",
           "--",
           ...this.standbyArgs(slot),
         ]);
         this.confirm(slot, v);
+        // Trusted now: the other slots that waited for it are tried next.
+        if (slot.error === TRUST)
+          for (const s of this.pool?.slots ?? [])
+            if (s.error === TRUST) this.notBefore.delete(s.slot_id);
         delete slot.error;
       } catch (e: any) {
         slot.error = e.code ?? "standby_start_failed";
+        if (
+          e.code === "agent_not_ready" &&
+          (await this.trustAsked(slot.pane_id))
+        ) {
+          // Not made again every 30 s: nothing changes until a person has
+          // accepted the folder. Every trust-waiting slot waits together.
+          slot.error = TRUST;
+          for (const s of this.pool?.slots ?? [])
+            if (s === slot || s.error === TRUST)
+              this.notBefore.set(s.slot_id, Date.now() + poolTiming.trustMs);
+        }
       }
     this.touch(slot, "idle");
   }
   // After an agent start in the slot's pane: false when Herdr reports the
-  // session of the generation before, i.e. the old agent is still there.
+  // session of the generation before or the one the pane showed just before
+  // its reset, i.e. the old agent is still there.
   confirm(slot: PoolSlot, started: any) {
     const session = started?.agent?.agent_session?.value;
-    if (typeof session === "string" && session === slot.agent_session)
+    if (
+      typeof session === "string" &&
+      (session === slot.agent_session ||
+        session === this.seen.get(slot.slot_id))
+    )
       return false;
     slot.generation++;
     if (typeof session === "string") slot.agent_session = session;
     else delete slot.agent_session;
     return true;
   }
-  private async workspace(snapshot: any) {
+  // "ready": the pool workspace is there. "made": it was just found or made
+  // (a new snapshot is needed). "wait": nothing to do in this step.
+  private async workspace(snapshot: any): Promise<"ready" | "made" | "wait"> {
     const pool = this.pool;
     // The ID alone proves nothing: a recreated session numbers workspaces
     // from 1 again. Ours also carries the pool label.
-    if (pool && this.present(snapshot)) return true;
+    if (pool && this.present(snapshot)) {
+      this.misses.delete(WORKSPACE);
+      this.error = null;
+      return "ready";
+    }
+    // While a run holds a slot, one snapshot without the workspace is not
+    // enough to give every pane up and build the pool again.
+    if (
+      pool?.slots.some(
+        (s) => s.project_id && s.state !== "lost" && s.state !== "creating",
+      ) &&
+      !this.gone(WORKSPACE)
+    )
+      return "wait";
+    // After a failed attempt the next one waits like a failed slot does.
+    if (!this.due(WORKSPACE)) return "wait";
+    this.misses.delete(WORKSPACE);
     // First fill, or the session was recreated: every slot is gone with it.
     for (const slot of pool?.slots ?? [])
       if (slot.state !== "lost" && slot.state !== "creating") this.lose(slot);
@@ -433,8 +614,9 @@ export class PoolManager {
       };
     }
     this.b.store.state.pool = { workspace_id, slots: pool?.slots ?? [] };
+    this.error = null;
     await this.b.save();
-    return false;
+    return "made";
   }
   private async build(slot: PoolSlot) {
     const dir = poolDir(this.c, slot.slot_id);
@@ -451,7 +633,13 @@ export class PoolManager {
     delete slot.agent_session;
     this.touch(slot, "resetting");
     await this.b.save();
-    if (!root?.tab_id) await this.warm(slot);
+    // The first tab gets its slot label at once, so it is known as the
+    // pool's even if the reset that follows fails.
+    if (root?.tab_id)
+      await this.b.herdr
+        .api("tab.rename", { tab_id: slot.tab_id, label: slot.slot_id })
+        .catch(() => {});
+    else await this.warm(slot);
   }
   private async standby(slot: PoolSlot, snapshot: any) {
     await fs.mkdir(poolDir(this.c, slot.slot_id), {
@@ -468,11 +656,21 @@ export class PoolManager {
   }
   // One unit of upkeep, so commands waiting on the single writer are never
   // held behind ten agent starts. Returns true when there may be more to do.
-  async step(snapshot: any): Promise<boolean> {
+  async step(snapshot: any, wait = false): Promise<boolean> {
     if (!this.c.allowExecution) return false;
-    const want = await this.desired();
+    const want = await this.desired(wait);
     if (!this.pool && !want.claude && !want.agy) return false;
-    if (!(await this.workspace(snapshot))) return true;
+    let workspace: Awaited<ReturnType<PoolManager["workspace"]>>;
+    try {
+      workspace = await this.workspace(snapshot);
+    } catch (e: any) {
+      // Not every 500 ms: the same pause as after a failed slot step.
+      this.error = e.code ?? "pool_workspace_failed";
+      this.notBefore.set(WORKSPACE, Date.now() + poolTiming.retryMs);
+      if (this.pool) await this.b.save();
+      return false;
+    }
+    if (workspace !== "ready") return workspace === "made";
     const pool = this.pool!;
     let added = false;
     for (const engine of engines)
@@ -501,21 +699,56 @@ export class PoolManager {
     }
     // A tab in the pool workspace that carries a slot label but belongs to
     // no slot is a leftover of a step whose result was lost.
-    const stray = (snapshot.tabs ?? []).find(
-      (t: any) =>
-        t.workspace_id === pool.workspace_id &&
-        SLOT_LABEL.test(String(t.label ?? "")) &&
-        !pool.slots.some((s) => s.tab_id === t.tab_id) &&
-        t.tab_id !== this.root?.tab_id,
-    );
-    if (stray) {
-      await this.b.herdr
-        .api("tab.close", { tab_id: stray.tab_id })
-        .catch(() => {});
+    const isStray = (t: any) =>
+      t.workspace_id === pool.workspace_id &&
+      SLOT_LABEL.test(String(t.label ?? "")) &&
+      !pool.slots.some((s) => s.tab_id === t.tab_id) &&
+      t.tab_id !== this.root?.tab_id;
+    const stray = (snapshot.tabs ?? []).find(isStray);
+    // Never the workspace's only tab: the pool would go with it.
+    const tabsIn = (snap: any) =>
+      (snap?.tabs ?? []).filter(
+        (t: any) => t.workspace_id === pool.workspace_id,
+      ).length;
+    if (stray && tabsIn(snapshot) > 1) {
+      // Closing is final, so the tab is looked at once more right before.
+      const again = await this.b.herdr.snapshot().catch(() => null);
+      if (
+        tabsIn(again) > 1 &&
+        (again?.tabs ?? []).some(
+          (t: any) => t.tab_id === stray.tab_id && isStray(t),
+        )
+      )
+        await this.b.herdr
+          .api("tab.close", { tab_id: stray.tab_id })
+          .catch(() => {});
       return true;
     }
-    const due = (s: PoolSlot) =>
-      (this.notBefore.get(s.slot_id) ?? 0) <= Date.now();
+    // A tab given up before it carried a slot label (the label is all the
+    // check above goes by): closed by its ID, and only while that tab still
+    // holds the terminal it had.
+    const orphan = this.orphans[0];
+    if (orphan && tabsIn(snapshot) > 1) {
+      this.orphans.shift();
+      const again = await this.b.herdr.snapshot().catch(() => null);
+      const held = (again?.panes ?? []).some(
+        (x: any) =>
+          x.pane_id === orphan.pane_id &&
+          x.terminal_id === orphan.terminal_id &&
+          x.tab_id === orphan.tab_id &&
+          x.workspace_id === pool.workspace_id,
+      );
+      if (
+        held &&
+        tabsIn(again) > 1 &&
+        !pool.slots.some((s) => s.tab_id === orphan.tab_id)
+      )
+        await this.b.herdr
+          .api("tab.close", { tab_id: orphan.tab_id })
+          .catch(() => {});
+      return true;
+    }
+    const due = (s: PoolSlot) => this.due(s.slot_id);
     // A lowered pool size: the extra slots go once nothing holds them.
     const extra = pool.slots.find(
       (s) => s.seq > poolSize(this.c, s.engine) && !s.project_id,
@@ -530,22 +763,58 @@ export class PoolManager {
       await this.b.save();
       return true;
     }
+    // A standby agent left at the trust prompt is looked at again every
+    // trustMs (at once with `pool ensure`): if a person accepted it in the
+    // pane the agent is simply ready; otherwise the pane is made again, which
+    // starts a new agent that passes once the folder is trusted.
+    // One at a time: the rest wait for what the first one finds.
+    const asked =
+      this.c.pool?.warm &&
+      !pool.slots.some((s) => s.state === "resetting" && s.error === TRUST) &&
+      pool.slots.find(
+        (s) =>
+          s.state === "idle" &&
+          !s.project_id &&
+          s.error === TRUST &&
+          s.seq <= want[s.engine] &&
+          due(s) &&
+          this.pane(s, snapshot),
+      );
+    if (asked) {
+      if (QUIET.has(this.status(asked, snapshot))) {
+        delete asked.error;
+        for (const s of pool.slots)
+          if (s.error === TRUST) this.notBefore.delete(s.slot_id);
+      } else this.touch(asked, "resetting");
+      await this.b.save();
+      return true;
+    }
     const next = pool.slots.find(
       (s) =>
         s.seq <= want[s.engine] &&
-        due(s) &&
+        (due(s) || s.error === TRUST) &&
         (s.state === "creating" ||
           s.state === "lost" ||
           (s.state === "resetting" && !s.project_id)),
     );
     if (!next) return false;
     try {
+      delete next.error;
       if (next.state === "resetting") await this.standby(next, snapshot);
       else await this.build(next);
-      this.notBefore.delete(next.slot_id);
+      // A slot left at the trust prompt keeps the wait warm() gave it.
+      if (next.error !== TRUST) this.notBefore.delete(next.slot_id);
     } catch (e: any) {
       // Whatever is in that pane now is unknown: start over with a new tab.
-      if (next.state === "resetting") this.lose(next);
+      if (next.state === "resetting") {
+        if (next.tab_id)
+          this.orphans.push({
+            tab_id: next.tab_id,
+            pane_id: next.pane_id,
+            terminal_id: next.terminal_id,
+          });
+        this.lose(next);
+      }
       next.error = e.code ?? "pool_step_failed";
       this.notBefore.set(next.slot_id, Date.now() + poolTiming.retryMs);
     }
@@ -553,22 +822,31 @@ export class PoolManager {
     return true;
   }
   // Called from every tick; cheap when there is nothing to do.
+  // `force` (`pool ensure`, tests) skips the pacing and waits for the engine
+  // probe; a tick does neither.
   async maintain(force = false) {
     if (!this.pool && !this.configured) return false;
+    if (!force && !this.due(UPKEEP)) return false;
     if (!force && Date.now() - this.checked < poolTiming.checkMs) return false;
     this.checked = Date.now();
     let snapshot: any;
     try {
       snapshot = await this.b.herdr.snapshot();
     } catch {
+      this.stale = true;
       return false;
     }
-    if (this.reconcile(snapshot)) await this.b.save();
-    return this.step(snapshot);
+    this.stale = false;
+    if (await this.reconcile(snapshot)) await this.b.save();
+    return this.step(snapshot, force);
   }
   // `pool ensure`: fill the pool now instead of one step per tick.
   // Returns true when the time ran out with work left for the tick.
   async ensure(limitMs = 120000) {
+    // Asked for by a person: slots waiting at the trust prompt are looked at
+    // now instead of at their next five-minute turn.
+    for (const s of this.pool?.slots ?? [])
+      if (s.error === TRUST) this.notBefore.delete(s.slot_id);
     const until = Date.now() + limitMs;
     let more = true;
     while (more && Date.now() < until) more = await this.maintain(true);
@@ -620,12 +898,15 @@ export class PoolManager {
   }
 
   // Slots another run may take, oldest first: review-pending runs, then
-  // runs that are stopped. A run in flight never loses its slot.
+  // runs that are stopped. A run in flight never loses its slot, and neither
+  // does a stopped run whose PM is still at work or waiting at a prompt (a
+  // broker restart pauses every run while its PM goes on): the waiting run
+  // stays in the queue instead (PM decision 2026-12-18). A slot left in
+  // `resetting` for a run by a broker that died while seating it counts too.
   private reclaimable(engine: Engine) {
     const rank = (slot: PoolSlot) => {
-      const p = this.b.store.state.projects[slot.project_id ?? ""];
-      const r = p && current(p);
-      if (!r || r.run_id !== slot.run_id) return -1;
+      const r = this.runOf(slot);
+      if (!r || !this.quiet(slot)) return -1;
       if (r.status === "review_pending") return 0;
       return ["paused", "waiting_input", "queued"].includes(r.status) &&
         !unknown(r)
@@ -633,7 +914,12 @@ export class PoolManager {
         : -1;
     };
     return (this.pool?.slots ?? [])
-      .filter((s) => s.engine === engine && s.state === "assigned")
+      .filter(
+        (s) =>
+          s.engine === engine &&
+          (s.state === "assigned" ||
+            (s.state === "resetting" && !!s.project_id)),
+      )
       .map((slot) => ({ slot, rank: rank(slot) }))
       .filter((x) => x.rank >= 0)
       .sort(
@@ -658,15 +944,19 @@ export class PoolManager {
     if (!this.pool) fail("pool_unavailable", "The pane pool is not ready yet");
     let slot = this.slotOf(r.run_id);
     if (slot && !this.pane(slot, snapshot)) {
-      this.lose(slot, false);
-      slot = undefined;
+      // Not given up on one snapshot (its PM may be at work in it): the run
+      // waits in the queue until upkeep sees the pane again or gives it up.
+      this.gone(slot.slot_id);
+      fail("pool_unavailable", "The run's pane is not in this snapshot");
     }
     slot ??= this.pool!.slots.find(
       (s) =>
         s.engine === engine && s.state === "idle" && this.pane(s, snapshot),
     );
     if (!slot) {
-      slot = this.reclaimable(engine).find((s) => this.pane(s, snapshot));
+      slot = this.reclaimable(engine).find(
+        (s) => this.pane(s, snapshot) && this.quiet(s, snapshot),
+      );
       if (slot) this.unlink(slot, "reclaimed");
     }
     if (!slot) {
@@ -675,6 +965,9 @@ export class PoolManager {
     }
     const a = r.agents[0];
     a.herdr = { session_name: "homepage" };
+    // Until the pane is ready the run is in no workspace; link() names it.
+    if (r.herdr.workspace_id === this.pool!.workspace_id)
+      r.herdr.workspace_id = null;
     slot.project_id = p.project_id;
     slot.run_id = r.run_id;
     slot.since ??= now();
@@ -687,11 +980,29 @@ export class PoolManager {
         `${slot.slot_id} · ${p.project_id}`,
         snapshot,
       );
-    } catch {
+    } catch (e: any) {
+      // Whatever is in that pane now is unknown: it is made again, after the
+      // same pause as a failed upkeep step, and this run waits as long.
       this.lose(slot, false);
+      slot.error = e.code ?? "pool_reset_failed";
+      this.notBefore.set(slot.slot_id, Date.now() + poolTiming.retryMs);
+      const tries = (this.fails.get(r.run_id) ?? 0) + 1;
+      if (tries >= RESET_TRIES) {
+        // Stopped where a person can see why, instead of making tabs and
+        // standby agents for as long as the reset keeps failing.
+        this.fails.delete(r.run_id);
+        await this.b.save(p);
+        fail(
+          "pool_reset_failed",
+          "제작 pane 을 세 번 연속 초기화하지 못해 멈췄습니다.",
+        );
+      }
+      this.fails.set(r.run_id, tries);
+      this.notBefore.set(`run:${r.run_id}`, Date.now() + poolTiming.retryMs);
       await this.b.save(p);
       fail("pool_unavailable", "The pane could not be reset");
     }
+    this.fails.delete(r.run_id);
     this.link(p, r, slot);
     await this.b.save(p);
     return slot;

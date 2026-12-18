@@ -98,6 +98,7 @@ interface Probe {
   at: number;
   read: Promise<Engines>;
   done: boolean;
+  value?: Engines;
   next?: Promise<Engines>;
 }
 const cache = new Map<string, Probe>();
@@ -145,15 +146,16 @@ export function engineStatus(
     }),
   );
   const entry: Probe = { at: Date.now(), read, done: false };
-  const settle = () => {
+  const settle = (value: Engines) => {
     entry.done = true;
+    entry.value = value;
   };
   if (!fresh && hit?.done && age < agyProbe.ttlMs * STALE) {
     // Stale while it is read again: the old answer now, the new one after.
     hit.next = read;
     read.then(
-      () => {
-        settle();
+      (value) => {
+        settle(value);
         if (cache.get(key) === hit) cache.set(key, entry);
       },
       () => {
@@ -167,6 +169,16 @@ export function engineStatus(
     if (cache.get(key) === entry) cache.delete(key);
   });
   return read;
+}
+
+// The answer if one is known, without waiting: a probe is started (or left
+// running) behind it. For callers that must not hold the single writer.
+export function engineKnown(
+  c: Config,
+  model: string = agySettings(c).model,
+): Engines | undefined {
+  void engineStatus(c, false, model).catch(() => {});
+  return cache.get(`${c.herdrBin}\0${model}`)?.value;
 }
 
 // What the browser gets: the contract's four fields per engine.
