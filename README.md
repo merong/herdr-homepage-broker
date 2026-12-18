@@ -51,7 +51,7 @@ herdr --session homepage plugin action invoke open-web --plugin herdr-homepage-b
 
 설정 파일 없이 사용할 수 있습니다. `homepage`, Opus 5.5/high, Herdr PM 1명, localhost 미리보기를 자동 구성하며 `homepage-runtime.json`에 기록합니다. 신규 PM은 번들 `homepage-studio`를 명시적으로 로드하고 방향 정하기(direction) → 첫 화면(first-screen) → 전체 구현(build-out) 3개 작업을 차례로 진행합니다. PM이 디자인·카피·이미지·구현을 직접 맡고, `look.py`로 찍은 데스크톱·모바일 스크린샷을 보며 고칩니다. 서브에이전트는 이미지 여러 장을 병렬 생성할 때만 사용합니다. 이미지는 PRD/design에 수량이 있으면 그대로, 없으면 배치와 역할이 정해진 것만 최대 12장 만들며, 영상은 요청이 있을 때만 만듭니다. Claude에 로그인된 Higgsfield MCP를 재사용하고 인증정보를 복사하지 않습니다. 사전 체크는 **문서 준비 / 플러그인 준비** 두 항목이며, Python Playwright 누락은 안내만 합니다.
 
-선택 설정: `pool`(방식별 pane 수 0~8과 `warm`, 기본 `{"claude":5,"agy":5,"warm":true}`), `maxProjects`(1~16, 기본 2), `maxPreviews`(1~8, 기본 2), `agy`(`model`·`mode`). 풀을 끄려면 `"pool": {"claude":0,"agy":0}`. 자세한 내용은 [사용법](docs/usage.md)의 0.14.0 절을 보세요.
+선택 설정: `pool`(방식별 pane 수 0~8과 `warm`, 기본 `{"claude":5,"agy":5,"warm":false}`. `warm` 을 켜면 빈 pane 에 대기 에이전트를 띄워 둠), `maxProjects`(1~16, 기본 2), `maxPreviews`(1~8, 기본 2), `agy`(`model`·`mode`). 풀을 끄려면 `"pool": {"claude":0,"agy":0}`. 자세한 내용은 [사용법](docs/usage.md)의 0.14.0 절을 보세요.
 
 사용자 지정 `skills`와 [브로커 stdio MCP 설정](examples/mcp-stdio-config.json)은 선택 사항입니다. 기본 `allowExecution:true`, `autoStart:false`이며, 관리자가 명시적으로 설정한 `allowExecution:false`는 유지합니다. 자동 큐 처리를 원하는 운영 환경에서만 `autoStart:true`를 지정합니다.
 
