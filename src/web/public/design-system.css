@@ -1,0 +1,242 @@
+/* Layout for the /design-system page only. The look comes from tokens.css,
+   bundle.css and app.css; this file places the examples and draws the token
+   samples. Tokens only: no colour is written here. */
+
+.ds-body {
+  gap: var(--sp-8);
+}
+.ds-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  scroll-margin-top: var(--sp-4);
+}
+.ds-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-width: 720px;
+}
+/* .help and .note keep the line breaks of their text (dialog copy, PM
+   messages); here the breaks are only the markup's own wrapping. */
+.ds-section :is(.help, .note) {
+  white-space: normal;
+}
+
+/* ---- table of contents ---- */
+.ds-toc {
+  padding-bottom: var(--sp-2);
+}
+.ds-toc .list-row[aria-current] {
+  background: var(--sel-bg);
+}
+@media (max-width: 1099px) {
+  /* The page scrolls under the sticky toolbar (two rows when narrow). */
+  .ds-section {
+    scroll-margin-top: calc(var(--toolbar-h) * 2);
+  }
+  .ds-sidebar {
+    flex: 1 0 100%;
+    border-right: 0;
+    border-bottom: 0.5px solid var(--separator);
+  }
+  .ds-sidebar .sidebar-foot,
+  .ds-toc .list-head {
+    display: none;
+  }
+  .ds-toc {
+    display: flex;
+    gap: 1px;
+    padding: var(--sp-2);
+    overflow-x: auto;
+  }
+  .ds-toc .list {
+    flex: none;
+    flex-direction: row;
+    padding: 0;
+  }
+  .ds-toc .list-row {
+    width: auto;
+    padding: 5px 10px;
+    white-space: nowrap;
+  }
+}
+
+/* ---- example stage ---- */
+.ds-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-5) var(--sp-6);
+  padding: var(--sp-4);
+  border: 0.5px solid var(--separator);
+  border-radius: var(--r-card);
+}
+.ds-stage-col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.ds-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.ds-cap {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ds-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.ds-w-sidebar {
+  width: min(100%, var(--sidebar-w));
+}
+.ds-w-form {
+  width: min(100%, 440px);
+}
+.ds-flat {
+  padding-inline: 0;
+}
+.ds-pad {
+  padding: var(--sp-4);
+}
+.ds-sidebar-sample {
+  width: min(100%, var(--sidebar-w));
+  padding-bottom: var(--sp-2);
+  border: 0.5px solid var(--separator);
+  border-radius: var(--r-card);
+  background: var(--bg-sidebar);
+}
+.ds-thumb {
+  width: 240px;
+  max-width: 100%;
+}
+.ds-kit-field {
+  width: min(100%, 320px);
+}
+
+/* ---- token samples ---- */
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--sp-3);
+}
+.ds-grid-wide {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.ds-token {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.ds-demo {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border-bottom: 0.5px solid var(--separator);
+}
+.ds-demo-tall {
+  min-height: 96px;
+  background: var(--bg-content);
+}
+.ds-token-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--sp-2);
+  min-width: 0;
+}
+/* A long variable name wraps inside its card instead of widening it. */
+.ds-copy {
+  max-width: 100%;
+  height: auto;
+  min-height: 20px;
+  margin-left: -2px;
+  color: var(--text-1);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ds-value {
+  padding-inline: var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.ds-radius-box {
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--accent);
+  background: var(--accent-tint);
+}
+.ds-shadow-box {
+  width: 70%;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.ds-row .k {
+  width: 176px;
+}
+.ds-row .ds-value {
+  flex: none;
+  width: 200px;
+}
+.ds-bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.ds-track {
+  position: relative;
+  height: 16px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.ds-runner {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition-property: left;
+}
+[data-on] .ds-runner {
+  left: calc(100% - 14px);
+}
+.ds-font-sample {
+  display: block;
+  font-size: 15px;
+}
+.ds-char {
+  width: 88px;
+  height: 88px;
+}
+@media (max-width: 520px) {
+  .ds-row {
+    flex-wrap: wrap;
+  }
+  .ds-row .k {
+    width: auto;
+  }
+  .ds-row .v {
+    flex-basis: 100%;
+  }
+}

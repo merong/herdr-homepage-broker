@@ -1,0 +1,1719 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Homepage Broker · 디자인 시스템</title>
+    <link rel="icon" href="data:," />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/bundle.css" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/chat.css" />
+    <link rel="stylesheet" href="/ui/chat-kit.css" />
+    <link rel="stylesheet" href="/design-system.css" />
+    <script src="/icons.js" defer></script>
+    <script src="/ui/components.js" defer></script>
+    <script src="/design-system.js" defer></script>
+  </head>
+  <body data-view="design-system">
+    <a class="skip" href="#content">본문으로 이동</a>
+    <header class="toolbar app-toolbar">
+      <a class="toolbar-brand" href="/" title="랜딩 페이지로"
+        ><span id="brand-mascot" aria-hidden="true"></span>Homepage Broker</a
+      >
+      <span class="badge badge-muted badge-mono">design system</span>
+      <span class="toolbar-sep"></span>
+      <nav class="segments segments-fit" aria-label="화면">
+        <a class="segment" href="/dashboard" aria-selected="false">대시보드</a
+        ><a
+          class="segment"
+          href="/design-system"
+          aria-selected="true"
+          aria-current="page"
+          >디자인 시스템</a
+        >
+      </nav>
+      <span class="toolbar-spacer"></span>
+      <a
+        class="btn"
+        href="/design-system/tokens.css"
+        download="tokens.css"
+        data-icon="doc"
+        >tokens.css</a
+      >
+      <a
+        class="btn"
+        href="/design-system/tokens.json"
+        download="tokens.json"
+        data-icon="braces"
+        >tokens.json</a
+      >
+      <span class="toolbar-sep"></span>
+      <button
+        id="theme-toggle"
+        class="icon-btn"
+        type="button"
+        aria-label="다크 모드"
+        title="다크 모드"
+        aria-pressed="false"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.7 13A9 9 0 0 1 11 3.3 9 9 0 1 0 20.7 13Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="app-body">
+      <aside class="app-sidebar ds-sidebar" aria-label="목차">
+        <nav id="ds-toc" class="ds-toc" aria-label="디자인 시스템 목차">
+          <div class="list-head"><span>시작</span></div>
+          <div class="list">
+            <a class="list-row" href="#about"
+              ><span class="list-main"
+                ><span class="list-title">개요</span></span
+              ></a
+            >
+          </div>
+          <div class="list-head"><span>토큰</span></div>
+          <div class="list">
+            <a class="list-row" href="#color"
+              ><span class="list-main"
+                ><span class="list-title">색</span></span
+              ></a
+            >
+            <a class="list-row" href="#type"
+              ><span class="list-main"
+                ><span class="list-title">타이포</span></span
+              ></a
+            >
+            <a class="list-row" href="#space"
+              ><span class="list-main"
+                ><span class="list-title">간격</span></span
+              ></a
+            >
+            <a class="list-row" href="#radius"
+              ><span class="list-main"
+                ><span class="list-title">반경</span></span
+              ></a
+            >
+            <a class="list-row" href="#shadow"
+              ><span class="list-main"
+                ><span class="list-title">그림자</span></span
+              ></a
+            >
+            <a class="list-row" href="#motion"
+              ><span class="list-main"
+                ><span class="list-title">모션</span></span
+              ></a
+            >
+            <a class="list-row" href="#size"
+              ><span class="list-main"
+                ><span class="list-title">치수·서체</span></span
+              ></a
+            >
+          </div>
+          <div class="list-head"><span>컴포넌트</span></div>
+          <div class="list">
+            <a class="list-row" href="#button"
+              ><span class="list-main"
+                ><span class="list-title">버튼</span></span
+              ></a
+            >
+            <a class="list-row" href="#icon-button"
+              ><span class="list-main"
+                ><span class="list-title">아이콘 버튼</span></span
+              ></a
+            >
+            <a class="list-row" href="#badge"
+              ><span class="list-main"
+                ><span class="list-title">배지·상태 점</span></span
+              ></a
+            >
+            <a class="list-row" href="#tabs"
+              ><span class="list-main"
+                ><span class="list-title">세그먼트·탭</span></span
+              ></a
+            >
+            <a class="list-row" href="#form"
+              ><span class="list-main"
+                ><span class="list-title">입력·폼</span></span
+              ></a
+            >
+            <a class="list-row" href="#card"
+              ><span class="list-main"
+                ><span class="list-title">카드·패널</span></span
+              ></a
+            >
+            <a class="list-row" href="#notice"
+              ><span class="list-main"
+                ><span class="list-title">배너·노트</span></span
+              ></a
+            >
+            <a class="list-row" href="#list"
+              ><span class="list-main"
+                ><span class="list-title">목록</span></span
+              ></a
+            >
+            <a class="list-row" href="#stages"
+              ><span class="list-main"
+                ><span class="list-title">단계 막대</span></span
+              ></a
+            >
+            <a class="list-row" href="#timeline"
+              ><span class="list-main"
+                ><span class="list-title">타임라인</span></span
+              ></a
+            >
+            <a class="list-row" href="#terminal"
+              ><span class="list-main"
+                ><span class="list-title">터미널</span></span
+              ></a
+            >
+            <a class="list-row" href="#dialog"
+              ><span class="list-main"
+                ><span class="list-title">대화상자</span></span
+              ></a
+            >
+            <a class="list-row" href="#feedback"
+              ><span class="list-main"
+                ><span class="list-title">토스트·빈 상태</span></span
+              ></a
+            >
+          </div>
+          <div class="list-head"><span>그 밖</span></div>
+          <div class="list">
+            <a class="list-row" href="#icons"
+              ><span class="list-main"
+                ><span class="list-title">아이콘</span></span
+              ></a
+            >
+            <a class="list-row" href="#chat-kit"
+              ><span class="list-main"
+                ><span class="list-title">채팅 kit</span></span
+              ></a
+            >
+            <a class="list-row" href="#character"
+              ><span class="list-main"
+                ><span class="list-title">캐릭터 아트</span></span
+              ></a
+            >
+            <a class="list-row" href="#download"
+              ><span class="list-main"
+                ><span class="list-title">내려받기</span></span
+              ></a
+            >
+          </div>
+        </nav>
+        <div class="sidebar-foot">
+          이 페이지는 앱의 <span class="mono">tokens.css</span>와 컴포넌트
+          클래스를 그대로 불러와 그립니다.
+        </div>
+      </aside>
+      <main id="content" class="app-main" tabindex="-1">
+        <div class="content-head">
+          <div class="content-title">
+            <h1>디자인 시스템</h1>
+            <span id="ds-theme-name" class="content-meta"></span>
+          </div>
+        </div>
+        <div class="content-body ds-body">
+          <section id="about" class="ds-section" aria-labelledby="about-h">
+            <header class="ds-head">
+              <h2 id="about-h" class="display">살아 있는 스타일 가이드</h2>
+              <p class="help">
+                랜딩과 대시보드가 쓰는 토큰 파일과 컴포넌트 클래스를 이 페이지가
+                그대로 불러옵니다. 앱의 값이 바뀌면 여기 보이는 값과 모양도 함께
+                바뀝니다. 토큰 값은 적어 둔 것이 아니라 CSS 변수에서 읽어 보여
+                줍니다.
+              </p>
+            </header>
+            <div class="group">
+              <div class="group-row">
+                <span class="k">토큰</span>
+                <div class="v">
+                  <span class="mono">/tokens.css</span> · 테마별 값은
+                  <span class="mono">&lt;html data-theme&gt;</span>으로
+                  바뀝니다. 오른쪽 위 달 버튼으로 전환합니다.
+                </div>
+              </div>
+              <div class="group-row">
+                <span class="k">컴포넌트</span>
+                <div class="v">
+                  <span class="mono">/bundle.css</span>(모양) ·
+                  <span class="mono">/app.css</span>(배치). 상태는
+                  <span class="mono">data-*</span>와 ARIA 속성으로 바꿉니다.
+                </div>
+              </div>
+              <div class="group-row">
+                <span class="k">복사</span>
+                <div class="v">
+                  변수 이름을 누르면 이름이 클립보드에 복사됩니다.
+                </div>
+              </div>
+              <div class="group-row">
+                <span class="k">예시 데이터</span>
+                <div class="v">
+                  프로젝트 이름·시각·터미널 글은 모두 고정된 예시입니다. 이
+                  페이지는 브로커 상태를 읽거나 바꾸지 않습니다.
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="color" class="ds-section" aria-labelledby="color-h">
+            <header class="ds-head">
+              <h2 id="color-h" class="display">색</h2>
+              <p class="help">
+                역할별 묶음입니다. 견본은 변수를 그대로 칠한 것이고, 아래 값은
+                지금 테마에서 읽은 값입니다.
+              </p>
+            </header>
+            <div id="ds-colors" class="stack">
+              <p class="ui-missing">토큰을 읽고 있습니다.</p>
+            </div>
+          </section>
+
+          <section id="type" class="ds-section" aria-labelledby="type-h">
+            <header class="ds-head">
+              <h2 id="type-h" class="display">타이포</h2>
+              <p class="help">
+                <span class="mono">tokens.css</span>에 있는 글자 단계
+                클래스입니다. 크기·굵기·행간은 견본 글자에서 계산된 값입니다.
+              </p>
+            </header>
+            <div id="ds-type" class="group">
+              <p class="ui-missing">글자 단계를 읽고 있습니다.</p>
+            </div>
+          </section>
+
+          <section id="space" class="ds-section" aria-labelledby="space-h">
+            <header class="ds-head">
+              <h2 id="space-h" class="display">간격</h2>
+              <p class="help">막대의 너비가 변수 값입니다.</p>
+            </header>
+            <div id="ds-space" class="group"></div>
+          </section>
+
+          <section id="radius" class="ds-section" aria-labelledby="radius-h">
+            <header class="ds-head">
+              <h2 id="radius-h" class="display">반경</h2>
+              <p class="help">상자의 모서리가 변수 값입니다.</p>
+            </header>
+            <div id="ds-radius" class="ds-grid"></div>
+          </section>
+
+          <section id="shadow" class="ds-section" aria-labelledby="shadow-h">
+            <header class="ds-head">
+              <h2 id="shadow-h" class="display">그림자</h2>
+              <p class="help">
+                카드는 테두리 대신 0.5px 윤곽선이 들어 있는 그림자로 가장자리를
+                만듭니다. 값은 테마마다 다릅니다.
+              </p>
+            </header>
+            <div id="ds-shadow" class="ds-grid ds-grid-wide"></div>
+          </section>
+
+          <section id="motion" class="ds-section" aria-labelledby="motion-h">
+            <header class="ds-head">
+              <h2 id="motion-h" class="display">모션</h2>
+              <p class="help">
+                재생을 누르면 점이 그 변수의 시간과 곡선으로 움직입니다. 곡선
+                견본은 차이가 보이도록
+                <span class="mono">--dur-3</span>의 네 배 시간으로 움직입니다.
+              </p>
+            </header>
+            <div class="button-row">
+              <button id="ds-motion-play" class="btn btn-sm" data-icon="play">
+                재생
+              </button>
+            </div>
+            <div id="ds-motion" class="group"></div>
+          </section>
+
+          <section id="size" class="ds-section" aria-labelledby="size-h">
+            <header class="ds-head">
+              <h2 id="size-h" class="display">치수·서체</h2>
+              <p class="help">
+                셸의 고정 치수와 서체 묶음입니다. z-index와 브레이크포인트는
+                토큰이 없고 값이 파일마다 흩어져 있습니다(<span class="mono"
+                  >docs/design-system/tokens.md</span
+                >
+                6·7절).
+              </p>
+            </header>
+            <div id="ds-size" class="group"></div>
+            <div id="ds-font" class="group"></div>
+            <div id="ds-rest" class="stack"></div>
+          </section>
+
+          <section id="button" class="ds-section" aria-labelledby="button-h">
+            <header class="ds-head">
+              <h2 id="button-h" class="display">버튼</h2>
+              <p class="help">
+                모든 명령 버튼은 <span class="mono">.btn</span>입니다. 한 화면의
+                주 명령 하나만 <span class="mono">.btn-primary</span>로 둡니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head"><span>변형</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <button class="btn" type="button">상태 체크</button>
+                  <span class="ds-cap">.btn</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-primary" type="button">
+                    제작 요청
+                  </button>
+                  <span class="ds-cap">.btn-primary</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-attn" type="button">
+                    답변으로 이동
+                  </button>
+                  <span class="ds-cap">.btn-attn</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-danger" type="button">취소</button>
+                  <span class="ds-cap">.btn-danger</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-ghost" type="button">닫기</button>
+                  <span class="ds-cap">.btn-ghost</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-link" type="button">더 보기</button>
+                  <span class="ds-cap">.btn-link</span>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>크기</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <button class="btn" type="button">기본 28px</button>
+                  <span class="ds-cap">.btn</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-sm" type="button">작게 24px</button>
+                  <span class="ds-cap">.btn-sm</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-xs" type="button">더 작게 20px</button>
+                  <span class="ds-cap">.btn-xs</span>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>상태·조합</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <button class="btn" type="button" disabled>꺼짐</button>
+                  <span class="ds-cap">[disabled]</span>
+                </div>
+                <div class="ds-item">
+                  <button class="btn btn-primary" type="button" disabled>
+                    꺼짐
+                  </button>
+                  <span class="ds-cap">.btn-primary[disabled]</span>
+                </div>
+                <div class="ds-item">
+                  <button
+                    class="btn btn-primary"
+                    type="button"
+                    data-icon="plus"
+                  >
+                    제작 요청
+                  </button>
+                  <span class="ds-cap">아이콘 + 글자</span>
+                </div>
+                <div class="ds-item">
+                  <button
+                    class="btn btn-attn"
+                    type="button"
+                    data-icon="question"
+                  >
+                    입력 필요 <span class="count-badge">2</span>
+                  </button>
+                  <span class="ds-cap">.count-badge</span>
+                </div>
+                <div class="ds-item">
+                  <a class="btn btn-sm" href="#button">상세 보기</a>
+                  <span class="ds-cap">a.btn</span>
+                </div>
+                <div class="ds-item">
+                  <div class="button-row">
+                    <button class="btn btn-sm" type="button">
+                      준비 상태 다시 확인</button
+                    ><button class="btn btn-sm btn-primary" type="button">
+                      실행 요청
+                    </button>
+                  </div>
+                  <span class="ds-cap">.button-row</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="icon-button"
+            class="ds-section"
+            aria-labelledby="icon-button-h"
+          >
+            <header class="ds-head">
+              <h2 id="icon-button-h" class="display">아이콘 버튼</h2>
+              <p class="help">
+                글자 없는 명령입니다. 모두
+                <span class="mono">aria-label</span>을 갖고, 토글은
+                <span class="mono">aria-pressed</span>로 눌린 상태를 표시합니다.
+              </p>
+            </header>
+            <div class="ds-stage">
+              <div class="ds-item">
+                <button
+                  class="icon-btn"
+                  type="button"
+                  data-icon="help"
+                  aria-label="도움말"
+                ></button>
+                <span class="ds-cap">.icon-btn</span>
+              </div>
+              <div class="ds-item">
+                <button
+                  class="icon-btn"
+                  type="button"
+                  data-icon="panel"
+                  data-toggle
+                  aria-label="인스펙터 보기"
+                  aria-pressed="true"
+                ></button>
+                <span class="ds-cap">[aria-pressed="true"]</span>
+              </div>
+              <div class="ds-item">
+                <button
+                  class="icon-btn"
+                  type="button"
+                  data-icon="close"
+                  aria-label="닫기"
+                  disabled
+                ></button>
+                <span class="ds-cap">[disabled]</span>
+              </div>
+              <div class="ds-item">
+                <button
+                  class="icon-btn icon-btn-sm"
+                  type="button"
+                  data-icon="back"
+                  aria-label="뒤로"
+                ></button>
+                <span class="ds-cap">.icon-btn-sm</span>
+              </div>
+            </div>
+          </section>
+
+          <section id="badge" class="ds-section" aria-labelledby="badge-h">
+            <header class="ds-head">
+              <h2 id="badge-h" class="display">배지·상태 점</h2>
+              <p class="help">
+                짧은 상태 라벨입니다. 색은 늘 글자와 함께 나옵니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head"><span>배지</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <span class="badge">큐 대기</span>
+                  <span class="ds-cap">.badge</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge"
+                    ><span class="dot" data-state="running"></span>실행 중</span
+                  >
+                  <span class="ds-cap">.badge + .dot</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge" data-tone="ok">검토 대기</span>
+                  <span class="ds-cap">[data-tone="ok"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge" data-tone="warn">입력 대기</span>
+                  <span class="ds-cap">[data-tone="warn"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge" data-tone="danger">실패</span>
+                  <span class="ds-cap">[data-tone="danger"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge badge-muted">일시정지</span>
+                  <span class="ds-cap">.badge-muted</span>
+                </div>
+                <div class="ds-item">
+                  <span class="badge badge-muted badge-mono">homepage</span>
+                  <span class="ds-cap">.badge-mono</span>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>상태 점</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <span class="ds-inline"><span class="dot"></span>대기</span>
+                  <span class="ds-cap">.dot</span>
+                </div>
+                <div class="ds-item">
+                  <span class="ds-inline"
+                    ><span class="dot" data-state="running"></span>진행 중</span
+                  >
+                  <span class="ds-cap">[data-state="running"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="ds-inline"
+                    ><span class="dot" data-state="ok"></span>완료</span
+                  >
+                  <span class="ds-cap">[data-state="ok"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="ds-inline"
+                    ><span class="dot" data-state="warn"></span>응답 없음</span
+                  >
+                  <span class="ds-cap">[data-state="warn"]</span>
+                </div>
+                <div class="ds-item">
+                  <span class="ds-inline"
+                    ><span class="dot" data-state="danger"></span>실패</span
+                  >
+                  <span class="ds-cap">[data-state="danger"]</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tabs" class="ds-section" aria-labelledby="tabs-h">
+            <header class="ds-head">
+              <h2 id="tabs-h" class="display">세그먼트·탭</h2>
+              <p class="help">
+                같은 급의 선택 두세 개는 세그먼트, 페이지 안의 큰 전환은 밑줄
+                탭입니다. 아래 예시는 눌러 볼 수 있습니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>세그먼트 · 필터</span
+                ><span class="mono">role="radiogroup"</span>
+              </div>
+              <div class="ds-stage ds-stage-col">
+                <div
+                  class="segments ds-w-sidebar"
+                  role="radiogroup"
+                  aria-label="상태 필터 예시"
+                >
+                  <button
+                    class="segment"
+                    type="button"
+                    role="radio"
+                    aria-checked="true"
+                  >
+                    전체 <span class="n">16</span></button
+                  ><button
+                    class="segment"
+                    type="button"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    진행 <span class="n">2</span></button
+                  ><button
+                    class="segment"
+                    type="button"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    큐 <span class="n">1</span></button
+                  ><button
+                    class="segment"
+                    type="button"
+                    role="radio"
+                    aria-checked="false"
+                    disabled
+                  >
+                    검토 <span class="n">0</span>
+                  </button>
+                </div>
+                <span class="ds-cap">.segments > .segment · .n</span>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>세그먼트 · 내용 폭</span
+                ><span class="mono">role="tablist"</span>
+              </div>
+              <div class="ds-stage ds-stage-col">
+                <div
+                  class="segments segments-fit"
+                  role="tablist"
+                  aria-label="인스펙터 탭 예시"
+                >
+                  <button
+                    class="segment"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                  >
+                    요약</button
+                  ><button
+                    class="segment"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    식별 정보</button
+                  ><button
+                    class="segment"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    보고
+                  </button>
+                </div>
+                <span class="ds-cap">.segments.segments-fit</span>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>밑줄 탭</span><span class="mono">←→ · Home · End</span>
+              </div>
+              <div class="content-head request-head ds-flat">
+                <div
+                  class="request-tabs"
+                  role="tablist"
+                  aria-label="요청 작성 방식 예시"
+                >
+                  <button
+                    class="request-tab"
+                    type="button"
+                    role="tab"
+                    data-icon="chat"
+                    aria-selected="true"
+                  >
+                    대화로 만들기</button
+                  ><button
+                    class="request-tab"
+                    type="button"
+                    role="tab"
+                    data-icon="doc"
+                    aria-selected="false"
+                    tabindex="-1"
+                  >
+                    문서 직접 작성
+                  </button>
+                </div>
+              </div>
+              <span class="ds-cap">.request-tabs > .request-tab</span>
+            </div>
+          </section>
+
+          <section id="form" class="ds-section" aria-labelledby="form-h">
+            <header class="ds-head">
+              <h2 id="form-h" class="display">입력·폼</h2>
+              <p class="help">
+                포커스는 테두리 색이 아니라 2px 외곽선으로 표시합니다. Tab으로
+                옮겨 보면 보입니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head"><span>검색칸·필드</span></div>
+              <div class="ds-stage ds-stage-col">
+                <label class="search-field ds-w-sidebar" for="ds-search"
+                  ><span data-icon="search" class="icon-slot"></span
+                  ><input
+                    id="ds-search"
+                    type="search"
+                    placeholder="프로젝트 검색"
+                    autocomplete="off"
+                /></label>
+                <span class="ds-cap">.search-field</span>
+                <label class="field ds-w-form"
+                  ><span>프로젝트 ID</span
+                  ><input
+                    placeholder="company-homepage"
+                    maxlength="64"
+                    autocomplete="off"
+                  /><small>소문자·숫자·하이픈만 씁니다.</small></label
+                >
+                <label class="field ds-w-form"
+                  ><span>생성할 프로젝트 디렉터리</span
+                  ><input value="~/herdr-homepages/company-homepage" readonly
+                /></label>
+                <label class="field ds-w-form"
+                  ><span>PRD</span
+                  ><textarea rows="4">
+# 한빛 베이커리 홈페이지
+
+동네 빵집의 메뉴와 예약 안내를 한 페이지로 보여 줍니다.</textarea
+                  >
+                </label>
+                <span class="ds-cap"
+                  >.field > span + input | textarea + small</span
+                >
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>질문 답변 폼</span></div>
+              <div class="ds-stage ds-stage-col">
+                <form class="answer-form ds-w-form" id="ds-answer">
+                  <fieldset class="answer-field">
+                    <legend>
+                      <span class="answer-label"
+                        ><span class="mono">hero</span> 첫 화면 구성</span
+                      >
+                    </legend>
+                    <div class="answer-choices">
+                      <label class="answer-choice"
+                        ><input type="radio" name="ds-hero" checked />전면
+                        이미지</label
+                      >
+                      <label class="answer-choice"
+                        ><input type="radio" name="ds-hero" />메뉴 줄 + 메인
+                        비주얼</label
+                      >
+                      <label class="answer-choice"
+                        ><input type="radio" name="ds-hero" />패럴럭스</label
+                      >
+                    </div>
+                  </fieldset>
+                  <label class="answer-check"
+                    ><input type="checkbox" checked />예약 문의 폼을
+                    넣습니다</label
+                  >
+                  <p class="answer-error" role="alert">
+                    예시: 필수 항목을 골라 주세요.
+                  </p>
+                </form>
+                <span class="ds-cap"
+                  >.answer-form · .answer-choice · .answer-check ·
+                  .answer-error</span
+                >
+              </div>
+            </div>
+          </section>
+
+          <section id="card" class="ds-section" aria-labelledby="card-h">
+            <header class="ds-head">
+              <h2 id="card-h" class="display">카드·패널</h2>
+              <p class="help">
+                카드의 바탕은 <span class="mono">--surface-1</span>, 가장자리는
+                <span class="mono">--shadow-1</span>입니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>요약 줄</span><span class="mono">.stats > .stat</span>
+              </div>
+              <div class="stats">
+                <div class="stat">
+                  <span class="stat-label">진행 중</span
+                  ><span class="stat-value">2</span
+                  ><span class="stat-sub">슬롯 2/2</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">큐 대기</span
+                  ><span class="stat-value">1</span
+                  ><span class="stat-sub">실행 요청 전</span>
+                </div>
+                <div class="stat" data-tone="warn">
+                  <span class="stat-label">입력 필요</span
+                  ><span class="stat-value">1</span
+                  ><span class="stat-sub">PM이 답을 기다립니다</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">검토 대기</span
+                  ><span class="stat-value">12</span
+                  ><span class="stat-sub">미리보기 준비됨</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">종료</span
+                  ><span class="stat-value">3</span
+                  ><span class="stat-sub">취소·실패 포함</span>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>그룹 상자</span
+                ><span class="mono">.group > .group-row > .k + .v</span>
+              </div>
+              <div class="group">
+                <div class="group-row">
+                  <span class="k">상태</span>
+                  <div class="v">
+                    <span class="badge" data-tone="ok">검토 대기</span>
+                  </div>
+                </div>
+                <div class="group-row">
+                  <span class="k">run</span>
+                  <div class="v"><span class="mono">3a6f2747</span></div>
+                </div>
+                <div class="group-row">
+                  <span class="k">미리보기</span>
+                  <div class="v">
+                    <a href="#card">http://127.0.0.1:4173</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>행 카드</span><span class="mono">.row-card</span>
+              </div>
+              <div class="group">
+                <div class="row-card">
+                  <div class="row-main">
+                    <a class="row-title" href="#card">hanbit-bakery</a
+                    ><span class="row-sub">실행 요청을 기다립니다</span>
+                  </div>
+                  <span class="badge">큐 대기</span
+                  ><button class="btn btn-sm" type="button">상세 보기</button>
+                </div>
+                <div class="row-card">
+                  <div class="row-main">
+                    <a class="row-title" href="#card">morning-pilates</a
+                    ><span class="row-sub">브로커가 다시 시작되었습니다</span>
+                  </div>
+                  <span class="badge badge-muted">일시정지</span
+                  ><button class="btn btn-sm" type="button">상세 보기</button>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>검토 카드</span
+                ><span class="mono">.review-grid > .review-card</span>
+              </div>
+              <div class="review-grid">
+                <article class="review-card">
+                  <div class="shot-img"></div>
+                  <a class="row-title" href="#card">bareun-dental</a>
+                  <div class="row-sub">
+                    <span>11월 9일</span
+                    ><span class="badge" data-tone="ok">검토 대기</span>
+                  </div>
+                  <div class="button-row">
+                    <a class="btn btn-sm" href="#card" data-icon="globe"
+                      >미리보기</a
+                    ><a class="btn btn-sm" href="#card">상세 보기</a>
+                  </div>
+                </article>
+                <article class="review-card">
+                  <div class="shot-img"></div>
+                  <a class="row-title" href="#card">flower-studio</a>
+                  <div class="row-sub">
+                    <span>11월 8일</span
+                    ><span class="badge" data-tone="ok">검토 대기</span>
+                  </div>
+                  <div class="button-row">
+                    <a class="btn btn-sm" href="#card">상세 보기</a>
+                  </div>
+                </article>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>진행 카드</span
+                ><span class="mono">.live-card · --r-lg + --shadow-2</span>
+              </div>
+              <article class="live-card" data-tone="warn">
+                <div class="card-head">
+                  <div class="card-title">
+                    <div class="card-title-row">
+                      <h2>hanbit-bakery</h2>
+                      <span class="badge" data-tone="warn">입력 대기</span>
+                    </div>
+                    <div class="card-meta">
+                      접수 후 12분 · 슬롯 사용 · 작업 1/3 · run
+                      <span class="mono">3a6f2747</span>
+                    </div>
+                  </div>
+                  <div class="button-row">
+                    <button
+                      class="btn btn-sm"
+                      type="button"
+                      data-icon="external"
+                    >
+                      Herdr에서 열기</button
+                    ><a class="btn btn-sm" href="#card">상세 보기</a>
+                  </div>
+                </div>
+                <div class="card-section">
+                  <div class="note" data-tone="warn">
+                    <span data-icon="question" data-icon-bare></span>
+                    <div class="note-main">
+                      <span class="note-title">PM이 답을 기다립니다</span
+                      ><span class="note-body"
+                        >첫 화면 구성을 골라 주세요.</span
+                      >
+                    </div>
+                    <div class="button-row">
+                      <a class="btn btn-sm btn-attn" href="#form">답변하기</a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>접는 구역</span
+                ><span class="mono">.fold[data-open] · aria-expanded</span>
+              </div>
+              <div class="stack">
+                <section class="fold" data-open="true">
+                  <button
+                    type="button"
+                    class="fold-head"
+                    aria-expanded="true"
+                    aria-controls="ds-fold-1"
+                  >
+                    <svg
+                      class="icon icon-sm fold-chevron"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                    <span class="fold-title">활동</span>
+                    <span class="fold-sum"
+                      >15:20 · 미리보기가 준비되었습니다</span
+                    >
+                  </button>
+                  <div class="fold-body" id="ds-fold-1">
+                    <div class="group timeline">
+                      <div class="tl-item">
+                        <span class="tl-time">15:20:11</span>
+                        <span class="dot" data-state="ok"></span>
+                        <span class="tl-text"
+                          ><span>미리보기가 준비되었습니다</span></span
+                        >
+                      </div>
+                      <div class="tl-item">
+                        <span class="tl-time">15:18:40</span>
+                        <span class="dot" data-state="running"></span>
+                        <span class="tl-text"
+                          ><span>build-out 작업을 시작했습니다</span></span
+                        >
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="fold" data-open="false">
+                  <button
+                    type="button"
+                    class="fold-head"
+                    aria-expanded="false"
+                    aria-controls="ds-fold-2"
+                  >
+                    <svg
+                      class="icon icon-sm fold-chevron"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                    <span class="fold-title">에셋</span>
+                    <span class="fold-sum">이미지 8장 · 스크린샷 3회</span>
+                  </button>
+                  <div class="fold-body" id="ds-fold-2" hidden>
+                    <p class="asset-empty">예시에는 에셋이 없습니다.</p>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+
+          <section id="notice" class="ds-section" aria-labelledby="notice-h">
+            <header class="ds-head">
+              <h2 id="notice-h" class="display">배너·노트</h2>
+              <p class="help">
+                배너는 본문 머리 아래 전체 폭 알림, 노트는 흐름 안의 안내
+                카드입니다. 위험 배너는
+                <span class="mono">role="alert"</span>, 나머지는
+                <span class="mono">role="status"</span>입니다(예시에서는 읽어
+                주지 않도록 역할을 뺐습니다).
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>배너</span><span class="mono">.banner[data-tone]</span>
+              </div>
+              <div class="stack">
+                <div class="banner">
+                  <span data-icon="timer" class="icon-slot"></span>
+                  <div class="banner-text">
+                    브로커가 다시 시작되었습니다. 진행하던 작업은 재개해야
+                    이어집니다.
+                  </div>
+                </div>
+                <div class="banner" data-tone="warn">
+                  <span data-icon="alert" class="icon-slot"></span>
+                  <div class="banner-text">PM이 5분째 응답하지 않습니다.</div>
+                </div>
+                <div class="banner" data-tone="danger">
+                  <span data-icon="fail" class="icon-slot"></span>
+                  <div class="banner-text">
+                    브로커에 연결하지 못했습니다. 다시 연결을 시도합니다.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>노트</span><span class="mono">.note[data-tone]</span>
+              </div>
+              <div class="stack">
+                <div class="note">
+                  <span data-icon="pause" data-icon-bare></span>
+                  <div class="note-main">
+                    <span class="note-title">작업이 멈춰 있습니다</span
+                    ><span class="note-body"
+                      >브로커가 다시 시작되어 run이 일시정지되었습니다.</span
+                    >
+                  </div>
+                </div>
+                <div class="note" data-tone="warn">
+                  <span data-icon="question" data-icon-bare></span>
+                  <div class="note-main">
+                    <span class="note-title">PM이 답을 기다립니다</span
+                    ><span class="note-body"
+                      >열린 질문 1건에 답하면 작업을 이어 갑니다.</span
+                    >
+                  </div>
+                  <div class="button-row">
+                    <a class="btn btn-sm btn-attn" href="#form">답변하기</a>
+                  </div>
+                </div>
+                <div class="note" data-tone="danger">
+                  <span data-icon="fail" data-icon-bare></span>
+                  <div class="note-main">
+                    <span class="note-title">작업이 실패했습니다</span
+                    ><span class="note-body"
+                      >build-out 단계에서 미리보기를 띄우지 못했습니다.</span
+                    >
+                  </div>
+                </div>
+                <div class="note" data-tone="ok">
+                  <span data-icon="check" data-icon-bare></span>
+                  <div class="note-main">
+                    <span class="note-title">답변을 접수했습니다</span
+                    ><span class="note-body">PM이 이어서 작업합니다.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="list" class="ds-section" aria-labelledby="list-h">
+            <header class="ds-head">
+              <h2 id="list-h" class="display">목록</h2>
+              <p class="help">
+                표 요소는 쓰지 않습니다. 표 모양은 그룹 행이나 grid로 만듭니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>프로젝트 목록</span
+                ><span class="mono">.list-head + .list > .list-row</span>
+              </div>
+              <div class="ds-sidebar-sample">
+                <div class="list-head">
+                  <span>검토 대기</span><span class="num">2</span>
+                </div>
+                <div class="list">
+                  <a class="list-row" href="#list" aria-selected="true">
+                    <div class="list-thumb"></div>
+                    <span class="list-main">
+                      <span class="list-title">bareun-dental</span>
+                      <span class="list-sub"
+                        ><span class="dot" data-state="ok"></span>검토
+                        대기</span
+                      >
+                      <span class="list-meta">11월 9일</span>
+                    </span>
+                  </a>
+                  <a class="list-row" href="#list" aria-selected="false">
+                    <div class="list-thumb"></div>
+                    <span class="list-main">
+                      <span class="list-title">flower-studio</span>
+                      <span class="list-sub" data-tone="warn"
+                        ><span class="dot" data-state="warn"></span>입력
+                        필요</span
+                      >
+                      <span class="list-meta">11월 8일</span>
+                    </span>
+                  </a>
+                </div>
+                <div class="list-head">
+                  <span>종료</span><span class="num">0</span>
+                </div>
+                <div class="list-empty">끝난 프로젝트가 없습니다.</div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>태스크 목록</span
+                ><span class="mono">.group.task-list</span>
+              </div>
+              <div class="group task-list">
+                <div class="group-row">
+                  <div class="task-main">
+                    <span class="ui">방향 정하기</span>
+                    <span class="meta muted"
+                      ><span class="mono">direction</span> · PM · 실행 1회 ·
+                      최근 보고 15:02</span
+                    >
+                    <span class="task-result"
+                      >업종 기본 구조 A와 서체 Pretendard로 정했습니다.</span
+                    >
+                  </div>
+                  <span class="badge" data-tone="ok">완료</span>
+                </div>
+                <div class="group-row">
+                  <div class="task-main">
+                    <span class="ui">첫 화면</span>
+                    <span class="meta muted"
+                      ><span class="mono">first-screen</span> · PM · 실행
+                      1회</span
+                    >
+                  </div>
+                  <span class="badge"
+                    ><span class="dot" data-state="running"></span>진행 중</span
+                  >
+                </div>
+                <div class="group-row">
+                  <div class="task-main">
+                    <span class="ui">전체 페이지</span>
+                    <span class="meta muted"
+                      ><span class="mono">build-out</span> · PM · 실행 0회</span
+                    >
+                  </div>
+                  <span class="badge">대기</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="stages" class="ds-section" aria-labelledby="stages-h">
+            <header class="ds-head">
+              <h2 id="stages-h" class="display">단계 막대</h2>
+              <p class="help">
+                네이티브 <span class="mono">&lt;progress&gt;</span>입니다. 진행
+                중인 단계는 값이 없는 progress라서 띠가 훑고 지나갑니다. 다섯
+                상태를 한 줄에 모은 예시이고, 실제 run은 direction ·
+                first-screen · build-out 세 단계입니다.
+              </p>
+            </header>
+            <div class="group ds-pad">
+              <div class="stages" data-columns="5">
+                <div class="stage" data-state="done">
+                  <div class="stage-label">
+                    <b title="방향 정하기">direction</b
+                    ><span class="num">완료 1분</span>
+                  </div>
+                  <progress
+                    class="stage-bar"
+                    max="1"
+                    value="1"
+                    aria-label="direction 완료 1분"
+                  ></progress>
+                </div>
+                <div class="stage" data-state="running">
+                  <div class="stage-label">
+                    <b>first-screen</b><span class="num">진행 4분</span>
+                  </div>
+                  <progress
+                    class="stage-bar"
+                    aria-label="first-screen 진행 4분"
+                  ></progress>
+                </div>
+                <div class="stage" data-state="stalled">
+                  <div class="stage-label">
+                    <b>build-out</b><span class="num">응답 없음 6분</span>
+                  </div>
+                  <progress
+                    class="stage-bar"
+                    aria-label="build-out 응답 없음 6분"
+                  ></progress>
+                </div>
+                <div class="stage" data-state="failed">
+                  <div class="stage-label">
+                    <b>assets</b><span class="num">실패</span>
+                  </div>
+                  <progress
+                    class="stage-bar"
+                    max="1"
+                    value="1"
+                    aria-label="assets 실패"
+                  ></progress>
+                </div>
+                <div class="stage" data-state="pending">
+                  <div class="stage-label">
+                    <b>review</b><span class="num">대기</span>
+                  </div>
+                  <progress
+                    class="stage-bar"
+                    max="1"
+                    value="0"
+                    aria-label="review 대기"
+                  ></progress>
+                </div>
+              </div>
+            </div>
+            <span class="ds-cap"
+              >.stages > .stage[data-state="done | running | stalled | failed |
+              pending"] > .stage-label + progress.stage-bar</span
+            >
+          </section>
+
+          <section
+            id="timeline"
+            class="ds-section"
+            aria-labelledby="timeline-h"
+          >
+            <header class="ds-head">
+              <h2 id="timeline-h" class="display">타임라인</h2>
+              <p class="help">
+                활동 기록을 최신순으로 보입니다. 열은 시각 · 점 · 글입니다.
+              </p>
+            </header>
+            <div class="group timeline">
+              <div class="tl-item">
+                <span class="tl-time">15:20:11</span>
+                <span class="dot" data-state="ok"></span>
+                <span class="tl-text"
+                  ><span>미리보기가 준비되었습니다</span
+                  ><span class="tl-detail">http://127.0.0.1:4173</span></span
+                >
+              </div>
+              <div class="tl-item">
+                <span class="tl-time">15:18:40</span>
+                <span class="dot" data-state="running"></span>
+                <span class="tl-text"
+                  ><span>build-out 작업을 시작했습니다</span></span
+                >
+              </div>
+              <div class="tl-item">
+                <span class="tl-time">15:12:03</span>
+                <span class="dot" data-state="warn"></span>
+                <span class="tl-text"
+                  ><span>PM이 질문을 보냈습니다</span
+                  ><span class="tl-detail"
+                    >첫 화면 구성을 골라 주세요.</span
+                  ></span
+                >
+              </div>
+              <div class="tl-item">
+                <span class="tl-time">15:02:30</span>
+                <span class="dot" data-state="danger"></span>
+                <span class="tl-text"
+                  ><span>첫 시도가 실패해 다시 시도합니다</span></span
+                >
+              </div>
+              <div class="tl-item">
+                <span class="tl-time">14:58:00</span>
+                <span class="dot"></span>
+                <span class="tl-text"
+                  ><span>제작 요청을 접수했습니다</span></span
+                >
+              </div>
+            </div>
+            <div><button class="btn btn-sm" type="button">더 보기</button></div>
+            <span class="ds-cap"
+              >.group.timeline > .tl-item > .tl-time + .dot + .tl-text</span
+            >
+          </section>
+
+          <section
+            id="terminal"
+            class="ds-section"
+            aria-labelledby="terminal-h"
+          >
+            <header class="ds-head">
+              <h2 id="terminal-h" class="display">터미널</h2>
+              <p class="help">
+                테마와 무관하게 늘 어둡습니다. 색은
+                <span class="mono">--term-*</span> 토큰과
+                <span class="mono">.t-*</span> 클래스로 입힙니다. 아래 글은
+                고정된 예시입니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>미러</span
+                ><span class="mono">.term > .term-head + .term-body.ansi</span>
+              </div>
+              <div class="term">
+                <div class="term-head">
+                  <span class="pane">PM · w1:p1</span>
+                  <span class="dot" data-state="running"></span>
+                  <span>작업 중</span>
+                  <span class="grow"></span>
+                  <span class="num">방금</span>
+                </div>
+                <pre
+                  class="term-body ansi"
+                  tabindex="0"
+                  aria-label="터미널 화면 예시"
+                ><span class="t-dim">$ </span><span class="t-strong">look.py --round 2</span>
+<span class="t-green">✔</span> desktop 1440 × 900 <span class="t-dim">first-screen.png</span>
+<span class="t-green">✔</span> mobile 390 × 844 <span class="t-dim">first-screen-mobile.png</span>
+<span class="t-yellow">!</span> section #menu <span class="t-yellow">empty_block</span> 26% × 280px
+<span class="t-red">✖</span> font <span class="t-red">not loaded</span>: Gmarket Sans
+<span class="t-blue">구조</span>: full-bleed <span class="t-dim">/</span> <span class="t-magenta">서체</span>: Pretendard <span class="t-dim">/</span> <span class="t-cyan">issues</span>: 2
+</pre>
+                <div class="term-foot">읽기 전용 · 입력은 Herdr에서 합니다</div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>썸네일</span
+                ><span class="mono">.tthumb[data-live | data-dim]</span>
+              </div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <span
+                    class="tthumb ds-thumb"
+                    data-size="card"
+                    data-live
+                    role="img"
+                    aria-label="진행 중인 터미널 썸네일 예시"
+                  >
+                    <span class="tthumb-screen"
+                      ><span class="tthumb-layer">
+                        <pre
+                          class="tthumb-text ansi"
+                        ><span class="t-dim">$ </span><span class="t-strong">look.py --round 2</span>
+<span class="t-green">✔</span> desktop 1440 × 900 <span class="t-dim">first-screen.png</span>
+<span class="t-green">✔</span> mobile 390 × 844 <span class="t-dim">first-screen-mobile.png</span>
+<span class="t-yellow">!</span> section #menu <span class="t-yellow">empty_block</span> 26% × 280px
+<span class="t-blue">구조</span>: full-bleed <span class="t-dim">/</span> <span class="t-magenta">서체</span>: Pretendard
+</pre>
+                      </span></span
+                    >
+                    <span class="tthumb-shimmer" aria-hidden="true"></span>
+                    <span class="tthumb-state" aria-hidden="true"
+                      ><span class="dot" data-state="running"></span>작업
+                      중</span
+                    >
+                  </span>
+                  <span class="ds-cap">[data-live]</span>
+                </div>
+                <div class="ds-item">
+                  <span
+                    class="tthumb ds-thumb"
+                    data-size="card"
+                    data-dim
+                    role="img"
+                    aria-label="끝난 터미널 썸네일 예시"
+                  >
+                    <span class="tthumb-screen"
+                      ><span class="tthumb-empty"
+                        >PM 화면이 닫혀 있습니다</span
+                      ></span
+                    >
+                    <span class="tthumb-state" aria-hidden="true"
+                      ><span class="dot" data-state="ok"></span>완료</span
+                    >
+                  </span>
+                  <span class="ds-cap">[data-dim]</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="dialog" class="ds-section" aria-labelledby="dialog-h">
+            <header class="ds-head">
+              <h2 id="dialog-h" class="display">대화상자</h2>
+              <p class="help">
+                네이티브 <span class="mono">&lt;dialog&gt;</span>와
+                <span class="mono">showModal()</span>입니다. 포커스 가두기,
+                Escape, 포커스 복원은 브라우저가 맡습니다.
+              </p>
+            </header>
+            <div class="button-row">
+              <button class="btn" type="button" data-open="ds-dialog">
+                대화상자 열기
+              </button>
+            </div>
+            <span class="ds-cap"
+              >dialog > .dialog-head + .dialog-body + .dialog-foot</span
+            >
+          </section>
+
+          <section
+            id="feedback"
+            class="ds-section"
+            aria-labelledby="feedback-h"
+          >
+            <header class="ds-head">
+              <h2 id="feedback-h" class="display">토스트·빈 상태</h2>
+              <p class="help">
+                토스트는 오른쪽 아래에 4초 동안 나타납니다.
+                <span class="mono">role="status"</span> 요소 하나를 다시 씁니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>토스트</span><span class="mono">.toast[data-tone]</span>
+              </div>
+              <div class="button-row">
+                <button
+                  class="btn btn-sm"
+                  type="button"
+                  data-toast="예시: 실행 요청을 접수했습니다."
+                >
+                  토스트 보기</button
+                ><button
+                  class="btn btn-sm"
+                  type="button"
+                  data-toast="예시: 요청을 보내지 못했습니다."
+                  data-toast-tone="danger"
+                >
+                  오류 토스트 보기
+                </button>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>빈 상태</span><span class="mono">.empty-state</span>
+              </div>
+              <div class="group">
+                <div class="empty-state">
+                  <span class="display">아직 프로젝트가 없습니다</span>
+                  <span class="muted"
+                    >제작 요청을 보내면 여기에 진행 상황이 나타납니다.</span
+                  >
+                  <button class="btn btn-primary" type="button">
+                    제작 요청
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>보조 글</span></div>
+              <div class="stack">
+                <p class="help">
+                  도움말 글입니다. 12px,
+                  <span class="mono">--text-2</span>. (.help)
+                </p>
+                <p class="ui-missing">
+                  화면 구성 요소를 불러오지 못했습니다. (.ui-missing)
+                </p>
+                <pre class="json-output">
+{
+  "projectsRoot": "~/herdr-homepages",
+  "web": { "enabled": true, "port": 7318 }
+}</pre
+                >
+                <span class="ds-cap">.help · .ui-missing · .json-output</span>
+              </div>
+            </div>
+          </section>
+
+          <section id="icons" class="ds-section" aria-labelledby="icons-h">
+            <header class="ds-head">
+              <h2 id="icons-h" class="display">아이콘</h2>
+              <p class="help">
+                lucide의 선 아이콘입니다. 셸은
+                <span class="mono">data-icon="이름"</span>을 SVG로 바꿔
+                넣습니다. 색은 <span class="mono">currentColor</span>를
+                따릅니다. 아래 목록은 <span class="mono">/icons.js</span>에서
+                읽습니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head"><span>크기</span></div>
+              <div class="ds-stage">
+                <div class="ds-item">
+                  <span data-icon="search" data-icon-class="icon"></span>
+                  <span class="ds-cap">.icon · 16px</span>
+                </div>
+                <div class="ds-item">
+                  <span data-icon="search"></span>
+                  <span class="ds-cap">.icon.icon-sm · 14px</span>
+                </div>
+                <div class="ds-item">
+                  <span
+                    data-icon="search"
+                    data-icon-class="icon icon-xs"
+                  ></span>
+                  <span class="ds-cap">.icon.icon-xs · 12px</span>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head">
+                <span>셸 아이콘</span
+                ><span id="ds-icon-count" class="num"></span>
+              </div>
+              <div id="ds-icons" class="ds-grid">
+                <p class="ui-missing">아이콘을 읽고 있습니다.</p>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="chat-kit"
+            class="ds-section"
+            aria-labelledby="chat-kit-h"
+          >
+            <header class="ds-head">
+              <h2 id="chat-kit-h" class="display">채팅 kit</h2>
+              <p class="help">
+                대화로 만들기 위젯은 <span class="mono">.cw-kit</span> 범위
+                안에서 따로 정한 토큰과 shadcn/ui 사본을 씁니다. 그 범위
+                안에서는 <span class="mono">--border</span>와
+                <span class="mono">--accent</span>가 위의 DS 토큰과 다른 값을
+                가집니다. 조립된 위젯은
+                <a href="/dashboard#/request">제작 요청 화면</a>에서 봅니다.
+              </p>
+            </header>
+            <div class="section">
+              <div class="section-head">
+                <span>kit 토큰</span
+                ><span class="mono">[data-theme] .cw-kit</span>
+              </div>
+              <div id="ds-kit-tokens" class="stack">
+                <p class="ui-missing">kit 토큰을 읽고 있습니다.</p>
+              </div>
+            </div>
+            <div class="section">
+              <div class="section-head"><span>kit 원시 컴포넌트</span></div>
+              <div id="ds-kit">
+                <p class="ui-missing">화면 구성 요소를 불러오지 못했습니다.</p>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="character"
+            class="ds-section"
+            aria-labelledby="character-h"
+          >
+            <header class="ds-head">
+              <h2 id="character-h" class="display">캐릭터 아트</h2>
+            </header>
+            <div class="note" data-tone="warn">
+              <span data-icon="alert" data-icon-bare></span>
+              <div class="note-main">
+                <span class="note-title"
+                  >이 제품 고유 자산입니다. 다른 앱에서 재사용하지
+                  않습니다.</span
+                ><span class="note-body"
+                  >에이전트 캐릭터는 이 제품의 얼굴로 그린 그림이며 디자인
+                  시스템의 재사용 범위에 들어가지 않습니다. 내려받는 토큰
+                  패키지에도 없습니다. 여기서는 어떤 캐릭터가 있는지만
+                  보입니다.</span
+                >
+              </div>
+            </div>
+            <div id="ds-cast">
+              <p class="ui-missing">화면 구성 요소를 불러오지 못했습니다.</p>
+            </div>
+          </section>
+
+          <section
+            id="download"
+            class="ds-section"
+            aria-labelledby="download-h"
+          >
+            <header class="ds-head">
+              <h2 id="download-h" class="display">내려받기</h2>
+              <p class="help">
+                다른 앱에서 쓸 수 있게 제품 고유 요소를 뺀 토큰 패키지입니다.
+                저장소의
+                <span class="mono">docs/design-system/export/</span>와 같은
+                파일이고,
+                <span class="mono"
+                  >node docs/design-system/export/sync.mjs check</span
+                >가 원본과 값을 대조합니다.
+              </p>
+            </header>
+            <div class="group">
+              <div class="group-row">
+                <span class="k">CSS 변수</span>
+                <div class="v">
+                  라이트·다크 값과 공통 토큰.
+                  <span class="mono">data-theme</span> 속성으로 전환합니다.
+                </div>
+                <a
+                  class="btn btn-sm"
+                  href="/design-system/tokens.css"
+                  download="tokens.css"
+                  >tokens.css</a
+                >
+              </div>
+              <div class="group-row">
+                <span class="k">JSON</span>
+                <div class="v">같은 값을 묶음별로 담은 파일.</div>
+                <a
+                  class="btn btn-sm"
+                  href="/design-system/tokens.json"
+                  download="tokens.json"
+                  >tokens.json</a
+                >
+              </div>
+              <div class="group-row">
+                <span class="k">글자 단계</span>
+                <div class="v">
+                  글자 단계 클래스 12개. 이름이 흔해서 토큰과 따로 둡니다.
+                </div>
+                <a
+                  class="btn btn-sm"
+                  href="/design-system/typography.css"
+                  download="typography.css"
+                  >typography.css</a
+                >
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <dialog id="ds-dialog" aria-labelledby="ds-dialog-title">
+      <div class="dialog-head">
+        <h2 id="ds-dialog-title" class="title">실행 준비 (예시)</h2>
+        <button
+          class="icon-btn"
+          type="button"
+          data-icon="close"
+          data-close="ds-dialog"
+          aria-label="대화상자 닫기"
+        ></button>
+      </div>
+      <div class="dialog-body">
+        <p class="help">
+          예시 대화상자입니다. 버튼은 아무것도 보내지 않고 창만 닫습니다.
+        </p>
+        <div class="group">
+          <div class="group-row">
+            <span class="k">Herdr</span>
+            <div class="v">
+              <span class="badge" data-tone="ok">준비됨</span>
+            </div>
+          </div>
+          <div class="group-row">
+            <span class="k">MCP</span>
+            <div class="v">
+              <span class="badge" data-tone="warn">확인 필요</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" type="button" data-close="ds-dialog">취소</button
+        ><button class="btn btn-primary" type="button" data-close="ds-dialog">
+          확인
+        </button>
+      </div>
+    </dialog>
+  </body>
+</html>
