@@ -568,6 +568,37 @@ test("T10 real execFile forwards argv literally and isolates Herdr environment",
   }
 });
 
+test("T10b `herdr pane run` confirms with an empty output; any other command that prints nothing stays unknown", async () => {
+  const f = await fixture();
+  try {
+    // Herdr 0.9.5: exit code 0, nothing on stdout or stderr.
+    const bin = path.join(f.root, "fake-herdr");
+    await fs.writeFile(bin, `#!${process.execPath}\n`, { mode: 0o700 });
+    f.config.herdrBin = bin;
+    const h = new Herdr(f.config);
+    assert.equal(await h.cli(["pane", "run", "w1:p1", "cd /x && clear"]), null);
+    for (const args of [
+      ["pane", "close", "w1:p1"],
+      ["agent", "prompt", "w1:p1", "/exit"],
+      ["workspace", "create", "--label", "x"],
+    ])
+      await assert.rejects(
+        () => h.cli(args),
+        (e: any) => e.code === "dispatch_unknown",
+      );
+    // A run that failed is still a failure.
+    await fs.writeFile(bin, `#!${process.execPath}\nprocess.exit(1);\n`, {
+      mode: 0o700,
+    });
+    await assert.rejects(
+      () => h.cli(["pane", "run", "w1:p1", "true"]),
+      (e: any) => e.code === "dispatch_unknown",
+    );
+  } finally {
+    await fs.rm(f.root, { recursive: true });
+  }
+});
+
 test("T24 successful MCP job is polled by broker and linked to the run", async () => {
   const f = await setup();
   try {
