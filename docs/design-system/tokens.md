@@ -169,9 +169,9 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 
 | 클래스 | 크기 | 굵기 | 행간 | 자간 | 마크업에서 쓰는 곳 |
 | --- | --- | --- | --- | --- | --- |
-| `.display` | 20px | 600 | 1.3 | -0.01em | 빈 상태 제목(`dashboard.html:160`, `app.js:606,755`) |
-| `.title` | 15px | 600 | 1.4 | — | 대화상자 제목(`dashboard.html:307` 등) |
-| `.heading` | 14px | 600 | 1.4 | — | 확대·터미널 대화상자 제목(`Shots.tsx:51`, `TerminalThumb.tsx:433`), 도움말 구역 제목 |
+| `.display` | 20px | 600 | 1.3 | -0.01em | 빈 상태 제목(`dashboard.html:162`, `app.js:690,845`) |
+| `.title` | 15px | 600 | 1.4 | — | 대화상자 제목(`dashboard.html:316` 등) |
+| `.heading` | 14px | 600 | 1.4 | — | 확대·터미널 대화상자 제목(`Shots.tsx:51`, `TerminalThumb.tsx:437`), 도움말 구역 제목 |
 | `.body` | 13px | 400 | 1.55 | — | 클래스로는 쓰지 않음(문서 기본값과 같음) |
 | `.ui` | 12.5px | 500 | — | — | 행 제목(`Detail.tsx:237`, `Structure.tsx:392`, `live.js:79`) |
 | `.small` | 12px | 400 | 1.5 | — | 쓰지 않음 |

@@ -60,6 +60,12 @@
 | `design-system-dialog-light-1440.webp` | 예시 대화상자를 연 상태 |
 | `design-system-light-390.webp` · `design-system-dark-390.webp` | 좁은 폭 첫 화면(가로로 미는 목차) |
 | `design-system-button-light-390.webp` · `design-system-button-dark-390.webp` | 좁은 폭의 버튼 구역 |
+| `design-system-engine-pick-light-1440.webp` | 입력·폼의 방식 선택(고른 방식, 쓸 수 없는 방식과 이유) |
+| `design-system-runs-light-1440.webp` | 실행·비교: 같은 요청의 실행 줄, 비교 열(실행 두 열과 실행이 없는 방식의 점선 열) |
+| `design-system-pool-light-1440.webp` · `design-system-pool-dark-1440.webp` | 제작 풀: 풀 현황 패널, 풀 칸(작업 중 · 응답 대기 · 대기 · 쓸 수 없음) |
+| `design-system-pool-light-390.webp` | 좁은 폭의 제작 풀 구역 |
+
+방식 선택·실행·비교·제작 풀 다섯 장은 2026-12-18에 설정 없는 읽기 전용 서버(정적 페이지만 응답)로 띄워 찍었습니다. 대시보드의 비교 화면(`#/compare/<요청 ID>`)과 제작 풀 화면(`#/pool`)은 이 폴더에 캡처가 없습니다(실행 중인 pane과 여러 실행이 있는 요청이 필요해서 이 페이지의 고정 예시로 대신했습니다).
 
 이 페이지에서 눈으로 확인하지 못한 것: 1440·900·390px 밖의 폭, 동작 줄이기 설정, Chromium 밖의 브라우저(토큰 목록은 `document.styleSheets`의 사용자 정의 속성 열거에 기대므로 다른 엔진에서는 한 번 확인이 필요합니다), 실제 클립보드 권한 창.
 

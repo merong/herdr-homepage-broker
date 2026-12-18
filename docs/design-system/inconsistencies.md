@@ -83,6 +83,8 @@
 | `.stage` | `:664` | `:942`(컨테이너 선언 추가) |
 | `.note` | `:342` | `:1549` |
 
+같은 파일 안에서 두 번 정의한 것도 있습니다. `.list-meta`는 `app.css:244`(글자)와 `app.css:1793`(방식 배지와 날짜를 놓는 flex 배치)에 나뉘어 있습니다.
+
 상태 변형이 두 파일에 나뉜 것:
 
 | 컴포넌트 | bundle.css | app.css |
@@ -120,8 +122,8 @@
 | --- | --- |
 | 셸 아이콘 키 `question`과 `help`가 같은 그림(circle-question-mark) | `scripts/icons.mjs:13,24` |
 | 셸 코드에서 참조하지 않는 키 4개: `terminal`·`image`·`timer`·`more` | `scripts/icons.mjs:11,12,18,21` |
-| `icons.js`를 거치지 않고 마크업에 직접 적은 svg 2개(테마 토글의 달, 목록 접기 화살표) | `dashboard.html:68-70,94-96` |
-| 달 아이콘은 세트(lucide)에 없는 경로 | `dashboard.html:69` |
+| `icons.js`를 거치지 않고 마크업에 직접 적은 svg 2개(테마 토글의 달, 목록 접기 화살표) | `dashboard.html:70-72,96-98` |
+| 달 아이콘은 세트(lucide)에 없는 경로 | `dashboard.html:71` |
 
 ### A.11 접근성·마크업
 
@@ -129,7 +131,7 @@
 | --- | --- |
 | 일반 글자 대비 4.5:1 미달 셋: `--text-3` 위 `--bg-window`(라이트 4.47), `--text-3` 위 `--sel-bg`(라이트 4.08 / 다크 4.24, 고른 목록 행의 보조 줄), `--accent-text` 위 `--accent-tint`(다크 4.40) | [tokens.md](tokens.md) 2.9절 |
 | MCP 상태 배지를 `button.badge`로 만드는데 `.badge`에 테두리 리셋이 없어 브라우저 기본 버튼 테두리가 보임(다른 배지에는 테두리가 없음). [screens/dashboard-light-1440.webp](screens/dashboard-light-1440.webp)의 본문 머리 오른쪽 | `live.js:39`, `bundle.css:184-197` |
-| 화면 전환 세그먼트는 링크(`<a>`)에 `aria-selected`를 쓰고, 상태 필터는 `role="radio"` + `aria-checked`, 요청 탭은 `role="tab"` + `aria-selected`. "여럿 중 하나를 고르는 묶음"의 ARIA 어휘가 셋 | `dashboard.html:30-40,107-137,172-198` |
+| 화면 전환 세그먼트는 링크(`<a>`)에 `aria-selected`를 쓰고, 상태 필터는 `role="radio"` + `aria-checked`, 요청 탭은 `role="tab"` + `aria-selected`. "여럿 중 하나를 고르는 묶음"의 ARIA 어휘가 셋 | `dashboard.html:30-42,109-139,174-200` |
 
 ### A.12 테마
 

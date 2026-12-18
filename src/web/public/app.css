@@ -1788,10 +1788,13 @@ body.request-wide .app-inspector {
 .engine-badge[data-engine="agy"]::before {
   background: var(--term-blue);
 }
+/* The date drops under the badge when both don't fit on the row, so it is
+   never cut to its first word. */
 .list-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 2px 5px;
 }
 .list-meta > .engine-badge {
   flex: none;

@@ -19,8 +19,8 @@
 | 랜딩 HTML | `<html lang="ko" data-theme="light">`, `<body class="landing">`, `#landing` 안에 정적 fallback | `src/web/public/landing.html:2,21,24-34` |
 | CSS 로드 순서 | `/tokens.css` → `/bundle.css` → `/landing.css` (chat.css·app.css·work.css는 불러오지 않음) | `landing.html:16-18` |
 | JS | `/legacy.js`, `/theme.js`(head, 동기) → `/ui/components.js`(defer) | `landing.html:14-15,19` |
-| 마운트 | `main.tsx`가 `#landing`을 찾으면 자식을 비우고 `Landing`을 직접 `createRoot().render` | `src/web/ui/main.tsx:93-97` |
-| 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Character role="concept"`를 마운트 | `main.tsx:87-89`, `src/web/public/dashboard.html:26` |
+| 마운트 | `main.tsx`가 `#landing`을 찾으면 자식을 비우고 `Landing`을 직접 `createRoot().render` | `src/web/ui/main.tsx:100-104` |
+| 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Character role="concept"`를 마운트 | `main.tsx:94-96`, `src/web/public/dashboard.html:26` |
 | 구역 순서 | Header → main#main[Hero → Studio → LiveLine → Team → Flow → Showcase → Watch → Faq → Closing] → Footer | `src/web/ui/Landing.tsx:920-952` |
 | 랜딩이 bundle.css에서 빌려 쓰는 클래스 | `.icon`·`.icon-sm`·`.icon-xs`, `.num`, `.mono`, `.muted`, `.dot[data-state]`, `.badge`·`.badge-mono`·`.badge[data-tone="ok"]`, `.segments`·`.segment`, `.icon-btn` | `bundle.css:28-57,147,184,206,216,240-260,263,269` / 사용처 `Landing.tsx:259,281,291,570,655,871-872`, `Showcase.tsx:85-112,193` |
 | 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:387-388`, `src/web/public/media/` |
