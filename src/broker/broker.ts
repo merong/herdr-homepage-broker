@@ -41,8 +41,11 @@ import { Herdr, HerdrRejected, Lines, Observer } from "../herdr/transport.js";
 import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
-import { agyArgs, agyPrompt, agyTools } from "../agents/agy.js";
-import { requireEngine } from "../agents/engines.js";
+import { agyArgs, agyPrompt, agyRun, agyTools } from "../agents/agy.js";
+import { PoolManager, followRun } from "../pool/manager.js";
+import { migratePool } from "../pool/migrate.js";
+import { poolView } from "../pool/view.js";
+import { engineStatus, requireEngine } from "../agents/engines.js";
 import { initializeVariant, projectDirectory } from "../projects/manage.js";
 import { Mcp, field } from "../media/mcp.js";
 import {
@@ -58,6 +61,12 @@ import { executionReadiness } from "./execution.js";
 import { prepareRuntime } from "../projects/runtime.js";
 import { appendEvents } from "../storage/events.js";
 import { DEFAULT_STALL_MINUTES, Stall, stallOf } from "../domain/stall.js";
+// The agy model a run was accepted with; a Claude run has one fixed model.
+const recorded = (r: Run) =>
+  engineOf(r) === "agy" && r.agents[0]
+    ? { model: r.agents[0].model, effort: r.agents[0].effort }
+    : undefined;
+
 export class Broker {
   store: Store;
   herdr: Herdr;
@@ -74,6 +83,7 @@ export class Broker {
   clients = new Set<net.Socket>();
   // run_id → stall already announced; in memory because restarts pause runs.
   stalls = new Map<string, Stall>();
+  pool = new PoolManager(this);
   constructor(
     public config: Config,
     herdr?: Herdr,
@@ -99,6 +109,7 @@ export class Broker {
             p.directory,
             current(p).orchestration?.mode ?? "legacy",
             engineOf(current(p)),
+            recorded(current(p)),
           );
         for (const r of p.runs) {
           for (const a of r.agents) a.runtime.fresh = false;
@@ -115,6 +126,8 @@ export class Broker {
         }
       }
       await this.store.commit(s);
+      // Warm the engine check so the first command does not wait for it.
+      if (observe) void engineStatus(this.config).catch(() => {});
       const socket = brokerSocket(this.config);
       try {
         await fs.lstat(socket);
@@ -142,7 +155,11 @@ export class Broker {
               ? Promise.resolve(
                   this.status(input.project_id, this.store.published),
                 )
-              : this.serial(() => this.handle(input));
+              : input.type === "pool-screen"
+                ? this.pool.screen(input.payload.slot_id)
+                : this.probe(input).then(() =>
+                    this.serial(() => this.handle(input)),
+                  );
           void response.then(
             (result) => client.end(JSON.stringify({ ok: true, result }) + "\n"),
             (e) =>
@@ -247,6 +264,21 @@ export class Broker {
       return { ...old.result, projection_pending: this.store.pending };
     }
     let result: any;
+    if (c.type === "pool-ensure") {
+      // Not recorded: it only brings the pool to its configured shape, and
+      // asking again must do the work again. Short enough for one IPC call;
+      // the tick finishes whatever is left.
+      const more = await this.pool.ensure(40000);
+      return { more, pool: this.status().pool };
+    }
+    if (c.type === "migrate-pool") {
+      result = await this.migrate(c, digest);
+      return {
+        ...result,
+        projection_pending: this.store.pending,
+        revision: this.store.state.revision,
+      };
+    }
     if (c.type === "variant") {
       result = await this.variant(c, digest);
       return {
@@ -281,6 +313,7 @@ export class Broker {
         this.store.state.projects[c.project_id!].directory,
         r.orchestration?.mode ?? "legacy",
         engineOf(r),
+        recorded(r),
       );
       const next = structuredClone(this.store.state);
       if (c.payload.action === "resume")
@@ -314,6 +347,9 @@ export class Broker {
       // Terminate the settled old role panes before a replacement starts its PM.
       for (const a of r.agents) {
         if (!a.herdr.pane_id || a.runtime.status === "stopped") continue;
+        // A pool pane is never closed: the slot follows the project's next
+        // run (followRun) and is reset when that run starts.
+        if (a.herdr.slot_id) continue;
         await this.operation(
           p,
           r,
@@ -447,12 +483,15 @@ export class Broker {
       // Validate and mutate a clone so a refused command cannot leak partial state changes.
       const next = structuredClone(this.store.state);
       result = await mutate(next, c, this.config);
+      if (["feedback", "apply-inputs"].includes(c.type))
+        followRun(next, this.config, next.projects[c.project_id!]);
       if (["submit", "feedback", "apply-inputs"].includes(c.type))
         await prepareRuntime(
           this.config,
           next.projects[c.project_id!].directory,
           current(next.projects[c.project_id!]).orchestration?.mode ?? "legacy",
           engineOf(current(next.projects[c.project_id!])),
+          recorded(current(next.projects[c.project_id!])),
         );
       next.commands[c.command_id] = { hash: digest, result };
       await this.store.commit(next);
@@ -462,6 +501,63 @@ export class Broker {
       projection_pending: this.store.pending,
       revision: this.store.state.revision,
     };
+  }
+  // `migrate pool`: see src/pool/migrate.ts. A dry run commits nothing and is
+  // not recorded, so the same request can be sent again for real.
+  // 방식 확인은 큐 밖에서. The engine check a command will make (a login
+  // shell, `agy models`, two herdr calls) is done here, before the command
+  // enters the single writer, so the tick and PM reports never wait for it.
+  // Inside the queue the same check then reads the cache.
+  private async probe(c: Command) {
+    try {
+      if (
+        c.type === "variant" ||
+        (c.type === "submit" && c.payload?.engine === "agy")
+      )
+        await engineStatus(this.config);
+      else if (c.type === "execute" || c.type === "resume") {
+        const p = this.store.state.projects[c.project_id ?? ""];
+        const r = p && current(p);
+        if (r && engineOf(r) === "agy")
+          await engineStatus(this.config, false, agyRun(this.config, r).model);
+      }
+    } catch {
+      /* The command reports its own failure. */
+    }
+  }
+  async migrate(c: Command, digest: string) {
+    // Exactly one target: every project, or the ones named.
+    const named =
+      Array.isArray(c.payload.projects) && c.payload.projects.length;
+    if ((c.payload.all === true) === !!named)
+      fail(
+        "invalid_command",
+        "재설정할 대상을 --all 또는 --project 중 하나로 지정하세요.",
+      );
+    let snapshot: any;
+    try {
+      snapshot = await this.herdr.snapshot();
+    } catch {
+      fail(
+        "session_unavailable",
+        "homepage 세션에 연결할 수 없어 예전 pane 이 남아 있는지 확인하지 못했습니다.",
+      );
+    }
+    const next = structuredClone(this.store.state);
+    const projects = migratePool(next, this.config, snapshot, {
+      all: c.payload.all === true,
+      projects: c.payload.projects,
+    });
+    const result = {
+      dry_run: c.payload.dry_run === true,
+      migrated: projects.filter((x) => x.action === "migrated").length,
+      skipped: projects.filter((x) => x.action === "skipped").length,
+      projects,
+    };
+    if (result.dry_run) return result;
+    next.commands[c.command_id] = { hash: digest, result };
+    await this.store.commit(next);
+    return result;
   }
   // 새 실행(variant): another project from the same PRD/design, queued only.
   // The source project is read (its current run's input snapshots) and never
@@ -499,12 +595,13 @@ export class Broker {
     for (let tries = 0; !made && tries < 50; tries++) {
       project_id = `${request_id}--${engine}-${++seq}`;
       if (state.projects[project_id]) continue;
+      let directory = "";
       try {
-        projectDirectory(this.config, project_id);
+        directory = projectDirectory(this.config, project_id);
       } catch {
         fail(
-          "invalid_request",
-          "요청 ID 가 길어 새 실행의 ID 를 만들 수 없습니다(64자 제한).",
+          "variant_id_too_long",
+          "요청 ID 가 길어 새 실행의 ID 를 만들 수 없습니다(64자 제한). 더 짧은 요청 ID 로 새로 접수하세요.",
         );
       }
       try {
@@ -514,10 +611,23 @@ export class Broker {
           documents,
         });
       } catch (e: any) {
-        if (!["directory_exists", "init_conflict"].includes(e.code)) throw e;
+        // A folder that is someone else's or holds other documents is never
+        // written to; the next number is tried. So is a name that is a
+        // symbolic link (also a dangling one). Any other unsafe path, such
+        // as a projects root behind a link, fails on every number and stops.
+        const link = await fs.lstat(directory).then(
+          (s) => s.isSymbolicLink(),
+          () => false,
+        );
+        if (!["directory_exists", "init_conflict"].includes(e.code) && !link)
+          throw e;
       }
     }
-    if (!made) fail("invalid_request", "새 실행의 폴더를 만들 수 없습니다.");
+    if (!made)
+      fail(
+        "variant_folder_unavailable",
+        "새 실행의 폴더를 만들 수 없습니다. 프로젝트 폴더 위치에 같은 이름의 폴더가 너무 많이 남아 있습니다.",
+      );
     const next = structuredClone(state);
     const submitted = await mutate(
       next,
@@ -581,10 +691,18 @@ export class Broker {
         url: this.dashboard?.url ?? null,
         error: this.webError,
       },
+      pool: poolView(state, this.config, {
+        engines: this.pool.engines,
+        live: this.pool.live,
+        stallMinutes: this.stallMinutes,
+      }),
       projects: ps.map((p) => {
         const r = current(p);
         return {
           project_id: p.project_id,
+          slot_id:
+            state.pool?.slots.find((s) => s.run_id === r.run_id)?.slot_id ??
+            null,
           directory: p.directory,
           revision: p.revision,
           run_id: r.run_id,
@@ -736,7 +854,9 @@ export class Broker {
             live.terminal_id !== a.herdr.terminal_id
               ? { status: "stopped", fresh: true, observed_at: now() }
               : { status: "unknown", fresh: false, observed_at: now() };
-          if (!terminal.has(r.status)) {
+          // A cancellation goes on to its end; it is not turned into a
+          // paused run that asks to be resumed.
+          if (!terminal.has(r.status) && r.status !== "cancelling") {
             r.resume_required = true;
             r.status = "paused";
             r.reason = "resource_owner_mismatch";
@@ -797,7 +917,8 @@ export class Broker {
     // An agy run starts the agy CLI: no Claude plugin, no project .claude and
     // no Higgsfield connection. It is refused here when agy cannot run.
     const agy = engineOf(r) === "agy";
-    if (agy) await requireEngine(this.config, "agy");
+    if (agy)
+      await requireEngine(this.config, "agy", agyRun(this.config, r).model);
     // Checked before any Herdr dispatch; native PMs never launch without it.
     const plugin =
       !agy && r.orchestration?.mode === "claude-native"
@@ -811,10 +932,25 @@ export class Broker {
       p.directory,
       current(p).orchestration?.mode ?? "legacy",
       engineOf(r),
+      recorded(r),
     );
     // Explicit stdio remains supported; otherwise Claude reuses its installed MCP.
     if (!agy) await this.mcp?.connect();
-    if (!r.herdr.workspace_id) {
+    // A pooled run works in a slot's pane. It is seated (and that pane
+    // reset) unless its own agent is already running there.
+    let slot = this.pool.uses(r) ? this.pool.slotOf(r.run_id) : undefined;
+    if (this.pool.uses(r)) {
+      const snapshot = await this.herdr.snapshot();
+      const pm = r.agents[0];
+      if (
+        !slot ||
+        !pm.herdr.started ||
+        pm.herdr.slot_id !== slot.slot_id ||
+        pm.herdr.pane_id !== slot.pane_id ||
+        !this.pool.pane(slot, snapshot)
+      )
+        slot = await this.pool.seat(p, r, snapshot);
+    } else if (!r.herdr.workspace_id) {
       const label = `homepage:${p.project_id}:${r.run_id}`;
       await this.operation(
         p,
@@ -839,6 +975,31 @@ export class Broker {
         },
       );
     }
+    // 보내기 전 확인. A pane ID kept in the checkpoint can name another
+    // terminal by now (Herdr numbers panes from 1 again in a recreated
+    // session, and pool panes pass from run to run). Nothing is split from
+    // or started in a pane unless a fresh snapshot shows that ID under our
+    // terminal in our workspace; otherwise the run stops with no Herdr call.
+    const owned = async () => {
+      const snapshot = await this.herdr.snapshot();
+      for (const a of r.agents) {
+        if (!a.herdr.pane_id) continue;
+        const live = snapshot.panes.find(
+          (x: any) => x.pane_id === a.herdr.pane_id,
+        );
+        if (!live)
+          fail("resource_missing", "이 실행의 pane 이 Herdr 에 없습니다.");
+        if (
+          live.terminal_id !== a.herdr.terminal_id ||
+          live.workspace_id !== r.herdr.workspace_id
+        )
+          fail(
+            "resource_owner_mismatch",
+            "이 실행의 pane ID 를 지금은 다른 터미널이 쓰고 있습니다.",
+          );
+      }
+    };
+    if (requiredAgents(r).some((a) => !a.herdr.pane_id)) await owned();
     for (const a of requiredAgents(r)) {
       if (!a.herdr.pane_id) {
         await this.operation(
@@ -868,6 +1029,7 @@ export class Broker {
         );
       }
     }
+    if (requiredAgents(r).some((a) => !a.herdr.started)) await owned();
     // Resolved once, so the guide and the allow rule name the same python3.
     const python = agy ? await agyTools.python() : null;
     for (const a of requiredAgents(r)) {
@@ -885,62 +1047,79 @@ export class Broker {
       );
       await atomic(systemFile, prompt);
       const name = `hp-${hash(a.agent_id).slice(0, 12)}-${a.role}`;
-      await this.operation(
-        p,
-        r,
-        "agent.start",
-        {
-          agent_id: a.agent_id,
-          herdr_name: name,
-          pane_id: a.herdr.pane_id,
-          model: a.model,
-          effort: a.effort,
-          requested_by:
-            a.role !== "pm" && r.orchestration?.mode === "pm-led"
-              ? r.orchestration.requested_by
-              : null,
-        },
-        () =>
-          this.herdr.cli([
-            "agent",
-            "start",
-            name,
-            "--kind",
-            agy ? "agy" : "claude",
-            "--pane",
-            a.herdr.pane_id,
-            "--timeout",
-            "30000",
-            "--",
-            ...(agy
-              ? agyArgs(this.config, p, r, python)
-              : claudeArgs(
-                  plugin ? undefined : systemFile,
-                  !this.config.mcp,
-                  plugin?.path,
-                )),
-          ]),
-        (v) => {
-          if (
-            !v.agent?.terminal_id ||
-            v.agent.terminal_id !== a.herdr.terminal_id
-          )
-            fail("invalid_response", "Agent terminal mismatch");
-          a.herdr = {
-            ...a.herdr,
-            ...v.agent,
-            started: true,
-            launch_argv: v.argv,
-          };
-          a.runtime = {
-            status: v.agent.agent_status,
-            fresh: true,
-            observed_at: now(),
-          };
-          a.status = "ready";
-          a.waiting_reason = null;
-        },
-      );
+      const launch = () =>
+        this.operation(
+          p,
+          r,
+          "agent.start",
+          {
+            agent_id: a.agent_id,
+            herdr_name: name,
+            pane_id: a.herdr.pane_id,
+            model: a.model,
+            effort: a.effort,
+            requested_by:
+              a.role !== "pm" && r.orchestration?.mode === "pm-led"
+                ? r.orchestration.requested_by
+                : null,
+          },
+          () =>
+            this.herdr.cli([
+              "agent",
+              "start",
+              name,
+              "--kind",
+              agy ? "agy" : "claude",
+              "--pane",
+              a.herdr.pane_id,
+              "--timeout",
+              "30000",
+              "--",
+              ...(agy
+                ? agyArgs(this.config, p, r, python)
+                : claudeArgs(
+                    plugin ? undefined : systemFile,
+                    !this.config.mcp,
+                    plugin?.path,
+                  )),
+            ]),
+          (v) => {
+            if (
+              !v.agent?.terminal_id ||
+              v.agent.terminal_id !== a.herdr.terminal_id
+            )
+              fail("invalid_response", "Agent terminal mismatch");
+            a.herdr = {
+              ...a.herdr,
+              ...v.agent,
+              started: true,
+              launch_argv: v.argv,
+            };
+            a.runtime = {
+              status: v.agent.agent_status,
+              fresh: true,
+              observed_at: now(),
+            };
+            a.status = "ready";
+            a.waiting_reason = null;
+          },
+        );
+      let started = await launch();
+      // Nothing from the run before may reach this one. If Herdr reports the
+      // agent session of the slot's last generation, that agent never left:
+      // it gets no prompt, the tab is replaced and the agent started again.
+      if (slot && !this.pool.confirm(slot, started)) {
+        await this.pool.harden(p, r, slot);
+        started = await launch();
+        if (!this.pool.confirm(slot, started)) {
+          a.herdr.started = false;
+          await this.save(p);
+          fail(
+            "pool_session_reused",
+            "초기화한 뒤에도 이전 에이전트 세션이 남아 있습니다.",
+          );
+        }
+      }
     }
     r.status = "running";
     r.reason = undefined;
@@ -1012,6 +1191,8 @@ export class Broker {
   async tick() {
     if (this.closing || this.store.failed) return;
     if (this.store.pending) await this.store.projectAll();
+    // Pool upkeep first: lost slots are noticed before anything is seated.
+    await this.pool.maintain();
     const entries = Object.values(this.store.state.projects).map((p) => ({
       p,
       r: current(p),
@@ -1036,6 +1217,13 @@ export class Broker {
         try {
           if (r.herdr.workspace_id)
             await this.observe(await this.herdr.snapshot());
+          // A pool pane is not closed. The slot goes back to standby, and the
+          // pool resets it only once a snapshot proves the pane is still ours.
+          const held = this.pool.slotOf(r.run_id);
+          if (held) {
+            this.pool.release(held);
+            for (const a of r.agents) a.status = "stopped";
+          }
           for (const a of r.agents) {
             if (!a.herdr.pane_id || a.runtime.status === "stopped") continue;
             if (!a.runtime.fresh)
@@ -1055,6 +1243,8 @@ export class Broker {
           await stopPreview(r.preview);
           r.status = "cancelled";
           r.slot = false;
+          // A finished run asks for nothing.
+          r.resume_required = false;
           r.tasks
             .filter((t) => t.status !== "completed")
             .forEach((t) => (t.status = "cancelled"));
@@ -1064,7 +1254,13 @@ export class Broker {
         }
         continue;
       }
-      if (r.herdr.workspace_id && r.reason !== "resource_owner_mismatch") {
+      // The pool workspace is shared by every seated run; it carries no
+      // per-project status.
+      if (
+        r.herdr.workspace_id &&
+        r.herdr.workspace_id !== this.store.state.pool?.workspace_id &&
+        r.reason !== "resource_owner_mismatch"
+      ) {
         const display = JSON.stringify({
           status: r.status,
           input: r.questions.some((q) => q.status !== "answered"),
@@ -1102,6 +1298,13 @@ export class Broker {
         try {
           await this.setup(p, r);
         } catch (e: any) {
+          if (e.code === "pool_unavailable" && !unknown(r)) {
+            // No pane to work in right now: back to the queue, not paused.
+            r.status = "queued";
+            r.slot = false;
+            await this.save(p);
+            continue;
+          }
           r.status = "paused";
           r.resume_required = true;
           r.reason = e.code ?? "preflight_failed";
@@ -1215,6 +1418,11 @@ export class Broker {
     }
     if (this.config.allowExecution) {
       let slots = entries.filter((x) => x.r.slot).length;
+      // Runs that hold a reservation but are not seated yet take a pane too.
+      const seated = { claude: 0, agy: 0 };
+      for (const { r } of entries)
+        if (r.slot && this.pool.uses(r) && !this.pool.slotOf(r.run_id))
+          seated[engineOf(r)]++;
       for (const { p, r } of entries
         .filter(
           (x) =>
@@ -1223,7 +1431,15 @@ export class Broker {
             (this.config.autoStart || x.r.execution_requested),
         )
         .sort((a, b) => a.r.queue_seq - b.r.queue_seq)) {
-        if (slots >= 2) break;
+        if (slots >= this.config.maxProjects) break;
+        // A pooled run also needs a pane of its engine: its own slot, a free
+        // one, or one that can be reclaimed. Otherwise it keeps waiting while
+        // runs of the other engine may start.
+        if (this.pool.uses(r) && !this.pool.slotOf(r.run_id)) {
+          const engine = engineOf(r);
+          if (this.pool.capacity(engine) - seated[engine] <= 0) continue;
+          seated[engine]++;
+        }
         r.slot = true;
         r.status = requiredAgents(r).every((a) => a.herdr.started)
           ? "running"

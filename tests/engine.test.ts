@@ -19,7 +19,9 @@ import {
   agyWord,
 } from "../src/agents/agy.js";
 import { agyProbe, engineStatus, resetEngines } from "../src/agents/engines.js";
+import { HerdrRejected } from "../src/herdr/transport.js";
 import { lookScript, studio } from "../src/agents/studio.js";
+import { initializeVariant } from "../src/projects/manage.js";
 import {
   fixture,
   FakeHerdr,
@@ -135,8 +137,12 @@ test("V02 a checkpoint without engine stays valid and an agy run only passes wit
     await s.b.handle(s.f.submit("A"));
     await s.b.handle(s.agy("G"));
     const state = s.b.store.state;
-    // The claude run carries no engine or variant key at all.
-    assert.equal("engine" in current(state.projects.A), false);
+    // Every new run names its engine (0.14.0); one saved before that has no
+    // key and still passes.
+    assert.equal(current(state.projects.A).engine, "claude");
+    const older = structuredClone(state);
+    delete current(older.projects.A).engine;
+    assert.equal(checkpoint(older), older);
     assert.equal("variant" in state.projects.A, false);
     assert.equal(current(state.projects.A).agents[0].model, "claude-opus-5-5");
     assert.equal(current(state.projects.G).engine, "agy");
@@ -491,7 +497,7 @@ test("V04 an agy run starts agy with its model, mode and session settings and no
       assert.ok(check(mine), `${name}: ${ajv.errorsText(check.errors)}`);
       assert.ok(check(theirs), `${name}: ${ajv.errorsText(check.errors)}`);
       assert.equal(mine.engine, "agy");
-      assert.equal("engine" in theirs, false);
+      assert.equal(theirs.engine, "claude");
       if (name === "agents") {
         assert.equal(mine.agents[0].model, "gemini-4-neon-high");
         const wrong = structuredClone(mine);
@@ -689,7 +695,7 @@ test("V06 a variant is a new queued project from the source run's inputs and lea
       [claude.project_id, claude.seq, claude.engine],
       ["A--claude-2", 2, "claude"],
     );
-    assert.equal("engine" in current(state().projects["A--claude-2"]), false);
+    assert.equal(current(state().projects["A--claude-2"]).engine, "claude");
     assert.equal(
       current(state().projects["A--claude-2"]).agents[0].model,
       "claude-opus-5-5",
@@ -728,7 +734,17 @@ test("V06 a variant is a new queued project from the source run's inputs and lea
     await s.b.handle(s.f.submit(long));
     await assert.rejects(
       () => s.b.handle(s.variant(long, "agy")),
-      code("invalid_request"),
+      (e: any) => {
+        assert.equal(e.code, "variant_id_too_long");
+        assert.match(e.message, /64자 제한/);
+        return true;
+      },
+    );
+    assert.equal(
+      (await fs.readdir(s.f.config.projectsRoot!)).some((x) =>
+        x.startsWith(long + "--"),
+      ),
+      false,
     );
     // Status and readiness of the variant.
     const listed = s.b
@@ -1052,6 +1068,8 @@ test("V09 a pane ID now held by another terminal counts as a stopped agent, and 
     await s.b.tick();
     assert.equal(current(s.b.store.state.projects.B).status, "cancelled");
     assert.equal(closes().length, 0);
+    // A finished run does not ask to be resumed.
+    assert.equal(current(s.b.store.state.projects.B).resume_required, false);
     // Our own terminal seen in another workspace is still unverified.
     for (let i = 0; i < 3; i++) await s.b.tick();
     const c = current(s.b.store.state.projects.C);
@@ -1079,6 +1097,429 @@ test("V09 a pane ID now held by another terminal counts as a stopped agent, and 
       code("stop_required"),
     );
   } finally {
+    await s.close();
+  }
+});
+
+test("V10 a run whose pane now belongs to another terminal sends nothing there: no agent start, no split, no prompt", async () => {
+  const s = await start(true);
+  try {
+    // The workspace and pane exist but the agent start was refused.
+    await s.b.handle(s.f.submit("A"));
+    const real = s.h.cli.bind(s.h);
+    s.h.cli = async (args: string[]) => {
+      if (args[0] === "agent" && args[1] === "start") {
+        s.h.calls.push(args);
+        throw new HerdrRejected("agent_start_rejected", "rejected");
+      }
+      return real(args);
+    };
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    let r = current(s.b.store.state.projects.A);
+    const pane = r.agents[0].herdr.pane_id;
+    assert.ok(pane);
+    assert.equal(r.agents[0].herdr.started, undefined);
+    assert.deepEqual([r.status, r.resume_required], ["paused", true]);
+    s.h.cli = real;
+    // The Herdr session was recreated: that pane ID is someone else's now.
+    s.h.panes = s.h.panes.map((p) => ({
+      ...p,
+      terminal_id: "foreign-" + p.terminal_id,
+    }));
+    await s.b.observe(await s.h.snapshot());
+    const before = s.h.calls.length;
+    const sent = () =>
+      s.h.calls
+        .slice(before)
+        .filter((c) => ["agent", "pane", "workspace"].includes(c[0]));
+    // The resume is accepted (the agent counts as stopped, 결정 6), and the
+    // check before sending is what keeps Herdr untouched.
+    const resumed = await s.b.handle(
+      cmd("execute", s.b.store.state.projects.A, { action: "resume" }),
+    );
+    assert.equal(resumed.status, "queued");
+    for (let i = 0; i < 4; i++) await s.b.tick();
+    r = current(s.b.store.state.projects.A);
+    assert.deepEqual(sent(), []);
+    assert.deepEqual(
+      [r.status, r.resume_required, r.reason],
+      ["paused", true, "resource_owner_mismatch"],
+    );
+    // No external operation was started, so nothing is left to reconcile.
+    assert.equal(
+      r.operations.some((o) => ["unknown", "dispatching"].includes(o.status)),
+      false,
+    );
+    assert.equal(
+      s.h.panes
+        .find((p) => p.pane_id === pane)
+        .terminal_id.startsWith("foreign-"),
+      true,
+    );
+
+    // The pane is gone altogether: the same, with its own reason.
+    await s.b.handle(s.f.submit("B"));
+    s.h.cli = async (args: string[]) => {
+      if (args[0] === "agent" && args[1] === "start")
+        throw new HerdrRejected("agent_start_rejected", "rejected");
+      return real(args);
+    };
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    s.h.cli = real;
+    const b = () => current(s.b.store.state.projects.B);
+    const gone = b().agents[0].herdr.pane_id;
+    assert.ok(gone);
+    s.h.panes = s.h.panes.filter((p) => p.pane_id !== gone);
+    const mark = s.h.calls.length;
+    await s.b
+      .handle(cmd("execute", s.b.store.state.projects.B, { action: "resume" }))
+      .catch(() => {});
+    for (let i = 0; i < 4; i++) await s.b.tick();
+    assert.deepEqual(
+      s.h.calls.slice(mark).filter((c) => c[0] === "agent"),
+      [],
+    );
+    assert.equal(b().status, "paused");
+  } finally {
+    await s.close();
+  }
+  // A run that is being cancelled when the mismatch is seen is cancelled,
+  // not paused, and its pane is not closed.
+  const t = await start(true);
+  try {
+    await t.b.handle(t.f.submit("C"));
+    for (let i = 0; i < 3; i++) await t.b.tick();
+    const c = () => current(t.b.store.state.projects.C);
+    assert.equal(c().status, "running");
+    await t.b.handle(cmd("cancel", t.b.store.state.projects.C));
+    assert.equal(c().status, "cancelling");
+    t.h.panes = t.h.panes.map((p) =>
+      p.pane_id === c().agents[0].herdr.pane_id
+        ? { ...p, terminal_id: "other-" + p.terminal_id }
+        : p,
+    );
+    await t.b.observe(await t.h.snapshot());
+    assert.deepEqual([c().status, c().resume_required], ["cancelling", false]);
+    await t.b.tick();
+    assert.deepEqual([c().status, c().resume_required], ["cancelled", false]);
+    assert.equal(
+      t.h.calls.some((x) => x[0] === "pane" && x[1] === "close"),
+      false,
+    );
+  } finally {
+    await t.close();
+  }
+});
+
+test("V11 an agy run starts with the model it was accepted with, not the one configured later", async () => {
+  const s = await start(true);
+  const undo = agyInstalled();
+  try {
+    s.f.config.autoStart = false;
+    await s.b.handle(s.agy("G"));
+    const p = () => s.b.store.state.projects.G;
+    assert.equal(current(p()).agents[0].model, "gemini-4-neon-high");
+    // The operator raises the model and switches the mode afterwards.
+    s.f.config.agy = { model: "gemini-4-neon-xhigh", mode: "accept-edits" };
+    resetEngines();
+    const ready = await s.b.handle(cmd("execution-status", p()));
+    assert.deepEqual(
+      [ready.model, ready.effort],
+      ["gemini-4-neon-high", "high"],
+    );
+    // An agy run has no Claude plugin: the check is named for agy.
+    const codes = ready.checks.map((x: any) => x.code);
+    assert.ok(codes.includes("engine_ready"));
+    assert.equal(codes.includes("plugin_ready"), false);
+    assert.equal(
+      ready.checks.find((x: any) => x.code === "engine_ready").label,
+      "agy 준비",
+    );
+    await s.b.handle(s.f.submit("C"));
+    const claude = await s.b.handle(
+      cmd("execution-status", s.b.store.state.projects.C),
+    );
+    assert.ok(claude.checks.some((x: any) => x.code === "plugin_ready"));
+    assert.equal(
+      claude.checks.some((x: any) => x.code === "engine_ready"),
+      false,
+    );
+    await s.b.handle(cmd("execute", p(), { action: "start" }));
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    const r = current(p());
+    assert.equal(r.status, "running");
+    const call = s.h.calls.find((c) => c[0] === "agent" && c[1] === "start")!;
+    const argv = call.slice(call.indexOf("--") + 1);
+    // Model from the record, permission mode from the server now.
+    assert.deepEqual(argv.slice(0, 4), [
+      "--model",
+      "gemini-4-neon-high",
+      "--mode",
+      "accept-edits",
+    ]);
+    assert.deepEqual(
+      [r.agents[0].model, r.agents[0].effort],
+      ["gemini-4-neon-high", "high"],
+    );
+    const guide = await fs.readFile(
+      path.join(
+        p().directory,
+        ".herdr/runs",
+        r.run_id,
+        "homepage-orchestration.md",
+      ),
+      "utf8",
+    );
+    assert.match(guide, /Model: gemini-4-neon-high \(effort high\)/);
+    assert.equal(guide.includes("xhigh"), false);
+    const runtime = JSON.parse(
+      await fs.readFile(
+        path.join(p().directory, "homepage-runtime.json"),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(
+      [runtime.model, runtime.effort],
+      ["gemini-4-neon-high", "high"],
+    );
+    assert.equal(runtime.orchestration.permission_mode, "accept-edits");
+    // A run accepted now gets the new model.
+    await s.b.handle(s.agy("H"));
+    assert.equal(
+      current(s.b.store.state.projects.H).agents[0].model,
+      "gemini-4-neon-xhigh",
+    );
+    // The recorded model is the one checked: an account without it blocks
+    // that run, while the configured model stays available.
+    agyInstalled("gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n");
+    await s.b.handle(s.agy("I"));
+    const i = s.b.store.state.projects.I;
+    current(i).agents[0].model = "gemini-4-neon-high";
+    current(i).agents[0].effort = "high";
+    await s.b.save();
+    const blocked = await s.b.handle(
+      cmd("execution-status", s.b.store.state.projects.I),
+    );
+    assert.deepEqual(
+      blocked.blockers.map((x: any) => x.code),
+      ["agy_model_missing"],
+    );
+    assert.match(blocked.blockers[0].detail, /gemini-4-neon-high/);
+    assert.equal((await engineStatus(s.f.config)).agy.available, true);
+  } finally {
+    undo();
+    await s.close();
+  }
+});
+
+test("V12 the engine check does not hold the broker's queue: a cold answer is served while one new probe runs, and commands probe before they queue", async () => {
+  const s = await start(true);
+  const undo = agyInstalled();
+  const ttl = agyProbe.ttlMs,
+    find = agyProbe.find;
+  try {
+    let probes = 0,
+      open!: () => void;
+    let gate: Promise<void> | undefined;
+    agyProbe.find = async () => {
+      probes++;
+      await gate;
+      return "/opt/test/agy";
+    };
+    resetEngines();
+    assert.equal((await engineStatus(s.f.config)).agy.available, true);
+    assert.equal(probes, 1);
+    await engineStatus(s.f.config);
+    assert.equal(probes, 1);
+    // The answer goes cold while agy has been removed.
+    agyProbe.ttlMs = 30;
+    await new Promise((r) => setTimeout(r, 45));
+    gate = new Promise<void>((r) => (open = r));
+    const slow = agyProbe.find;
+    agyProbe.find = async () => {
+      await slow();
+      return undefined;
+    };
+    // Old answer at once, one probe behind it however often it is asked.
+    const t = Date.now();
+    for (let i = 0; i < 3; i++)
+      assert.equal((await engineStatus(s.f.config)).agy.available, true);
+    assert.ok(Date.now() - t < 1000);
+    assert.equal(probes, 2);
+    // A command that does not need agy is not kept waiting either.
+    await s.b.handle(s.f.submit("A"));
+    open();
+    await new Promise((r) => setTimeout(r, 20));
+    agyProbe.ttlMs = ttl;
+    assert.equal((await engineStatus(s.f.config)).agy.available, false);
+    assert.equal(probes, 2);
+    // `fresh` always reads again and waits for it.
+    gate = undefined;
+    assert.equal((await engineStatus(s.f.config, true)).agy.available, false);
+    assert.equal(probes, 3);
+  } finally {
+    agyProbe.ttlMs = ttl;
+    agyProbe.find = find;
+    undo();
+    await s.close();
+  }
+});
+
+test("V13 variant folders: a retry takes up the folder its own command made, and anything else under that name is skipped untouched", async () => {
+  const s = await start(false);
+  const undo = agyInstalled();
+  try {
+    await s.b.handle(s.f.submit("A"));
+    const root = s.f.config.projectsRoot!;
+    const from = current(s.b.store.state.projects.A).inputs;
+    const documents = {
+      prd: await fs.readFile(from.prd.path),
+      design: await fs.readFile(from.design.path),
+    };
+    const make = (project_id: string, owner: string) =>
+      initializeVariant(s.f.config, { project_id, owner, documents });
+
+    // The command made its folder and then failed before the commit (the
+    // broker stopped). Sent again with the same ID it uses that folder.
+    const first = s.variant("A", "agy");
+    await make("A--agy-1", first.command_id);
+    const marker = await fs.readFile(
+      path.join(root, "A--agy-1", "homepage-init.json"),
+      "utf8",
+    );
+    const one = await s.b.handle(first);
+    assert.deepEqual([one.project_id, one.seq], ["A--agy-1", 1]);
+    assert.equal(
+      await fs.readFile(path.join(root, "A--agy-1/homepage-init.json"), "utf8"),
+      marker,
+    );
+
+    // A folder another command left behind is someone else's: skipped.
+    await make("A--agy-2", "another-command-0001");
+    const left = await tree(path.join(root, "A--agy-2"));
+    // A symbolic link under the next name (to a folder, and a dangling one).
+    const outside = path.join(s.f.root, "outside");
+    await fs.mkdir(outside);
+    await fs.writeFile(path.join(outside, "keep.txt"), "keep");
+    await fs.symlink(outside, path.join(root, "A--agy-3"));
+    await fs.symlink(
+      path.join(s.f.root, "nowhere"),
+      path.join(root, "A--agy-4"),
+    );
+    // Its own folder, but a document in it was changed since.
+    const second = s.variant("A", "agy");
+    await make("A--agy-5", second.command_id);
+    await fs.writeFile(path.join(root, "A--agy-5/prd.md"), "다른 내용");
+    // Its own folder, but a document is a link to somewhere else.
+    await make("A--agy-6", second.command_id);
+    await fs.rm(path.join(root, "A--agy-6/design.md"));
+    await fs.symlink(
+      path.join(outside, "keep.txt"),
+      path.join(root, "A--agy-6/design.md"),
+    );
+    const two = await s.b.handle(second);
+    assert.deepEqual([two.project_id, two.seq], ["A--agy-7", 7]);
+    // Nothing that was skipped was written to.
+    assert.deepEqual(await tree(path.join(root, "A--agy-2")), left);
+    assert.deepEqual(await fs.readdir(outside), ["keep.txt"]);
+    assert.equal(
+      await fs.readFile(path.join(outside, "keep.txt"), "utf8"),
+      "keep",
+    );
+    assert.equal(
+      (await fs.lstat(path.join(root, "A--agy-3"))).isSymbolicLink(),
+      true,
+    );
+    assert.equal(
+      (await fs.lstat(path.join(root, "A--agy-4"))).isSymbolicLink(),
+      true,
+    );
+    assert.equal(
+      await fs.readFile(path.join(root, "A--agy-5/prd.md"), "utf8"),
+      "다른 내용",
+    );
+    for (const id of [
+      "A--agy-2",
+      "A--agy-3",
+      "A--agy-4",
+      "A--agy-5",
+      "A--agy-6",
+    ])
+      assert.equal(id in s.b.store.state.projects, false, id);
+    // The new project has the source's documents.
+    const made = current(s.b.store.state.projects["A--agy-7"]);
+    assert.equal(made.inputs.prd.sha256, from.prd.sha256);
+    assert.equal(made.inputs.design.sha256, from.design.sha256);
+    checkpoint(structuredClone(s.b.store.state));
+  } finally {
+    undo();
+    await s.close();
+  }
+});
+
+test("V14 web: the variant route checks the origin like every write, and says why a long request ID cannot get a new run", async () => {
+  const s = await start(false, true);
+  const undo = agyInstalled();
+  try {
+    const url = s.b.dashboard!.url!;
+    const boot = await (await fetch(url + "/api/bootstrap")).json();
+    const body = (project_id: string, n: number) =>
+      JSON.stringify({
+        project_id,
+        engine: "agy",
+        command_id: `variant-web-${n}`,
+      });
+    await s.b.handle(s.f.submit("A"));
+    const ok = {
+      Origin: url,
+      "Content-Type": "application/json",
+      "X-Homepage-Token": boot.csrf,
+    };
+    const count = () => Object.keys(s.b.store.state.projects).length;
+    const before = count();
+    let n = 0;
+    for (const headers of [
+      { ...ok, Origin: undefined },
+      { ...ok, Origin: "https://evil.example" },
+      { ...ok, Origin: url.replace("127.0.0.1", "localhost") + "x" },
+      { ...ok, "Content-Type": "text/plain" },
+      { ...ok, "Content-Type": "application/x-www-form-urlencoded" },
+      { ...ok, "X-Homepage-Token": undefined },
+      { ...ok, "X-Homepage-Token": "" },
+    ]) {
+      const clean = Object.fromEntries(
+        Object.entries(headers).filter(([, v]) => v !== undefined),
+      ) as Record<string, string>;
+      const res = await fetch(url + "/api/projects/variant", {
+        method: "POST",
+        headers: clean,
+        body: body("A", ++n),
+      });
+      assert.equal(res.status, 403, JSON.stringify(clean));
+    }
+    assert.equal(count(), before);
+    for (const method of ["GET", "PUT", "DELETE"])
+      assert.notEqual(
+        (await fetch(url + "/api/projects/variant", { method, headers: ok }))
+          .status,
+        200,
+      );
+    // 64-character limit: a code of its own and the broker's sentence.
+    const long = "L".repeat(60);
+    await s.b.handle(s.f.submit(long));
+    const res = await fetch(url + "/api/projects/variant", {
+      method: "POST",
+      headers: ok,
+      body: body(long, 99),
+    });
+    assert.equal(res.status, 409);
+    const refused = await res.json();
+    assert.equal(refused.error, "variant_id_too_long");
+    assert.match(refused.message, /요청 ID 가 길어.*64자 제한/);
+    assert.equal(refused.message.includes(s.f.root), false);
+    assert.equal(count(), before + 1);
+  } finally {
+    undo();
     await s.close();
   }
 });

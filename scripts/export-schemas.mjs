@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { agyModels, engines } from "../dist/src/contracts/types.js";
+import { agyModels, engines, poolStates } from "../dist/src/contracts/types.js";
 import {
   activitySchema,
   fullCommandSchema,
@@ -263,6 +263,170 @@ const outputs = {
       queue_seq: { type: "integer", minimum: 0 },
       projects: { type: "object" },
       commands: { type: "object" },
+      // Pane pool (0.14.0); absent until it is first filled.
+      pool: {
+        type: "object",
+        additionalProperties: false,
+        required: ["workspace_id", "slots"],
+        properties: {
+          workspace_id: { type: "string", minLength: 1 },
+          slots: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "slot_id",
+                "engine",
+                "seq",
+                "pane_id",
+                "tab_id",
+                "terminal_id",
+                "state",
+                "generation",
+              ],
+              properties: {
+                slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
+                engine: { enum: engines },
+                seq: { type: "integer", minimum: 1 },
+                pane_id: { type: "string" },
+                tab_id: { type: "string" },
+                terminal_id: { type: "string" },
+                state: { enum: poolStates },
+                project_id: { type: "string" },
+                run_id: { type: "string" },
+                generation: { type: "integer", minimum: 0 },
+                agent_session: { type: "string" },
+                since: { type: "string" },
+                changed_at: { type: "string" },
+                error: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  // 풀 현황: `pool status`, GET /api/pool and the snapshot's `pool`. The web
+  // leaves out the Herdr identifiers (workspace_id, pane_id, tab_id,
+  // terminal_id, generation, error).
+  pool: {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "Pane pool view",
+    type: "object",
+    required: ["max_parallel", "running", "queue", "engines", "slots"],
+    properties: {
+      workspace_id: { type: ["string", "null"] },
+      max_parallel: { type: "integer", minimum: 1, maximum: 16 },
+      running: { type: "integer", minimum: 0 },
+      queue: {
+        type: "object",
+        additionalProperties: false,
+        required: ["waiting", "by_engine"],
+        properties: {
+          waiting: { type: "integer", minimum: 0 },
+          by_engine: {
+            type: "object",
+            additionalProperties: false,
+            required: engines,
+            properties: Object.fromEntries(
+              engines.map((e) => [e, { type: "integer", minimum: 0 }]),
+            ),
+          },
+        },
+      },
+      engines: {
+        type: "object",
+        additionalProperties: false,
+        required: engines,
+        properties: Object.fromEntries(
+          engines.map((e) => [
+            e,
+            {
+              type: "object",
+              additionalProperties: false,
+              required: ["available", "reason", "size", "configured"],
+              properties: {
+                available: { type: "boolean" },
+                reason: { type: ["string", "null"] },
+                size: { type: "integer", minimum: 0, maximum: 8 },
+                configured: { type: "integer", minimum: 0, maximum: 8 },
+              },
+            },
+          ]),
+        ),
+      },
+      slots: {
+        type: "array",
+        items: {
+          type: "object",
+          required: [
+            "slot_id",
+            "engine",
+            "seq",
+            "state",
+            "display",
+            "agent_status",
+            "project_id",
+            "run_id",
+            "run_status",
+            "task",
+            "since",
+            "changed_at",
+            "shot",
+          ],
+          properties: {
+            slot_id: { type: "string", pattern: "^(claude|neon)-[1-9]$" },
+            engine: { enum: engines },
+            seq: { type: "integer", minimum: 1 },
+            state: { enum: poolStates },
+            display: {
+              enum: [
+                "idle",
+                "resetting",
+                "working",
+                "needs_input",
+                "stalled",
+                "stopped",
+              ],
+            },
+            agent_status: { type: "string" },
+            project_id: { type: ["string", "null"] },
+            run_id: { type: ["string", "null"] },
+            run_status: { type: ["string", "null"] },
+            task: {
+              oneOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["task_id", "title"],
+                  properties: {
+                    task_id: { type: "string" },
+                    title: { type: "string" },
+                  },
+                },
+              ],
+            },
+            since: { type: ["string", "null"] },
+            changed_at: { type: ["string", "null"] },
+            shot: {
+              oneOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["path", "mtime"],
+                  properties: {
+                    path: { type: "string" },
+                    mtime: { type: "string" },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
     },
   },
 };

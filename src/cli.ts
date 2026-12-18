@@ -23,6 +23,7 @@ import { board } from "./ui/board.js";
 import { studioDoctor } from "./agents/studio.js";
 import { extensionStatus, syncExtensions } from "./agents/extensions.js";
 import { engineStatus } from "./agents/engines.js";
+import { poolLines, withShots } from "./pool/view.js";
 const exec = promisify(execFile);
 // Projects whose work an update stop would interrupt: a held slot, a run in
 // flight, an unresolved external operation, or an agent pane not yet settled.
@@ -125,6 +126,77 @@ export async function main(argv = process.argv.slice(2)) {
     }
     fail("usage", "project init|submit|state|readiness|sample");
   }
+  // 풀: status (the pool view with each seated run's newest screenshot),
+  // ensure (fill it now), screen (one slot's visible screen, read only).
+  if (mode === "pool") {
+    const ask = (type: string, payload: any = {}) =>
+      request(socket, {
+        schema_version: 1,
+        command_id: randomUUID(),
+        type,
+        payload,
+      });
+    if (argv[1] === "status") {
+      const status = await ask("status");
+      output(
+        await withShots(
+          status.pool,
+          (project: string) =>
+            status.projects.find((p: any) => p.project_id === project)
+              ?.directory,
+        ),
+      );
+      return;
+    }
+    if (argv[1] === "summary") {
+      // Plain lines (the board's), for `builderctl status` and the like.
+      console.log(poolLines((await ask("status")).pool).join("\n"));
+      return;
+    }
+    if (argv[1] === "ensure") {
+      output(await ask("pool-ensure"));
+      return;
+    }
+    if (argv[1] === "screen") {
+      const slot = opt("--slot");
+      if (!slot) fail("usage", "pool screen --slot <slot_id>");
+      output(await ask("pool-screen", { slot_id: slot }));
+      return;
+    }
+    fail("usage", "pool status|summary|ensure|screen --slot <slot_id>");
+  }
+  // migrate pool: makes runs from before the pane pool fit it. The broker
+  // does the work (single writer); nothing is edited in the state file here.
+  if (mode === "migrate") {
+    const flag = (name: string) => {
+      const i = argv.indexOf(name);
+      if (i >= 0) argv.splice(i, 1);
+      return i >= 0;
+    };
+    const dry = flag("--dry-run"),
+      all = flag("--all");
+    const commandId = opt("--command-id");
+    const ids = id ? [id] : [];
+    for (let more = opt("--project"); more; more = opt("--project"))
+      ids.push(more);
+    if (argv[1] !== "pool" || all === ids.length > 0)
+      fail(
+        "usage",
+        "migrate pool [--dry-run] (--project ID [--project ID …] | --all) [--command-id ID]",
+      );
+    output(
+      await request(
+        socket,
+        command({
+          schema_version: 1,
+          command_id: commandId ?? randomUUID(),
+          type: "migrate-pool",
+          payload: { dry_run: dry, ...(all ? { all } : { projects: ids }) },
+        }),
+      ),
+    );
+    return;
+  }
   if (["broker", "plugin"].includes(mode) && argv[1] === "stop") {
     if (mode === "plugin") actionGuard(c);
     const status = await request(socket, {
@@ -166,7 +238,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (mode === "help" || mode === "--help") {
     console.log(
-      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit [--engine claude|agy] |state|readiness --project ID | sample\nsubmit|variant|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
+      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit [--engine claude|agy] |state|readiness --project ID | sample\nsubmit|variant|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\npool status|summary|ensure|screen --slot ID\nmigrate pool [--dry-run] (--project ID … | --all)\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
     );
     return;
   }

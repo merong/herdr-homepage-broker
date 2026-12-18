@@ -4,11 +4,15 @@ import fs from "node:fs/promises";
 import {
   AGY_DEFAULTS,
   Config,
+  POOL_MAX,
   agyEffort,
   agyModels,
   agyModes,
   fail,
 } from "./contracts/types.js";
+// Five panes per engine wait in the homepage session; how many build at once
+// is maxProjects, not the pool size.
+export const POOL_DEFAULTS = { claude: 5, agy: 5, warm: true };
 export const defaultConfigFile = () =>
   path.join(
     process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"),
@@ -53,11 +57,35 @@ export async function config(file?: string): Promise<Config> {
     session: "homepage",
     model: "claude-opus-5-5",
     effort: "high",
-    maxProjects: 2,
-    maxPreviews: 2,
+    maxProjects: user.maxProjects ?? 2,
+    maxPreviews: user.maxPreviews ?? 2,
+    pool: { ...POOL_DEFAULTS, ...user.pool },
     web: { enabled: true, port: 7318, ...user.web },
     agy: { ...AGY_DEFAULTS, ...user.agy },
   };
+  const whole = (v: unknown, min: number, max: number) =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  if (!whole(c.maxProjects, 1, 16) || !whole(c.maxPreviews, 1, 8))
+    fail(
+      "invalid_config",
+      "maxProjects must be an integer 1..16 and maxPreviews an integer 1..8",
+    );
+  if (
+    (user.pool !== undefined &&
+      (!user.pool ||
+        typeof user.pool !== "object" ||
+        Array.isArray(user.pool) ||
+        Object.keys(user.pool).some(
+          (key) => !["claude", "agy", "warm"].includes(key),
+        ))) ||
+    !whole(c.pool!.claude, 0, POOL_MAX) ||
+    !whole(c.pool!.agy, 0, POOL_MAX) ||
+    typeof c.pool!.warm !== "boolean"
+  )
+    fail(
+      "invalid_config",
+      `pool accepts claude: 0..${POOL_MAX}, agy: 0..${POOL_MAX} and warm: boolean`,
+    );
   // Only the listed Neon models and modes; a typo never becomes a fallback.
   if (
     (user.agy !== undefined &&
