@@ -5,6 +5,10 @@ import { Config, Command } from "../src/contracts/types.js";
 import { hash } from "../src/storage/store.js";
 import { Herdr } from "../src/herdr/transport.js";
 import { agyProbe, resetEngines } from "../src/agents/engines.js";
+import { agyTools } from "../src/agents/agy.js";
+import { studioCache } from "../src/agents/studio.js";
+// Tool checks are read again on every call; S18 turns the cache back on.
+studioCache.okMs = studioCache.missingMs = 0;
 // Studio tool discovery would otherwise run the developer's login shell.
 delete process.env.SHELL;
 // Extension checks would otherwise read the developer's installed store.
@@ -12,6 +16,10 @@ process.env.HOMEPAGE_EXTENSIONS_DIR = `/private/tmp/hp-no-extensions-${process.p
 // The engine check would otherwise run the developer's agy and herdr.
 // Default: no agy on this server. agyInstalled() makes it available.
 agyProbe.find = async () => undefined;
+// The agy look command names an absolute python3; fixed here so the generated
+// guide and allow rules do not depend on the developer's machine.
+export const TEST_PYTHON = "/opt/test/bin/python3";
+agyTools.python = async () => TEST_PYTHON;
 export function agyInstalled(
   models = "gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n",
 ) {
@@ -101,13 +109,73 @@ export class FakeHerdr extends Herdr {
   failPrompt = false;
   paneText = new Map<string, string>();
   reads: string[][] = [];
+  // Pane pool double: tabs, socket API calls, and how agents in pool panes
+  // (the ones made by tab.create, which carry an `agent` field) behave.
+  tabs: any[] = [];
+  apis: [string, any][] = [];
+  exitWorks = true; // "/exit" returns the pane to its shell
+  keepSession = false; // agent start reports the session of the agent before
+  failApi = new Set<string>();
+  // CLI and API calls in the order they were made: "agent start", "tab.create".
+  trace: { name: string; pane?: string; args: any }[] = [];
   async text(args: string[]) {
     this.reads.push(args);
     const text = this.paneText.get(args[2]);
     if (text === undefined) throw new Error("pane not found");
     return text;
   }
-  async api() {
+  async api(method?: string, params: any = {}): Promise<any> {
+    if (method) this.apis.push([method, params]);
+    if (method && method !== "pane.process_info")
+      this.trace.push({ name: method, pane: params.pane_id, args: params });
+    if (method && this.failApi.has(method)) throw new Error(method + " lost");
+    if (method === "tab.create") {
+      const n = ++this.counter;
+      const tab = {
+        tab_id: `${params.workspace_id}:t${n}`,
+        workspace_id: params.workspace_id,
+        label: params.label ?? "",
+      };
+      const pane = {
+        workspace_id: params.workspace_id,
+        pane_id: `${params.workspace_id}:p${n}`,
+        terminal_id: "term" + n,
+        tab_id: tab.tab_id,
+        cwd: params.cwd,
+        agent: null,
+        agent_status: "unknown",
+        interactive_ready: true,
+      };
+      this.tabs.push(tab);
+      this.panes.push(pane);
+      return { type: "tab_created", tab, root_pane: pane };
+    }
+    if (method === "tab.close") {
+      this.tabs = this.tabs.filter((t) => t.tab_id !== params.tab_id);
+      this.panes = this.panes.filter((p) => p.tab_id !== params.tab_id);
+      return { type: "ok" };
+    }
+    if (method === "tab.rename") {
+      const tab = this.tabs.find((t) => t.tab_id === params.tab_id);
+      if (tab) tab.label = params.label;
+      return { type: "ok" };
+    }
+    if (method === "pane.process_info") {
+      const pane = this.panes.find((p) => p.pane_id === params.pane_id);
+      // Only pool panes model their foreground process.
+      if (pane && "agent" in pane) {
+        const pid = pane.agent ? 2 : 1;
+        return {
+          type: "pane_process_info",
+          process_info: {
+            pane_id: pane.pane_id,
+            shell_pid: 1,
+            foreground_process_group_id: pid,
+            foreground_processes: [{ pid, name: pane.agent ?? "zsh" }],
+          },
+        };
+      }
+    }
     return { type: "workspace_metadata_updated" };
   }
   async doctor() {
@@ -123,10 +191,19 @@ export class FakeHerdr extends Herdr {
       panes: this.panes,
       agents: this.panes,
       workspaces: this.workspaces,
+      tabs: this.tabs,
     };
   }
   async cli(args: string[]) {
     this.calls.push(args);
+    this.trace.push({
+      name: args.slice(0, 2).join(" "),
+      pane:
+        args[0] === "agent" && args[1] === "start"
+          ? args[args.indexOf("--pane") + 1]
+          : args[2],
+      args,
+    });
     const n = ++this.counter;
     if (args[0] === "workspace" && args[1] === "create") {
       const workspace_id = "w" + n;
@@ -142,9 +219,14 @@ export class FakeHerdr extends Herdr {
         workspace_id,
         label: args[args.indexOf("--label") + 1],
       };
+      const tab = { tab_id: pane.tab_id, workspace_id, label: "" };
+      // The pool's own workspace starts as a plain shell, like a new tab.
+      if (workspace.label === "homepage:pool")
+        Object.assign(pane, { agent: null, agent_status: "unknown" });
       this.panes.push(pane);
       this.workspaces.push(workspace);
-      return { workspace, root_pane: pane };
+      this.tabs.push(tab);
+      return { workspace, tab, root_pane: pane };
     }
     if (args[0] === "pane" && args[1] === "split") {
       const root = this.panes.find((x) => x.pane_id === args[2]);
@@ -156,16 +238,35 @@ export class FakeHerdr extends Herdr {
       this.panes.push(pane);
       return { pane };
     }
-    if (args[0] === "agent" && args[1] === "start")
-      return {
-        agent: this.panes.find(
-          (x) => x.pane_id === args[args.indexOf("--pane") + 1],
-        ),
-        argv: args.slice(args.indexOf("--") + 1),
-      };
+    if (args[0] === "agent" && args[1] === "start") {
+      const pane = this.panes.find(
+        (x) => x.pane_id === args[args.indexOf("--pane") + 1],
+      );
+      if (pane && "agent" in pane)
+        Object.assign(pane, {
+          agent: args[args.indexOf("--kind") + 1],
+          name: args[2],
+          agent_status: "idle",
+          agent_session:
+            this.keepSession && pane.agent_session
+              ? pane.agent_session
+              : { source: "fake", agent: "x", kind: "id", value: "sess" + n },
+        });
+      return { agent: pane, argv: args.slice(args.indexOf("--") + 1) };
+    }
     if (args[0] === "agent" && args[1] === "prompt") {
       if (this.failPrompt) throw new Error("provider accepted but reply lost");
-      return { agent: this.panes.find((x) => x.pane_id === args[2]) };
+      const pane = this.panes.find((x) => x.pane_id === args[2]);
+      if (pane && "agent" in pane && args[3] === "/exit" && this.exitWorks)
+        Object.assign(pane, { agent: null, agent_status: "unknown" });
+      return { agent: pane };
+    }
+    if (args[0] === "pane" && args[1] === "run") {
+      const pane = this.panes.find((x) => x.pane_id === args[2]);
+      if (!pane) throw new Error("pane not found");
+      const cd = /^cd '?([^']+?)'? && clear$/.exec(args[3]);
+      if (cd) pane.cwd = cd[1];
+      return { type: "ok" };
     }
     if (args[0] === "notification" && args[1] === "show")
       return { type: "notification_shown" };

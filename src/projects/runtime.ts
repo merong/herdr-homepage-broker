@@ -11,6 +11,8 @@ export async function prepareRuntime(
   directory: string,
   mode: "claude-native" | "pm-led" | "legacy" = "claude-native",
   engine: Engine = "claude",
+  // The agy model and effort recorded on the run, when they are known.
+  pm?: { model: string; effort: string },
 ) {
   if ((await fs.realpath(directory)) !== directory)
     fail("unsafe_path", "Symlink project refused");
@@ -18,7 +20,7 @@ export async function prepareRuntime(
   const file = path.join(directory, "homepage-runtime.json");
   if (engine === "agy") {
     // No Claude plugin, skills or Higgsfield: agy builds with its own tools.
-    const agy = agySettings(c);
+    const agy = { ...agySettings(c), ...pm };
     const runtime = {
       schema_version: 1,
       session: c.session,

@@ -27,6 +27,93 @@
     },
     "commands": {
       "type": "object"
+    },
+    "pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "slots"
+      ],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot_id",
+              "engine",
+              "seq",
+              "pane_id",
+              "tab_id",
+              "terminal_id",
+              "state",
+              "generation"
+            ],
+            "properties": {
+              "slot_id": {
+                "type": "string",
+                "pattern": "^(claude|neon)-[1-9]$"
+              },
+              "engine": {
+                "enum": [
+                  "claude",
+                  "agy"
+                ]
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pane_id": {
+                "type": "string"
+              },
+              "tab_id": {
+                "type": "string"
+              },
+              "terminal_id": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "creating",
+                  "idle",
+                  "assigned",
+                  "resetting",
+                  "lost"
+                ]
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "agent_session": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

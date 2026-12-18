@@ -21,6 +21,7 @@ import {
   studioDoctor,
   studioPlugin,
   studioTools,
+  studioCache,
   treeHash,
 } from "../src/agents/studio.js";
 import { brokerSocket, config, injectedSkills } from "../src/config.js";
@@ -946,6 +947,116 @@ test("S08 look.py tools are resolved like the PM pane's login shell and only war
       assert.match(
         ready.warnings[0].detail,
         /보조 도구가 없습니다: python3 playwright\./,
+      );
+    } finally {
+      process.env.PATH = before;
+      await b.close();
+      await fs.rm(f.root, { recursive: true, force: true });
+    }
+  } finally {
+    await fs.rm(bin, { recursive: true, force: true });
+  }
+});
+
+// 계약 10절 (2026-12-18): the module imported fine while the Chromium build it
+// asks for was not in the cache, and look.py failed for weeks unnoticed.
+test("S18 a missing Playwright browser is a warning of its own", async () => {
+  const bin = await fs.mkdtemp("/private/tmp/hp-bin-");
+  const stub = async (script: string) => {
+    await fs.writeFile(path.join(bin, "python3"), `#!/bin/sh\n${script}\n`);
+    await fs.chmod(path.join(bin, "python3"), 0o755);
+  };
+  const log = path.join(bin, "calls");
+  // First call is the import check, the second the browser probe.
+  const answer = (second: string) =>
+    `echo call >> ${log}\ncase "$2" in "import playwright.sync_api") exit 0;; esac\n${second}`;
+  try {
+    await stub(answer("echo __homepage_browser=missing"));
+    const missing = await studioTools({ PATH: bin });
+    assert.deepEqual(missing.missing, ["playwright chromium"]);
+    assert.match(
+      missing.warning!,
+      /보조 도구가 없습니다: playwright chromium\..*설치 예: python3 -m playwright install chromium$/,
+    );
+    assert.equal(missing.warning!.includes("pip install"), false);
+    assert.equal((await fs.readFile(log, "utf8")).trim().split("\n").length, 2);
+    await stub(answer("echo __homepage_browser=ok"));
+    assert.equal((await studioTools({ PATH: bin })).warning, null);
+    // A probe that fails or prints nothing is not reported as missing.
+    await stub(answer("exit 1"));
+    assert.deepEqual((await studioTools({ PATH: bin })).missing, []);
+    await stub(answer("exit 0"));
+    assert.deepEqual((await studioTools({ PATH: bin })).missing, []);
+    // Without the module the browser is not probed.
+    await fs.rm(log);
+    await stub(`echo call >> ${log}\nexit 1`);
+    assert.deepEqual((await studioTools({ PATH: bin })).missing, [
+      "python3 playwright",
+    ]);
+    assert.equal((await fs.readFile(log, "utf8")).trim().split("\n").length, 1);
+
+    // A complete answer is kept: the two Python starts are not repeated on
+    // every readiness read. An incomplete one is kept only briefly.
+    studioCache.reset();
+    studioCache.okMs = 60_000;
+    studioCache.missingMs = 40;
+    try {
+      await fs.rm(log, { force: true });
+      await stub(answer("echo __homepage_browser=ok"));
+      const [x, y] = await Promise.all([
+        studioTools({ PATH: bin }),
+        studioTools({ PATH: bin }),
+      ]);
+      assert.deepEqual([x.missing, y.missing], [[], []]);
+      for (let i = 0; i < 3; i++) await studioTools({ PATH: bin });
+      assert.equal(
+        (await fs.readFile(log, "utf8")).trim().split("\n").length,
+        2,
+      );
+      // Another browser folder is another question.
+      await studioTools({ PATH: bin, PLAYWRIGHT_BROWSERS_PATH: "/elsewhere" });
+      assert.equal(
+        (await fs.readFile(log, "utf8")).trim().split("\n").length,
+        4,
+      );
+      studioCache.reset();
+      await stub(answer("echo __homepage_browser=missing"));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, [
+        "playwright chromium",
+      ]);
+      // The operator installs the browser: the warning is gone soon after.
+      await stub(answer("echo __homepage_browser=ok"));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, [
+        "playwright chromium",
+      ]);
+      await new Promise((r) => setTimeout(r, 60));
+      assert.deepEqual((await studioTools({ PATH: bin })).missing, []);
+    } finally {
+      studioCache.okMs = studioCache.missingMs = 0;
+      studioCache.reset();
+    }
+
+    // Readiness: a warning with its own code, never a blocker.
+    await stub(answer("echo __homepage_browser=missing"));
+    const f = await fixture();
+    f.config.allowExecution = true;
+    f.config.autoStart = false;
+    const h = new FakeHerdr(f.config),
+      b = new Broker(f.config, h);
+    await b.start(false);
+    clearInterval(b.timer);
+    const before = process.env.PATH;
+    try {
+      await b.handle(f.submit());
+      process.env.PATH = bin;
+      const ready = await b.handle(
+        cmd("execution-status", b.store.state.projects.A),
+      );
+      process.env.PATH = before;
+      assert.equal(ready.ready, true);
+      assert.deepEqual(
+        ready.warnings.map((w: any) => w.code),
+        ["look_browser_missing", "extensions_missing"],
       );
     } finally {
       process.env.PATH = before;

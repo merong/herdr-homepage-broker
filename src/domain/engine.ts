@@ -354,7 +354,9 @@ export async function newRun(
     queue_seq: ++s.queue_seq,
     slot: false,
     resume_required: false,
-    ...(agy ? { engine } : {}),
+    // Written out for every new run (0.14.0). A run saved before that has no
+    // field and is read as claude.
+    engine,
     orchestration: {
       mode: "claude-native",
     },

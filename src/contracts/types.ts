@@ -181,12 +181,50 @@ export interface Project {
     source: { project_id: string; run_id: string };
   };
 }
+// Pane pool: tabs made ahead of time in one Herdr workspace, one pane each.
+// A slot is alive only while the snapshot has its pane_id together with its
+// terminal_id in the pool workspace; a recreated session numbers panes from
+// 1 again, so the pane ID alone identifies nothing.
+export const poolStates = [
+  "creating",
+  "idle",
+  "assigned",
+  "resetting",
+  "lost",
+] as const;
+export type PoolState = (typeof poolStates)[number];
+export interface PoolSlot {
+  slot_id: string; // "claude-1", "neon-3": the name people see
+  engine: Engine;
+  seq: number;
+  pane_id: string; // "" while creating or lost
+  tab_id: string;
+  terminal_id: string;
+  state: PoolState;
+  project_id?: string; // the run it works for; with resetting: being prepared
+  run_id?: string;
+  generation: number; // +1 for every agent process started in the pane
+  agent_session?: string; // Herdr agent_session.value of that generation
+  since?: string; // when it took its run
+  changed_at?: string;
+  error?: string; // code of the last pool step that failed
+}
+export interface Pool {
+  workspace_id: string;
+  slots: PoolSlot[];
+}
+export const POOL_MAX = 8;
+// "claude-1" … "neon-5": Neon is what people call the agy engine.
+export const slotId = (engine: Engine, seq: number) =>
+  `${engine === "agy" ? "neon" : "claude"}-${seq}`;
 export interface Checkpoint {
   schema_version: 1;
   revision: number;
   queue_seq: number;
   projects: Record<string, Project>;
   commands: Record<string, { hash: string; result: any }>;
+  // Absent until the pool is first filled; older checkpoints stay valid.
+  pool?: Pool;
 }
 export interface Config {
   stateRoot: string;
@@ -196,8 +234,11 @@ export interface Config {
   socketPath: string;
   model: "claude-opus-5-5";
   effort: "high";
-  maxProjects: 2;
-  maxPreviews: 2;
+  maxProjects: number; // 1..16, default 2
+  maxPreviews: number; // 1..8, default 2
+  // Panes kept ready per engine (0..8 each). Absent or 0: that engine starts
+  // every run in a workspace of its own, as before the pool.
+  pool?: { claude: number; agy: number; warm: boolean };
   skills: string[];
   discoveredSkills?: string[];
   mcp?: {

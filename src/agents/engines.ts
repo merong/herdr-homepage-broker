@@ -94,22 +94,38 @@ async function probeAgy(c: Config, model: string) {
   return { code: null, reason: null };
 }
 
-let cache: { key: string; at: number; read: Promise<Engines> } | undefined;
+interface Probe {
+  at: number;
+  read: Promise<Engines>;
+  done: boolean;
+  next?: Promise<Engines>;
+}
+const cache = new Map<string, Probe>();
 export const resetEngines = () => {
-  cache = undefined;
+  cache.clear();
 };
+// How long an answer older than ttlMs is still given while a new probe runs.
+const STALE = 10;
 
-// One probe per ~minute serves readiness, submit, variant and the web routes.
-export function engineStatus(c: Config, fresh = false): Promise<Engines> {
-  const { model } = agySettings(c);
+// One probe per ~minute serves readiness, submit, variant, launch and the web
+// routes. `model` is the agy model to look for: the configured one, or the
+// one recorded on a run that was accepted under an earlier setting.
+//
+// Callers inside the broker's single writer must not wait for a probe (a
+// login shell, `agy models` and two herdr calls, up to ~30 s). So an answer
+// that has just gone cold is returned as it is while one new probe runs
+// behind it, and the IPC layer probes before a command enters the queue.
+export function engineStatus(
+  c: Config,
+  fresh = false,
+  model: string = agySettings(c).model,
+): Promise<Engines> {
   const key = `${c.herdrBin}\0${model}`;
-  if (
-    !fresh &&
-    cache &&
-    cache.key === key &&
-    Date.now() - cache.at < agyProbe.ttlMs
-  )
-    return cache.read;
+  const hit = cache.get(key);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (!fresh && hit && age < agyProbe.ttlMs) return hit.read;
+  // A refresh is already running behind the old answer.
+  if (!fresh && hit?.next) return hit.read;
   const read = probeAgy(c, model).then(
     (agy): Engines => ({
       // Claude runs are never gated here; their checks stay in readiness.
@@ -128,9 +144,27 @@ export function engineStatus(c: Config, fresh = false): Promise<Engines> {
       },
     }),
   );
-  cache = { key, at: Date.now(), read };
-  read.catch(() => {
-    if (cache?.read === read) cache = undefined;
+  const entry: Probe = { at: Date.now(), read, done: false };
+  const settle = () => {
+    entry.done = true;
+  };
+  if (!fresh && hit?.done && age < agyProbe.ttlMs * STALE) {
+    // Stale while it is read again: the old answer now, the new one after.
+    hit.next = read;
+    read.then(
+      () => {
+        settle();
+        if (cache.get(key) === hit) cache.set(key, entry);
+      },
+      () => {
+        if (cache.get(key) === hit) cache.delete(key);
+      },
+    );
+    return hit.read;
+  }
+  cache.set(key, entry);
+  read.then(settle, () => {
+    if (cache.get(key) === entry) cache.delete(key);
   });
   return read;
 }
@@ -150,8 +184,8 @@ export const engineView = (e: Engines) =>
   );
 
 // Refuses a submit, variant or launch for an engine this server cannot run.
-export async function requireEngine(c: Config, engine: Engine) {
-  const state = (await engineStatus(c))[engine];
+export async function requireEngine(c: Config, engine: Engine, model?: string) {
+  const state = (await engineStatus(c, false, model))[engine];
   if (!state.available)
     fail(
       "engine_unavailable",
