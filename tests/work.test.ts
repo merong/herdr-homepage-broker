@@ -8,6 +8,18 @@ import {
   TITLE_MAX,
   type WorkProject,
 } from "../src/web/work.js";
+import {
+  carries,
+  flight,
+  gaze,
+  headline,
+  markOf,
+  momentOf,
+  poseOf,
+  sceneOf,
+  seatsOf,
+} from "../src/web/scene.js";
+import { workRoles } from "../src/contracts/types.js";
 import { command } from "../src/contracts/validate.js";
 
 function running(): WorkProject {
@@ -207,4 +219,157 @@ test("Only known, distinct activity labels are accepted in a broker report", () 
   report(undefined);
   for (const roles of [["admin"], ["image", "image"], "designer", null])
     assert.throws(() => report(roles));
+});
+
+const question = (p: WorkProject, kind = "execution_choice") => ({
+  agent_id: p.agents[0].agent_id,
+  task_id: p.tasks[0].task_id,
+  status: "open",
+  kind,
+});
+
+test("Work studio plays the scene of the state the broker reported, and none it cannot vouch for", () => {
+  const p = running();
+  const scene = (over: Partial<WorkProject>, gone = false) =>
+    sceneOf(currentWork({ ...p, ...over }, gone));
+  assert.equal(scene({}), "work");
+  assert.equal(scene({ status: "queued" }), "wait");
+  assert.equal(scene({ status: "starting" }), "open");
+  assert.equal(scene({ status: "review_pending" }), "ready");
+  assert.equal(scene({ status: "failed" }), "rain");
+  assert.equal(scene({ status: "paused" }), "sleep");
+  assert.equal(scene({ resume_required: true }), "sleep");
+  assert.equal(scene({ stall: { task_id: "build-out" } }), "doze");
+  assert.equal(scene({ input_requests: [question(p)] }), "ask");
+  for (const status of ["cancelling", "cancelled", "superseded"])
+    assert.equal(scene({ status }), "still", status);
+  assert.equal(scene({}, true), "still");
+  p.agents[0].runtime.fresh = false;
+  assert.equal(scene({}), "still");
+});
+
+test("Work studio shows who is asking when a question outlives the work", () => {
+  const p = running();
+  p.input_requests = [question(p)];
+  const line = (over: Partial<WorkProject>) => {
+    const q = { ...p, ...over };
+    const f = currentWork(q);
+    assert.deepEqual(f.attention, ["pm"], q.status);
+    assert.deepEqual(f.active, []);
+    return headline(q, f, null);
+  };
+  // The state stays what it was: only the asker turns to the user.
+  assert.equal(currentWork({ ...p, status: "paused" }).state, "paused");
+  assert.equal(
+    currentWork({ ...p, status: "review_pending" }).state,
+    "review_pending",
+  );
+  assert.match(line({ status: "paused" }), /답해 주시면/);
+  assert.match(line({ status: "queued" }), /답해 주시면/);
+  assert.match(line({ status: "review_pending" }), /남은 요청/);
+  assert.equal(
+    line({ input_requests: [question(p, "terminal_action")] }),
+    "터미널에서 확인이 필요해요",
+  );
+  for (const status of ["failed", "cancelled", "superseded"])
+    assert.deepEqual(currentWork({ ...p, status }).attention, [], status);
+  assert.deepEqual(
+    currentWork({ ...p, status: "paused" }, true).attention,
+    [],
+    "nothing is claimed without a connection",
+  );
+  const f = currentWork({ ...p, status: "paused" });
+  const seats = seatsOf(f);
+  assert.equal(poseOf("pm", seats, f, null).emote, "ques");
+  assert.equal(poseOf("seo", seats, f, null).mood, "sleep");
+});
+
+test("Work studio celebrates a change it saw happen, once, and never old news", () => {
+  const p = running();
+  const done = (at: string) => ({
+    ...p.tasks[0],
+    status: "completed",
+    result: "완료했습니다.",
+    updated_at: at,
+  });
+  const before = markOf(p);
+  assert.equal(
+    momentOf(null, markOf({ ...p, status: "review_pending" })),
+    null,
+  );
+  assert.equal(momentOf(before, markOf(p)), null);
+  const next = markOf({ ...p, tasks: [done("2026-12-22T01:00:00.000Z")] });
+  assert.equal(momentOf(before, next), "step");
+  assert.equal(next.stage, "전체 페이지");
+  assert.equal(momentOf(next, next), null);
+  assert.equal(
+    momentOf(next, { ...next, status: "review_pending" }),
+    "ready",
+    "the last task finishing and the review are two moments",
+  );
+  // Another run of the project, or one that failed, has nothing to cheer.
+  assert.equal(momentOf(before, { ...next, run_id: "other" }), null);
+  for (const status of ["failed", "cancelling", "cancelled", "superseded"])
+    assert.equal(momentOf(before, { ...next, status }), null, status);
+  assert.equal(momentOf({ ...before, open: 1 }, before), "answer");
+  assert.equal(momentOf(before, { ...before, open: 1 }), null);
+  assert.equal(
+    momentOf(before, { ...before, report: "2026-12-22 새 소식" }),
+    "report",
+  );
+});
+
+test("Work studio poses follow the work: the active role works, the rest watch it, a quiet one sleeps", () => {
+  const p = running();
+  let f = currentWork(p);
+  let seats = seatsOf(f);
+  assert.equal(poseOf("developer", seats, f, null).arms, "work");
+  // The developer sits fifth: everyone left of it looks right, security left.
+  for (const role of ["seo", "image", "pm", "designer"] as const)
+    assert.ok(poseOf(role, seats, f, null).look > 0, role);
+  assert.ok(poseOf("security", seats, f, null).look < 0);
+  f = currentWork({ ...p, stall: { task_id: "build-out" } });
+  assert.deepEqual(f.silent, ["pm"]);
+  assert.equal(poseOf("pm", seats, f, null).mood, "sleep");
+  assert.equal(poseOf("image", seats, f, null).mood, "curious");
+  assert.equal(headline(p, f, null), "터미널을 확인해 주세요");
+  f = currentWork({ ...p, status: "paused" });
+  assert.deepEqual(
+    seats.filter((r) => poseOf(r, seats, f, null).nightcap),
+    ["pm"],
+  );
+  f = currentWork({ ...p, status: "failed" });
+  assert.equal(poseOf("pm", seats, f, null).mood, "sad");
+  f = currentWork(p);
+  for (const role of seats)
+    assert.equal(poseOf(role, seats, f, "step").arms, "cheer", role);
+
+  // The queue says whether the start was already asked for.
+  const queued = { ...p, status: "queued" };
+  assert.equal(
+    headline(queued, currentWork(queued), null),
+    "제작 시작을 기다리고 있어요",
+  );
+  assert.equal(
+    headline(
+      { ...queued, execution_requested: true },
+      currentWork(queued),
+      null,
+    ),
+    "자리가 나면 바로 시작해요",
+  );
+
+  // Props fly toward the page from both sides, further from the ends.
+  seats = seatsOf({ active: ["look", "seo"] });
+  assert.equal(seats[3], "look");
+  const to = seats.map((_, i) => flight(i, seats.length));
+  assert.ok(to[0] > to[1] && to[1] > to[2] && to[2] > 0);
+  assert.ok(to[3] < 0 && to[3] > to[4] && to[4] > to[5]);
+  assert.equal(gaze(0, []), 13);
+  assert.equal(gaze(5, []), -13);
+  // Everything a role brings is a made thing; the reviewer only looks.
+  assert.deepEqual(
+    workRoles.filter((r) => !carries[r]),
+    ["look"],
+  );
 });

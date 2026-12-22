@@ -1027,7 +1027,21 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
         "heart",
         "star",
         "rainbow",
+        // What the roles make, and what each state of a run brings.
+        "note",
+        "swatch",
+        "photo",
+        "brick",
+        "tag",
+        "lock",
+        "bell",
+        "hourglass",
+        "moon",
+        "zzz",
+        "rain",
+        "drop",
       ].map((part) => `studio/art/${part}`),
+      "agents/art/nightcap",
     ];
     for (const part of artwork) {
       const file = await fs.readFile(`src/web/ui/${part}.webp`);

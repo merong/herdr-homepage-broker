@@ -24,7 +24,9 @@ export type Mood =
   | "curious"
   | "focus"
   | "surprise"
-  | "cheer";
+  | "cheer"
+  | "sleep"
+  | "sad";
 
 // 120-unit stage, floor at (60,107). All artwork is centred on its own box.
 // 'grip' locates the holding paw relative to the centre of the tool.
@@ -176,6 +178,8 @@ function Face({
   const happy = mood === "cheer" || mood === "happy";
   const wide = mood === "surprise";
   const focus = mood === "focus";
+  const asleep = mood === "sleep";
+  const sad = mood === "sad";
   const glasses = id === "developer";
   const eye = (x: number) => {
     if (happy)
@@ -188,12 +192,31 @@ function Face({
           strokeLinecap="round"
         />
       );
+    if (asleep)
+      return (
+        <path
+          d={`M${x - 5} 1 q5 6 10 0`}
+          fill="none"
+          stroke="#281b1b"
+          strokeWidth={3.2}
+          strokeLinecap="round"
+        />
+      );
     const big = wide || (mood === "curious" && x > 0);
     const width = big ? 12 : glasses ? 8.2 : 10;
-    const height = big ? 17 : focus ? 9 : glasses ? 12 : 14.6;
+    const height = big ? 17 : focus ? 9 : sad ? 11 : glasses ? 12 : 14.6;
+    const inner = x > 0 ? -1 : 1;
     return (
       <g transform={focus ? `rotate(${x > 0 ? -11 : 11} ${x} 0)` : undefined}>
-        {part("eye", x, focus ? 1 : 0, width, height)}
+        {part("eye", x, focus || sad ? 1 : 0, width, height)}
+        {sad && (
+          <path
+            d={`M${x - inner * 5} -7 L${x + inner * 4} -11`}
+            stroke="#281b1b"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+          />
+        )}
       </g>
     );
   };
@@ -202,13 +225,13 @@ function Face({
       <g
         className="hud-turn"
         style={{
-          transform: `translate(${turn * 12}px, ${focus ? 2 : 0}px) rotate(${angle}deg) scaleX(${1 - Math.abs(turn) * 0.17})`,
+          transform: `translate(${turn * 12}px, ${asleep ? 4 : focus || sad ? 2 : 0}px) rotate(${angle}deg) scaleX(${1 - Math.abs(turn) * 0.17})`,
         }}
       >
         <g className="hud-nod">
           <g className="agent-gaze">
             <g transform={portrait ? "scale(1.13)" : undefined}>
-              <g className={happy ? undefined : "hud-eyes"}>
+              <g className={happy || asleep ? undefined : "hud-eyes"}>
                 {eye(-span)}
                 {eye(span)}
               </g>
@@ -225,6 +248,16 @@ function Face({
                     <path
                       d="M-6 -2 Q0 0 6 -2 C6 8 -6 8 -6 -2Z"
                       fill="#361825"
+                    />
+                  ) : asleep ? (
+                    <ellipse rx={2.4} ry={2.8} fill="#301d22" />
+                  ) : sad ? (
+                    <path
+                      d="M-4.5 3 Q0 -3 4.5 3"
+                      fill="none"
+                      stroke="#301d22"
+                      strokeWidth={2.6}
+                      strokeLinecap="round"
                     />
                   ) : (
                     part(
@@ -334,6 +367,8 @@ type CharacterProps = Pick<
   look?: number;
   lean?: number;
   emote?: Emote;
+  // Worn while a run is paused. The PM's star tip carries it best.
+  nightcap?: boolean;
   crop?: "head";
 };
 export function Character({
@@ -344,6 +379,7 @@ export function Character({
   look = 0,
   lean = 0,
   emote,
+  nightcap,
   crop,
   className,
   ...svg
@@ -402,6 +438,11 @@ export function Character({
                 talk={talk}
                 portrait={portrait}
               />
+              {nightcap && (
+                <g className="agent-hat" style={origin(55, top + 18)}>
+                  {part("nightcap", 62, top + 7, 46, 37)}
+                </g>
+              )}
               {(!portrait || arms === "cheer") && (
                 <Paws id={id} pose={arms} portrait={portrait} />
               )}
