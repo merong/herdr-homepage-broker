@@ -31,16 +31,16 @@
 | 영역 | 선택자 | 값 | 근거 |
 | --- | --- | --- | --- |
 | 페이지 | `body` | 세로 flex, `min-height: 100vh`, 배경 `--bg-window` | `app.css:10-15` |
-| 위 막대 | `.app-toolbar` | `position: sticky; top: 0; z-index: 5`, 줄바꿈 허용, `min-height: var(--toolbar-h)`(52px), 위아래 8px, 줄 사이 6px | `app.css:126-136` |
-| 가운데 | `.app-body` | 가로 flex, 줄바꿈 허용, 남은 높이를 채움 | `app.css:137-143` |
-| 목록 열 | `.app-sidebar` | `flex: 1 0 220px`, 배경 `--bg-sidebar`, 오른쪽 선 0.5px `--separator` | `app.css:144-151` |
-| 본문 열 | `.app-main` | `flex: 999 1 440px`, `min-width: 0`, 세로 flex, 배경 `--bg-content` | `app.css:152-159` |
-| 인스펙터 | `.app-inspector` | `flex: 1 0 300px`, 배경 `--bg-panel`, 왼쪽 선 0.5px `--separator` | `app.css:160-165` |
+| 위 막대 | `.app-toolbar` | `position: sticky; top: 0; z-index: 5`, 줄바꿈 허용, `min-height: var(--toolbar-h)`(52px), 위아래 8px, 줄 사이 6px | `app.css:213-223` |
+| 가운데 | `.app-body` | 가로 flex, 줄바꿈 허용, 남은 높이를 채움 | `app.css:224-230` |
+| 목록 열 | `.app-sidebar` | `flex: 1 0 220px`, 배경 `--bg-sidebar`, 오른쪽 선 0.5px `--separator` | `app.css:231-238` |
+| 본문 열 | `.app-main` | `flex: 999 1 440px`, `min-width: 0`, 세로 flex, 배경 `--bg-content` | `app.css:239-246` |
+| 인스펙터 | `.app-inspector` | `flex: 1 0 300px`, 배경 `--bg-panel`, 왼쪽 선 0.5px `--separator` | `app.css:247-252` |
 
 - 열 너비는 미디어 쿼리가 아니라 flex 기준 폭으로 접힙니다. 기준 폭의 합(220 + 440 + 300)이 들어가지 않으면 `flex-wrap`이 뒤의 열부터 아래로 내립니다. 1100px부터는 고정 폭 세 열입니다(3절).
 - 배경은 세 단계로 나뉩니다: 목록 열(`--bg-sidebar`) < 본문(`--bg-content`) < 인스펙터(`--bg-panel`). 열 사이는 그림자 없이 0.5px 선만 둡니다.
-- 인스펙터는 `body[data-inspector="off"]`(사용자가 끔), `body[data-view="structure"]`, `body.request-wide`(요청 페이지)일 때 숨깁니다(`app.css:166-169,1697-1699`).
-- 건너뛰기 링크 `.skip`은 포커스될 때만 보입니다(`left: 12px; top: 8px; z-index: 20`, `--surface-pop` + `--shadow-pop`, `app.css:101-113`). 대상은 `<main id="content" tabindex="-1">`입니다.
+- 인스펙터는 `body[data-inspector="off"]`(사용자가 끔), `body[data-view="structure"]`, `body.request-wide`(요청 페이지)일 때 숨깁니다(`app.css:253-256,1784-1786`).
+- 건너뛰기 링크 `.skip`은 포커스될 때만 보입니다(`left: 12px; top: 8px; z-index: 20`, `--surface-pop` + `--shadow-pop`, `app.css:188-200`). 대상은 `<main id="content" tabindex="-1">`입니다.
 
 ### 1.2 위 막대
 
@@ -51,21 +51,21 @@
 
 ### 1.3 목록 열
 
-위에서부터 검색칸(`.search-field`, 높이 28px) → 상태 필터 세그먼트(전체·진행·큐·검토, `role="radiogroup"`) → 프로젝트 목록(`.list`) → 바닥의 `revision`(`.sidebar-foot`, `margin-top: auto`)입니다(`dashboard.html:89-145`, `app.css:194-270`). 위쪽 묶음 여백은 `12px 12px 4px`, 간격 8px입니다.
+위에서부터 검색칸(`.search-field`, 높이 28px) → 상태 필터 세그먼트(전체·진행·큐·검토, `role="radiogroup"`) → 프로젝트 목록(`.list`) → 바닥의 `revision`(`.sidebar-foot`, `margin-top: auto`)입니다(`dashboard.html:89-145`, `app.css:281-357`). 위쪽 묶음 여백은 `12px 12px 4px`, 간격 8px입니다.
 
 ### 1.4 본문 열
 
 | 부분 | 값 | 근거 |
 | --- | --- | --- |
-| 머리 `.content-head` | 가로 flex·줄바꿈, 간격 8px, `min-height: var(--panel-header-h)`, 여백 `6px 24px`, 아래 선 0.5px. `flex: none`(본문이 길어도 줄어들지 않음) | `app.css:277-286` |
-| 제목 `.content-title h1` | 13px, 600 | `app.css:294-297` |
-| 메타 `.content-meta` | 11.5px, `--text-3`, tabular-nums | `app.css:298-302` |
-| 본문 `.content-body` | 세로 flex, 간격 `--sp-6`(24px), 여백 `20px 24px 32px` | `app.css:303-308` |
-| 묶음 `.stack` | 세로 flex, 간격 `--sp-3`(12px) | `app.css:309-313` |
-| 빈 상태 `.empty-state` | 가운데 정렬, 간격 6px, 여백 `64px 16px` | `app.css:318-325` |
+| 머리 `.content-head` | 가로 flex·줄바꿈, 간격 8px, `min-height: var(--panel-header-h)`, 여백 `6px 24px`, 아래 선 0.5px. `flex: none`(본문이 길어도 줄어들지 않음) | `app.css:364-373` |
+| 제목 `.content-title h1` | 13px, 600 | `app.css:381-384` |
+| 메타 `.content-meta` | 11.5px, `--text-3`, tabular-nums | `app.css:385-389` |
+| 본문 `.content-body` | 세로 flex, 간격 `--sp-6`(24px), 여백 `20px 24px 32px` | `app.css:390-395` |
+| 묶음 `.stack` | 세로 flex, 간격 `--sp-3`(12px) | `app.css:396-400` |
+| 빈 상태 `.empty-state` | 가운데 정렬, 간격 6px, 여백 `64px 16px` | `app.css:405-412` |
 
 - 본문 안의 구역 사이는 24px, 구역 안의 항목 사이는 12px입니다. 페이지 좌우 여백은 24px입니다.
-- 빈 슬롯(내용 없는 React 컨테이너)은 간격을 차지하지 않게 숨깁니다(`.content-body > div:empty`, `app.css:315-317`).
+- 빈 슬롯(내용 없는 React 컨테이너)은 간격을 차지하지 않게 숨깁니다(`.content-body > div:empty`, `app.css:402-404`).
 - 페이지 수준 오류는 머리 바로 아래의 `#error` 배너(`role="alert"`)에, 화면별 안내는 `#banners`에 둡니다.
 
 ## 2. 화면별 본문 구성
@@ -83,9 +83,9 @@
 
 패턴:
 
-- **행동이 필요한 것은 접지 않고 위쪽에.** 질문 폼·재개 안내·배너는 요약 바로 아래, 접는 구역 밖에 둡니다(`app.js:897-977`). 기록성 정보(단계·활동·에셋)는 기본으로 접혀 있습니다.
+- **행동이 필요한 것은 접지 않고 위쪽에.** 질문 폼·재개 안내·배너는 요약 바로 아래, 접는 구역 밖에 둡니다(`app.js:914-994`). 기록성 정보(단계·활동·에셋)는 기본으로 접혀 있습니다.
 - **요약 → 자세히.** 목록 행 → 인스펙터 요약 → 상세 화면 → 대화상자(큰 터미널, 이미지 확대, 상태 JSON) 순으로 깊어집니다. 대화상자는 네이티브 `<dialog>`입니다([components.md](components.md) 13절).
-- **요청 페이지는 화면 높이에 고정.** `body[data-view="request"]`가 `height: 100dvh; overflow: hidden`이 되고, 스크롤은 대화 기록(위젯 안)이나 문서 입력 영역(`.request-docs`, 최대 폭 760px)만 합니다. 바닥 버튼 줄은 입력 폭이 끝나는 곳에 맞춥니다(`padding-right: max(24px, calc(100% - 784px))`)(`app.css:1565-1696`). 위젯 안의 배치는 [chat.md](chat.md) 3절에 있습니다.
+- **요청 페이지는 화면 높이에 고정.** `body[data-view="request"]`가 `height: 100dvh; overflow: hidden`이 되고, 스크롤은 대화 기록(위젯 안)이나 문서 입력 영역(`.request-docs`, 최대 폭 760px)만 합니다. 바닥 버튼 줄은 입력 폭이 끝나는 곳에 맞춥니다(`padding-right: max(24px, calc(100% - 784px))`)(`app.css:1652-1783`). 위젯 안의 배치는 [chat.md](chat.md) 3절에 있습니다.
 
 ## 3. 반응형 규칙
 
@@ -93,20 +93,20 @@
 
 | 폭 | 바뀌는 것 | 근거 |
 | --- | --- | --- |
-| ≥ 1100px | 고정 세 열: 목록 `--sidebar-w`(280px) / 본문 나머지 / 인스펙터 `--inspector-w`(340px). `body`가 `height: 100vh; overflow: hidden`이 되고 세 열이 각자 스크롤 | `app.css:170-191` |
-| < 1100px | 열이 flex 기준 폭으로 줄바꿈(인스펙터가 먼저 아래로). 페이지 전체가 스크롤. 요청 페이지와 제작 풀 화면에서는 목록 열을 숨김 | `app.css:137-165,1596-1600,2224-2228` |
-| ≤ 880px | 위 막대에서 세션 배지와 구분선을 숨기고 버튼 좌우 여백을 7px로 | `app.css:50-61` |
-| ≤ 720px | 대시보드 화면의 목록 열이 전체 폭의 접는 줄("프로젝트 목록", `aria-expanded`)이 되고 펼친 목록은 `max-height: 42vh`. 본문 여백 `14px 12px 24px`·간격 16px. 통계가 5칸 고정으로 줄고 보조 글 숨김. 노트의 버튼이 글 아래로. 에셋 행 2열. 요청 페이지 여백 16px, 보관 안내 숨김. 제작 풀 화면도 같은 본문 여백 | `app.css:341-392,529-541,1366-1387,1700-1713,2229-2237` |
-| ≤ 520px | 위 막대가 두 줄(빈 공간이 줄바꿈 자리가 됨), 아이콘 버튼 30px | `app.css:62-77` |
-| ≤ 380px | 요청 페이지 제목을 시각적으로 숨기고 탭이 폭을 나눠 가짐 | `app.css:1714-1730` |
-| ≤ 365px | 위 막대 간격 3px, 버튼 아이콘 숨김, 브랜드 14px, 아이콘 버튼 28px | `app.css:78-94` |
+| ≥ 1100px | 고정 세 열: 목록 `--sidebar-w`(280px) / 본문 나머지 / 인스펙터 `--inspector-w`(340px). `body`가 `height: 100vh; overflow: hidden`이 되고 세 열이 각자 스크롤 | `app.css:257-278` |
+| < 1100px | 열이 flex 기준 폭으로 줄바꿈(인스펙터가 먼저 아래로). 페이지 전체가 스크롤. 요청 페이지와 제작 풀 화면에서는 목록 열을 숨김 | `app.css:224-252,1683-1687,2311-2315` |
+| ≤ 880px | 위 막대에서 세션 배지와 구분선을 숨기고 버튼 좌우 여백을 7px로 | `app.css:137-148` |
+| ≤ 720px | 대시보드 화면의 목록 열이 전체 폭의 접는 줄("프로젝트 목록", `aria-expanded`)이 되고 펼친 목록은 `max-height: 42vh`. 본문 여백 `14px 12px 24px`·간격 16px. 통계가 5칸 고정으로 줄고 보조 글 숨김. 노트의 버튼이 글 아래로. 에셋 행 2열. 요청 페이지 여백 16px, 보관 안내 숨김. 제작 풀 화면도 같은 본문 여백 | `app.css:428-479,616-628,1453-1474,1787-1800,2316-2324` |
+| ≤ 520px | 위 막대가 두 줄(빈 공간이 줄바꿈 자리가 됨), 아이콘 버튼 30px | `app.css:149-164` |
+| ≤ 380px | 요청 페이지 제목을 시각적으로 숨기고 탭이 폭을 나눠 가짐 | `app.css:1801-1817` |
+| ≤ 365px | 위 막대 간격 3px, 버튼 아이콘 숨김, 브랜드 14px, 아이콘 버튼 28px | `app.css:165-181` |
 
 컨테이너 쿼리(뷰포트가 아니라 부품의 폭을 봄):
 
 | 컨테이너 | 조건 | 바뀌는 것 | 근거 |
 | --- | --- | --- | --- |
-| 단계 막대의 단계 한 칸 | `@container (max-width: 170px)` | 단계 이름과 상태를 두 줄로 | `app.css:944-960` |
-| 제작 스튜디오 `work` | `(max-width: 440px)` / `(max-width: 340px)` | 좌석을 두 줄 격자로, 글자 축소 | `work.css:574,638` |
+| 단계 막대의 단계 한 칸 | `@container (max-width: 170px)` | 단계 이름과 상태를 두 줄로 | `app.css:1031-1047` |
+| 제작 스튜디오 `work` | `(max-width: 440px)` / `(max-width: 340px)` | 좌석을 두 줄 격자로, 글자 축소 | `work.css:1084,1172` |
 | 채팅 위젯 `w`·`chat`·`ask`·`doc` | 760·1120 / 440~1600 / 460~1240 / 880·1240 | [chat.md](chat.md) 3.2절 | — |
 
 규칙으로 읽으면:
@@ -122,7 +122,7 @@
 
 ### 4.1 구역 순서
 
-머리(sticky) → 히어로(제목 · 단계 줄 · 한 줄 입력 · 업종 칩) → 스튜디오 미리보기 → 브로커 상태 줄 → 팀 → 진행 방식 → 제작 사례 → 지켜보기 → FAQ → 마무리 띠 → 푸터(`src/web/ui/Landing.tsx:920-952`).
+머리(sticky) → 히어로(제목 · 단계 줄 · 한 줄 입력 · 업종 칩) → 스튜디오 미리보기 → 브로커 상태 줄 → 팀 → 진행 방식 → 제작 사례 → 지켜보기 → FAQ → 마무리 띠 → 푸터(`src/web/ui/Landing.tsx:980-1012`).
 
 ### 4.2 구역 공통 틀
 
@@ -143,7 +143,7 @@
 | 본문 폭 `.lp-wrap` | 최대 `--lp-max`(1140px) + 양쪽 거터 `clamp(16px, 4vw, 48px)` | `landing.css:3-4,47-51` |
 | 구역 위아래 여백 `.lp-section` | `clamp(56px, 7vw, 96px)` | `landing.css:1273-1275` |
 | 구역 바탕 교대 `.lp-tint` | `--cloud`(진행 방식·FAQ). 나머지는 `--bg-content` | `landing.css:1276-1278` |
-| 머리와 내용 사이 | `clamp(28px, 4vw, 40px)` | `landing.css:1320,1364,1540,1690,1716,1785` |
+| 머리와 내용 사이 | `clamp(28px, 4vw, 40px)` | `landing.css:1320,1374,1550,1700,1726,1795` |
 | 머리 높이 | `--lp-head` 74px(≤ 559px 62px), `scroll-padding-top: 92px` | `landing.css:5,17-20,318` |
 
 ### 4.3 격자
