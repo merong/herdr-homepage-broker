@@ -1330,6 +1330,16 @@ html {
   border-radius: var(--lp-r-big);
   background: var(--tone-soft);
 }
+.lp-member-art {
+  position: relative;
+}
+.lp-member-made {
+  position: absolute;
+  width: 34%;
+  right: -6%;
+  top: -10%;
+  pointer-events: none;
+}
 .lp-member-role {
   font-size: 13px;
   font-weight: 800;
@@ -2134,11 +2144,68 @@ html {
   .cast[data-active] .hud-squash {
     animation: cast-work 1.1s ease-in-out 2;
   }
+  /* Each member's own job: the gesture belongs to the thing it holds. */
+  .cast[data-active][data-cast="concept"] .agent-grip {
+    animation: cast-chat 1.4s ease-in-out 2;
+  }
+  .cast[data-active][data-cast="broker"] .agent-grip {
+    animation: cast-tick 1.3s ease-in-out 2;
+  }
+  .cast[data-active][data-cast="pm"] .agent-grip {
+    animation: cast-signal 1.3s ease-in-out 2;
+  }
+  .cast[data-active][data-cast="image"] .agent-grip {
+    animation: cast-snap 1.3s ease-in-out 2;
+  }
+  .cast[data-active][data-cast="seo"] .agent-grip {
+    animation: cast-lift 1.3s ease-in-out 2;
+  }
+  .cast[data-active][data-cast="security"] .agent-grip {
+    animation: cast-guard 1.3s ease-in-out 2;
+  }
+  .lp-member-made {
+    animation: lp-made 2.8s ease-in-out both;
+  }
+  /* The hero's four read along while the reader writes below them. */
+  .lp-pipe[data-reading] .cast .agent-gaze {
+    animation: lp-read 1.5s ease-in-out infinite;
+  }
+  .lp-pipe[data-reading] .hud-nod {
+    transform: translateY(4px);
+  }
+  .lp-pipe .hud-nod {
+    transition: transform 0.36s var(--ease-out);
+  }
+  /* 1, 2, 3: the step that has the floor, and its team in order. */
+  .lp-flow-no,
+  .lp-flow-step {
+    transition:
+      transform 0.4s var(--ease-out),
+      border-color 0.4s ease;
+  }
+  .lp-flow-step[data-on] {
+    border-color: var(--tone-line);
+  }
+  .lp-flow-step[data-on] .lp-flow-no {
+    transform: scale(1.18);
+  }
+  .lp-flow-step[data-on] .lp-flow-say {
+    animation: lp-say 0.42s var(--ease-out);
+  }
+  .lp-flow-step[data-on] .lp-flow-window .icon {
+    animation: lp-stamp 0.55s cubic-bezier(0.3, 1.6, 0.6, 1) 0.2s both;
+  }
+  .lp-flow-bots .cast:nth-child(2) :is(.hud-squash, .agent-grip) {
+    animation-delay: 0.55s;
+  }
+  .lp-flow-bots .cast:nth-child(3) :is(.hud-squash, .agent-grip) {
+    animation-delay: 1.1s;
+  }
+  .lp-flow-bots .cast:nth-child(4) :is(.hud-squash, .agent-grip) {
+    animation-delay: 1.65s;
+  }
   .lp-cheer .hud-squash {
     animation: cast-cheer 2.8s ease-in-out var(--cast-delay, 0s) infinite;
-  }
-  .lp-member:hover .hud-squash {
-    animation: cast-hop 0.85s var(--ease-out);
   }
   .cast[data-off],
   .cast[data-off] * {
@@ -2306,19 +2373,96 @@ html {
     transform: rotate(5deg) translateY(-1.5px);
   }
 }
-@keyframes cast-hop {
+@keyframes cast-chat {
+  20%,
+  60% {
+    transform: translate(-2px, -7px) rotate(-9deg) scale(1.08);
+  }
+  40% {
+    transform: translate(0, -2px) rotate(5deg);
+  }
+}
+@keyframes cast-tick {
+  16%,
+  44%,
+  72% {
+    transform: translate(-3px, 3px) rotate(-11deg);
+  }
+  30%,
+  58% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+@keyframes cast-signal {
+  18%,
+  54% {
+    transform: translate(2px, -9px) rotate(-24deg);
+  }
+  36%,
+  72% {
+    transform: translate(5px, -5px) rotate(13deg);
+  }
+}
+@keyframes cast-snap {
+  22%,
+  62% {
+    transform: translate(-9px, -13px) rotate(-8deg);
+  }
+  40% {
+    transform: translate(-9px, -13px) rotate(-8deg) scale(1.13);
+  }
+  46% {
+    transform: translate(-9px, -12px) rotate(-8deg) scale(0.97);
+  }
+}
+@keyframes cast-guard {
+  26%,
+  66% {
+    transform: translate(-7px, -6px) rotate(-8deg) scale(1.14);
+  }
+  46% {
+    transform: translate(-3px, -5px) rotate(6deg) scale(1.08);
+  }
+}
+@keyframes lp-made {
+  0%,
+  22% {
+    transform: translate(-60%, 90%) scale(0.2);
+    opacity: 0;
+  }
+  38% {
+    transform: translateY(-8%) scale(1.1) rotate(7deg);
+    opacity: 1;
+  }
+  48%,
+  84% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-30%) scale(0.86);
+    opacity: 0;
+  }
+}
+@keyframes lp-read {
   0%,
   100% {
-    transform: translateY(0) scale(1, 1);
+    transform: translate(-2.5px, 1.5px);
   }
-  30% {
-    transform: translateY(-9px) scale(0.97, 1.03);
+  78% {
+    transform: translate(2.5px, 1.5px);
   }
-  55% {
-    transform: translateY(0) scale(1.04, 0.96);
+}
+@keyframes lp-say {
+  from {
+    transform: scale(0.86);
+    opacity: 0.3;
   }
-  70% {
-    transform: translateY(0) scale(1, 1);
+}
+@keyframes lp-stamp {
+  from {
+    transform: scale(0.1) rotate(-50deg);
+    opacity: 0;
   }
 }
 @keyframes cast-cheer {
