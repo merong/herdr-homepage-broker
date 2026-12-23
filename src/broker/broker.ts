@@ -42,6 +42,7 @@ import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
 import { agyArgs, agyPrompt, agyRun, agyTools } from "../agents/agy.js";
+import { connectImages } from "../media/nanobanana.js";
 import {
   PoolManager,
   TRUST,
@@ -956,6 +957,9 @@ export class Broker {
         : undefined;
     // The project .claude the native PM will read is prepared before Herdr too.
     if (plugin) await projectExtensions(p.directory);
+    // So is the project's agy MCP entry: the paid image API when a key is
+    // registered, else none (agy's own image tool).
+    const images = agy ? await connectImages(this.config, p) : null;
     await this.herdr.doctor();
     await prepareRuntime(
       this.config,
@@ -1065,7 +1069,7 @@ export class Broker {
     for (const a of requiredAgents(r)) {
       if (a.herdr.started) continue;
       const prompt = agy
-        ? await agyPrompt(this.config, p, r, python)
+        ? await agyPrompt(this.config, p, r, python, images)
         : await rolePrompt(this.config, p, r, a);
       const systemFile = path.join(
         p.directory,
@@ -1106,7 +1110,7 @@ export class Broker {
               "30000",
               "--",
               ...(agy
-                ? agyArgs(this.config, p, r, python)
+                ? agyArgs(this.config, p, r, python, images)
                 : claudeArgs(
                     plugin ? undefined : systemFile,
                     !this.config.mcp,

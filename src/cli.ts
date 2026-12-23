@@ -30,6 +30,12 @@ import { board } from "./ui/board.js";
 import { studioDoctor } from "./agents/studio.js";
 import { extensionStatus, syncExtensions } from "./agents/extensions.js";
 import { engineStatus } from "./agents/engines.js";
+import {
+  imageView,
+  registerImageKey,
+  removeImageKey,
+  serveImages,
+} from "./media/nanobanana.js";
 import { poolLines, withShots } from "./pool/view.js";
 const exec = promisify(execFile);
 // Projects whose work an update stop would interrupt: a held slot, a run in
@@ -70,6 +76,18 @@ export async function main(argv = process.argv.slice(2)) {
     argv.splice(i, 2);
     return v;
   };
+  // Started by agy in a PM pane, whose environment need not name this
+  // broker's config: everything it needs is in its own arguments.
+  if (argv[0] === "images" && argv[1] === "serve") {
+    process.exitCode = await serveImages({
+      stateRoot: opt("--state-root") ?? "",
+      project: opt("--project-dir") ?? "",
+      uvx: opt("--uvx") ?? "",
+      daily: Number(opt("--daily")),
+      monthly: Number(opt("--monthly")),
+    });
+    return;
+  }
   const configPath = opt("--config") ?? process.env.HOMEPAGE_CONFIG;
   const c = await config(configPath);
   const socket = opt("--socket") ?? brokerSocket(c);
@@ -245,7 +263,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (mode === "help" || mode === "--help") {
     console.log(
-      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit [--engine claude|agy] |state|readiness --project ID | sample\nsubmit|variant|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\npool status|summary|ensure|screen --slot ID\nmigrate pool [--dry-run] (--project ID … | --all)\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
+      `herdr-webjobs — homepage session broker\n\nbroker start|ensure|stop|status|recover [--config file]\nproject init --file init.json | submit [--engine claude|agy] |state|readiness --project ID | sample\nsubmit|variant|answer|apply-inputs|feedback|resume|execute|cancel|report --file command.json\nmedia request|status --file command.json\npreview start|stop --file command.json\nreconcile --file command.json\nstatus [--project id] [--socket path]\npool status|summary|ensure|screen --slot ID\nmigrate pool [--dry-run] (--project ID … | --all)\nweb open|status\nboard | doctor | plugin start|stop|board|status|web|web-status\nextensions sync [--best-effort] | status\nimages key|status|remove-key\n\nAll writes require schema_version:1, command_id, type, payload and explicit target IDs.\nSubmit additionally requires project_id, payload.directory and payload.inputs.prd/design {path,sha256}.\nNo shell interpolation, model fallback, automatic auth approval or non-homepage session fallback.`,
     );
     return;
   }
@@ -264,6 +282,28 @@ export async function main(argv = process.argv.slice(2)) {
         "extension_sync_failed",
         failed.map((r) => `${r.name}: ${r.detail}`).join(" "),
       );
+    return;
+  }
+  // 유료 이미지 API(Nano Banana 3)의 키. It is read from the terminal without
+  // echo or from stdin, never from an argument (shell history, `ps`).
+  if (mode === "images") {
+    if (argv.length > 2)
+      fail(
+        "usage",
+        "키를 명령 뒤에 적지 마세요. images key 만 실행한 뒤 입력합니다.",
+      );
+    if (argv[1] === "status") output(await imageView(c));
+    else if (argv[1] === "key")
+      output(
+        await registerImageKey(
+          c,
+          process.stdin.isTTY
+            ? await secret("Gemini API 키 (화면에 보이지 않습니다): ")
+            : await stdin(),
+        ),
+      );
+    else if (argv[1] === "remove-key") output(await removeImageKey(c));
+    else fail("usage", "images status|key|remove-key");
     return;
   }
   if (mode === "doctor") {
@@ -346,6 +386,7 @@ export async function main(argv = process.argv.slice(2)) {
       studio: await studioDoctor(),
       extensions: await extensionStatus(),
       engines: await engineStatus(c),
+      images: await imageView(c),
       state_dir: stateDir(c),
       execution_enabled: c.allowExecution,
     });
@@ -528,6 +569,29 @@ export async function main(argv = process.argv.slice(2)) {
   if (value.type !== expected)
     fail("command_mismatch", "Subcommand and JSON type differ");
   output(await request(socket, value));
+}
+// One line from the terminal, not shown while it is typed or pasted.
+async function secret(label: string) {
+  const input = process.stdin;
+  process.stderr.write(label);
+  input.setRawMode(true);
+  input.setEncoding("utf8");
+  let value = "";
+  try {
+    for await (const chunk of input)
+      for (const ch of String(chunk)) {
+        if (ch === "\r" || ch === "\n") return value;
+        if (ch === "\u0003" || ch === "\u0004")
+          fail("cancelled", "취소했습니다. 저장하지 않았습니다.");
+        if (ch === "\u007f" || ch === "\b") value = value.slice(0, -1);
+        else if (ch >= " " && value.length < 1024) value += ch;
+      }
+    return value;
+  } finally {
+    input.setRawMode(false);
+    input.pause();
+    process.stderr.write("\n");
+  }
 }
 async function stdin() {
   let input = "";

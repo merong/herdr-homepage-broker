@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import {
   AGY_DEFAULTS,
   Config,
+  IMAGE_DEFAULTS,
   POOL_MAX,
   agyEffort,
   agyModels,
@@ -111,14 +112,33 @@ export async function config(file?: string): Promise<Config> {
         typeof user.agy !== "object" ||
         Array.isArray(user.agy) ||
         Object.keys(user.agy).some(
-          (key) => !["model", "mode"].includes(key),
+          (key) => !["model", "mode", "images"].includes(key),
         ))) ||
     !agyModels.includes(c.agy!.model) ||
     !agyModes.includes(c.agy!.mode)
   )
     fail(
       "invalid_config",
-      `agy accepts model: ${agyModels.join(" | ")} and mode: ${agyModes.join(" | ")}`,
+      `agy accepts model: ${agyModels.join(" | ")}, mode: ${agyModes.join(" | ")} and images`,
+    );
+  // The image server reads 0 as "no limit", so 0 is refused here.
+  const images = user.agy?.images;
+  const usd = { ...IMAGE_DEFAULTS, ...images };
+  if (
+    images !== undefined &&
+    (!images ||
+      typeof images !== "object" ||
+      Array.isArray(images) ||
+      Object.keys(images).some(
+        (key) => !["dailyUsd", "monthlyUsd"].includes(key),
+      ) ||
+      [usd.dailyUsd, usd.monthlyUsd].some(
+        (v) => typeof v !== "number" || !(v > 0 && v <= 1000),
+      ))
+  )
+    fail(
+      "invalid_config",
+      "agy.images accepts dailyUsd and monthlyUsd, each above 0 and at most 1000",
     );
   if (
     (user.web !== undefined &&

@@ -6,6 +6,7 @@ import { hash } from "../src/storage/store.js";
 import { Herdr } from "../src/herdr/transport.js";
 import { agyProbe, resetEngines } from "../src/agents/engines.js";
 import { agyTools } from "../src/agents/agy.js";
+import { imageTools } from "../src/media/nanobanana.js";
 import { studioCache } from "../src/agents/studio.js";
 // Tool checks are read again on every call; S18 turns the cache back on.
 studioCache.okMs = studioCache.missingMs = 0;
@@ -20,6 +21,9 @@ agyProbe.find = async () => undefined;
 // guide and allow rules do not depend on the developer's machine.
 export const TEST_PYTHON = "/opt/test/bin/python3";
 agyTools.python = async () => TEST_PYTHON;
+// No test looks for a real uvx or sends a key to Google.
+imageTools.find = async () => undefined;
+imageTools.api = "http://127.0.0.1:9";
 export function agyInstalled(
   models = "gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n",
 ) {

@@ -5,6 +5,7 @@ import { readInputs } from "../storage/store.js";
 import { Herdr } from "../herdr/transport.js";
 import { injectedSkills } from "../config.js";
 import { agyLook, agyPathWarning, agyRun, agyTools } from "../agents/agy.js";
+import { imageView } from "../media/nanobanana.js";
 import { engineStatus } from "../agents/engines.js";
 import { studioPlugin, studioTools } from "../agents/studio.js";
 import { extensionStatus } from "../agents/extensions.js";
@@ -72,6 +73,7 @@ export async function executionReadiness(
   const engine = engineOf(r);
   // Missing optional studio tools are reported as warnings and never block execution.
   const warnings: { code: string; detail: string }[] = [];
+  let images = "";
   if (engine === "agy") {
     // An agy run needs agy itself instead of the Claude plugin, the extension
     // skills and Higgsfield, which are not checked for it.
@@ -94,6 +96,12 @@ export async function executionReadiness(
       warnings.push({ code: toolsCode(tools), detail: tools.warning });
     const quoted = agyPathWarning(p, r, await agyTools.python());
     if (quoted) warnings.push({ code: "agy_path_quoted", detail: quoted });
+    // Who starts the run sees that its pictures cost money, and how much.
+    const image = await imageView(config);
+    if (image.state === "ready")
+      images = ` · 이미지는 Nano Banana 3 유료 API(전체 프로젝트 합쳐 하루 $${image.daily_usd}, 한 달 $${image.monthly_usd}까지)`;
+    else if (image.reason)
+      warnings.push({ code: image.code!, detail: image.reason });
   } else if (mode === "claude-native") {
     try {
       await studioPlugin();
@@ -146,7 +154,7 @@ export async function executionReadiness(
           ok: !pluginIssues.length,
           detail: pluginIssues.length
             ? pluginIssues.join(" ")
-            : "homepage 연결과 agy 실행 준비 완료 · PM 세션과 실행 지침 자동 준비",
+            : `homepage 연결과 agy 실행 준비 완료 · PM 세션과 실행 지침 자동 준비${images}`,
         }
       : {
           code: "plugin_ready",

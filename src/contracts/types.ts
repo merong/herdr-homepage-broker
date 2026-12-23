@@ -48,6 +48,9 @@ export const AGY_DEFAULTS: { model: AgyModel; mode: AgyMode } = {
   model: "gemini-4-neon-high",
   mode: "auto",
 };
+// Spending limits of the paid image API (all projects together). They count
+// only once an operator has registered a key (src/media/nanobanana.ts).
+export const IMAGE_DEFAULTS = { dailyUsd: 3, monthlyUsd: 10 };
 export const engineOf = (r: { engine?: Engine }): Engine =>
   r.engine ?? "claude";
 export interface Command {
@@ -257,7 +260,11 @@ export interface Config {
   autoStart?: boolean;
   stallAfterMinutes?: number;
   web?: { enabled: boolean; port: number };
-  agy?: { model: AgyModel; mode: AgyMode };
+  agy?: {
+    model: AgyModel;
+    mode: AgyMode;
+    images?: Partial<typeof IMAGE_DEFAULTS>;
+  };
 }
 export class Fault extends Error {
   constructor(

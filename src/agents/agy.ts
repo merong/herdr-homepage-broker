@@ -4,6 +4,12 @@ import { atomic } from "../storage/store.js";
 import { agySettings } from "../config.js";
 import { brokerCli, shellQuote } from "./native.js";
 import { lookScript, studio, studioPython } from "./studio.js";
+import {
+  CALL_USD,
+  IMAGE_SERVER,
+  ImageRoute,
+  imageKeyFile,
+} from "../media/nanobanana.js";
 
 // agy 방식(agy 터미널 + Gemini Neon)의 PM 시작 인자와 지침.
 //
@@ -61,9 +67,17 @@ export function agyPathWarning(p: Project, r: Run, python: string | null) {
 }
 
 // Session-only settings: the run's folder is trusted and exactly the two
-// commands the PM cannot work without are allowed. Nothing is written to the
-// user's ~/.gemini settings, and --dangerously-skip-permissions is never used.
-export function agySessionSettings(p: Project, r: Run, python: string | null) {
+// commands the PM cannot work without are allowed, plus the two image tools
+// when the paid image server is connected. The API key file is denied whether
+// or not a key is registered now. Nothing is written to the user's ~/.gemini
+// settings, and --dangerously-skip-permissions is never used.
+export function agySessionSettings(
+  c: Config,
+  p: Project,
+  r: Run,
+  python: string | null,
+  images: ImageRoute | null = null,
+) {
   const { cli, py, look } = agyPaths(p, r, python);
   return {
     trustedWorkspaces: [p.directory],
@@ -73,7 +87,11 @@ export function agySessionSettings(p: Project, r: Run, python: string | null) {
         ...(agyPlain(look) && agyPlain(py) ? [`command(${py} ${look})`] : []),
         // Plain reference documents outside the workspace, read only.
         `read_file(${references()})`,
+        ...(images
+          ? IMAGE_SERVER.tools.map((t) => `mcp(${IMAGE_SERVER.name}/${t})`)
+          : []),
       ],
+      deny: [`read_file(${imageKeyFile(c)})`],
     },
   };
 }
@@ -96,6 +114,7 @@ export const agyArgs = (
   p: Project,
   r: Run,
   python: string | null,
+  images: ImageRoute | null = null,
 ) => {
   const { model, mode } = agyRun(c, r);
   return [
@@ -104,9 +123,21 @@ export const agyArgs = (
     "--mode",
     mode,
     "--settings",
-    JSON.stringify(agySessionSettings(p, r, python)),
+    JSON.stringify(agySessionSettings(c, p, r, python, images)),
   ];
 };
+
+// Which tool makes the pictures. The names are what agy calls the server's
+// tools; agy's own tool has almost the same name, so both are spelled out.
+const tool = (name: string) => `mcp_${IMAGE_SERVER.name}_${name}`;
+const imageToolGuide = (dir: string, images: ImageRoute | null) =>
+  images
+    ? `Make every picture with ${tool("generate_image")} (a new picture) or ${tool("edit_image")} (a change to an existing one). They call Google's paid image API, ${IMAGE_SERVER.model}: about $0.034 for a 1k picture and $0.05 for a 2k one, inside the operator's limits of $${images.daily_usd} a day and $${images.monthly_usd} a month for all projects together. No other image service or download from the web, and not agy's own generate_image except as described below. So think the prompt through before you call, and do not order variants to choose from.
+Always pass output_path (${dir}/assets/<name from direction.md>, absolute; the file lands there, nothing to copy) and approved_cost_usd: ${CALL_USD} (the operator approved this much per call; never raise it). Leave n at 1 and model_tier alone. resolution "2k" for a picture shown wider than half the screen, "1k" for the rest; never 4k or 8k. Set aspect_ratio from the place on the page. For the same place, person or object again, and for before/after pairs, pass the earlier files as reference_images (absolute paths, up to 14). An existing file is never overwritten: the answer names the file it wrote.
+When a call fails: budget_exceeded, or the tools are missing or unreachable twice in a row, means the rest of the pictures are made with agy's own generate_image tool (it saves outside this project and reports the path; copy the file into ${dir}/assets/). A call that timed out may have been billed, so look in ${dir}/assets/ before you repeat it, and repeat it once at most. Never look for the API key or change .agents/mcp_config.json.
+Then`
+    : `Use the built-in generate_image tool; no other image service, MCP server or download from the web.
+The tool saves each result outside this project and reports its path. Copy that file into ${dir}/assets/ under the name from direction.md. Then`;
 
 // Written to the run folder before agy starts; the first prompt only says
 // "read this file", so the long text never enters argv.
@@ -115,6 +146,7 @@ export async function agyPrompt(
   p: Project,
   r: Run,
   python: string | null,
+  images: ImageRoute | null = null,
 ) {
   const dir = runDirectory(p, r);
   const guide = path.join(dir, "homepage-orchestration.md");
@@ -202,8 +234,9 @@ Run outside the sandbox (BypassSandbox: true), with this exact python3 path and 
 Start the preview in the first-screen task as soon as the first screen renders, and keep it serving the final source until the run ends. Only the broker starts it (preview-start); do not leave a server of your own running.
 
 ## Images
-Use the built-in generate_image tool; no other image service, MCP server or download from the web. Image count follows the inputs, not a budget: if the PRD or design lists image scenes, generate every listed scene; if it states a count or a limit, follow it. Without a list or count, the direction.md image list sets the count. Add one beyond the list only when the page needs it, with the reason in direction.md and notes.md; generate fewer only when a generation fails. Safety ceiling: at most 30 generations in a run, retries included; if the plan already exceeds 30, ask one execution_choice question at direction before generating, otherwise before the 31st. No video unless the inputs ask for one. No text or logos inside images unless the inputs ask.
-The tool saves each result outside this project and reports its path. Copy that file into ${dir}/assets/ under the name from direction.md, then crop, resize or convert it with local tools for the page (the site's own copies live under app/). Open every image you place. Record each one in ${dir}/assets/media-receipts.json (file, purpose, placement, model, status, sha256). Never fabricate a result or record an image you did not generate in this run.
+Image count follows the inputs, not a budget: if the PRD or design lists image scenes, generate every listed scene; if it states a count or a limit, follow it. Without a list or count, the direction.md image list sets the count. Add one beyond the list only when the page needs it, with the reason in direction.md and notes.md; generate fewer only after an "이미지 없이 완성" answer (below). Safety ceiling: at most 30 generations in a run, retries included; if the plan already exceeds 30, ask one execution_choice question at direction before generating, otherwise before the 31st. No video unless the inputs ask for one. No text or logos inside images unless the inputs ask.
+${imageToolGuide(dir, images)} crop, resize or convert it with local tools for the page (the site's own copies live under app/). Open every image you place. Record each one in ${dir}/assets/media-receipts.json (file, purpose, placement, model, status, sha256). Never fabricate a result or record an image you did not generate in this run.
+A photograph the inputs list is never replaced by a diagram, SVG, CSS drawing, icon or text box, and the page is not delivered without it on your own decision. When ${images ? "agy's own tool, too," : "the tool"} answers with a quota or capacity error (429, RESOURCE_EXHAUSTED, 503), do not keep retrying: record the attempt as failed with its reason, finish the work of this task that does not need the missing files, then send one execution_choice question in Korean that names the missing pictures and the reset time the tool gave, with response_schema {"type":"string","enum":["이어서 생성","이미지 없이 완성"]}, and return. On "이어서 생성" generate the missing files and go on. On "이미지 없이 완성" recompose those sections around their copy and the photographs you have, still without a stand-in drawing.
 
 ## Delivery
 Deliver local source + localhost preview + user review. Do not deploy, host, publish or create source archives. Do not install skills, plugins, MCP servers or packages outside app/. Do not repeat answered intake questions.
