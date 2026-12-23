@@ -4,7 +4,7 @@ import { quiescent, unknown } from "../domain/engine.js";
 import { readInputs } from "../storage/store.js";
 import { Herdr } from "../herdr/transport.js";
 import { injectedSkills } from "../config.js";
-import { agyLook, agyPathWarning, agyRun, agyTools } from "../agents/agy.js";
+import { agyPathWarning, agyRun, agyTools } from "../agents/agy.js";
 import { imageView } from "../media/nanobanana.js";
 import { engineStatus } from "../agents/engines.js";
 import { studioPlugin, studioTools } from "../agents/studio.js";
@@ -75,8 +75,8 @@ export async function executionReadiness(
   const warnings: { code: string; detail: string }[] = [];
   let images = "";
   if (engine === "agy") {
-    // An agy run needs agy itself instead of the Claude plugin, the extension
-    // skills and Higgsfield, which are not checked for it.
+    // An agy run needs agy itself. The extension skills and Higgsfield are not
+    // checked for it; the studio files are (its PM reads them by path).
     const agy = (await engineStatus(config, false, agyRun(config, r).model))
       .agy;
     if (!agy.available)
@@ -85,10 +85,10 @@ export async function executionReadiness(
         detail: agy.reason ?? "agy 를 지금 쓸 수 없습니다.",
       });
     try {
-      if (!(await fs.stat(agyLook())).isFile()) throw new Error("not a file");
+      await studioPlugin();
     } catch {
       pluginIssues.push(
-        "화면 캡처 스크립트(look.py)가 없습니다. 플러그인을 다시 설치하세요.",
+        "제작 스킬이나 화면 캡처 스크립트(look.py) 파일이 없습니다. 플러그인을 다시 설치하세요.",
       );
     }
     const tools = await studioTools();

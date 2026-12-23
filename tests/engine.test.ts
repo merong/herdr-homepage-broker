@@ -407,7 +407,7 @@ test("V04 an agy run starts agy with its model, mode and session settings and no
     assert.deepEqual(settings.permissions.allow, [
       `command(${cli})`,
       `command(${TEST_PYTHON} ${look})`,
-      `read_file(${path.join(studio.dir, "skills/homepage-studio/references")})`,
+      `read_file(${path.join(studio.dir, "skills")})`,
     ]);
     for (const rule of settings.permissions.allow)
       assert.doesNotMatch(rule, /\*|^command\((python3|sh|bash|node)\)$/);
@@ -442,6 +442,26 @@ test("V04 an agy run starts agy with its model, mode and session settings and no
       guide,
       /Higgsfield|higgsfield|homepage-studio:|Load skill|media-request|claude-native/,
     );
+    // The same design standard as the claude engine, opened by path at the
+    // stage that uses it. Every file the guide names is there to be read.
+    const stage = (name: string) =>
+      guide.split("\n").find((l) => l.startsWith(`- ${name}: ${studio.dir}`))!;
+    const std = (skill: string) =>
+      path.join(studio.dir, "skills", skill, "SKILL.md");
+    assert.ok(stage("direction").includes(std("homepage-studio")));
+    assert.ok(stage("direction").includes(std("design-taste")));
+    assert.ok(stage("first-screen").includes(std("high-end-visual-design")));
+    assert.ok(stage("first-screen").includes(std("frontend-design")));
+    assert.match(stage("first-screen"), /references\/images\.md/);
+    const named = new Set(
+      (guide.match(/\/[^\s,()]+\.md/g) ?? []).filter((f) =>
+        f.startsWith(path.join(studio.dir, "skills") + path.sep),
+      ),
+    );
+    assert.equal(named.size, 8);
+    for (const f of named) assert.ok((await fs.stat(f)).isFile(), f);
+    assert.match(guide, /pre-flight check of design-taste section 14/);
+    assert.match(guide, /판독: /);
     // A missing photograph is asked about, never drawn.
     assert.match(guide, /never replaced by a diagram/);
     assert.match(guide, /RESOURCE_EXHAUSTED/);
@@ -681,6 +701,38 @@ test("V05 agy settings follow the configured model and mode, and a path that nee
     assert.equal(claude.blockers.length, 0);
     assert.ok(claude.warnings.some((w) => w.code === "extensions_missing"));
   } finally {
+    undo();
+    await s.close();
+  }
+});
+
+test("V15 an agy run needs the studio's skill files: without them readiness says so and nothing reaches Herdr", async () => {
+  const s = await start(true);
+  const undo = agyInstalled();
+  const dir = studio.dir;
+  try {
+    await s.b.handle(s.agy("G"));
+    studio.dir = path.join(s.f.root, "missing-plugin");
+    const ready = await s.b.executionStatus("G");
+    assert.equal(ready.ready, false);
+    const check = ready.checks.find((c: any) => c.code === "engine_ready")!;
+    assert.equal(check.ok, false);
+    assert.match(check.detail, /제작 스킬이나 화면 캡처 스크립트/);
+    assert.equal(check.detail.includes(s.f.root), false);
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    let r = current(s.b.store.state.projects.G);
+    assert.deepEqual([r.status, r.reason], ["paused", "studio_plugin_missing"]);
+    assert.equal(s.h.calls.length, 0, "no workspace or agent is dispatched");
+    // Back in place, the same run starts. Still no plugin argument.
+    studio.dir = dir;
+    await s.b.handle(cmd("resume", s.b.store.state.projects.G));
+    for (let i = 0; i < 3; i++) await s.b.tick();
+    r = current(s.b.store.state.projects.G);
+    assert.equal(r.status, "running");
+    const argv = s.h.calls.find((c) => c[0] === "agent" && c[1] === "start")!;
+    assert.equal(argv.includes("--plugin-dir"), false);
+  } finally {
+    studio.dir = dir;
     undo();
     await s.close();
   }

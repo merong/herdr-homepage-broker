@@ -945,16 +945,18 @@ export class Broker {
   }
   async setup(p: Project, r: Run) {
     if (!this.config.allowExecution) return;
-    // An agy run starts the agy CLI: no Claude plugin, no project .claude and
+    // An agy run starts the agy CLI: no --plugin-dir, no project .claude and
     // no Higgsfield connection. It is refused here when agy cannot run.
     const agy = engineOf(r) === "agy";
     if (agy)
       await requireEngine(this.config, "agy", agyRun(this.config, r).model);
     // Checked before any Herdr dispatch; native PMs never launch without it.
-    const plugin =
-      !agy && r.orchestration?.mode === "claude-native"
+    // An agy PM gets no plugin, but reads the same skill files by path.
+    const files =
+      r.orchestration?.mode === "claude-native"
         ? await studioPlugin()
         : undefined;
+    const plugin = agy ? undefined : files;
     // The project .claude the native PM will read is prepared before Herdr too.
     if (plugin) await projectExtensions(p.directory);
     // So is the project's agy MCP entry: the paid image API when a key is
