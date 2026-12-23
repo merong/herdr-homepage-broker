@@ -1453,6 +1453,7 @@ export class Broker {
         if (t.attempt === 0 || t.status === "retrying") t.attempt++;
         t.assignment_id = randomUUID();
         delete t.active_roles;
+        delete t.activity;
         t.status = "running";
         a.task_id = t.task_id;
         a.status = "working";

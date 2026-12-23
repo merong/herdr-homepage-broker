@@ -1,6 +1,6 @@
 // The same checkpoint drives the stage bar, terminal and cast. A role is a
 // visualisation of assigned work, never a new session or a dispatch request.
-import type { Role, WorkRole } from "../contracts/types.js";
+import type { Activity, Role, WorkRole } from "../contracts/types.js";
 
 interface WorkTask {
   task_id: string;
@@ -8,6 +8,7 @@ interface WorkTask {
   role: Role;
   status: string;
   active_roles?: WorkRole[];
+  activity?: Activity[];
   media_active?: boolean;
   result: string | null;
   updated_at: string | null;
@@ -26,6 +27,7 @@ export interface WorkProject {
     task_id: string;
     agent_id: string;
     kind?: string;
+    question?: string;
   }[];
   agents: {
     agent_id: string;
@@ -82,6 +84,14 @@ export interface WorkFrame {
   // Task ID behind `stage`: what the page in the middle is being made of.
   step: string;
   report?: { at: string; text: string };
+  // What the active roles said they are doing, and the PM's own sentence for
+  // a report without that.
+  activity: Activity[];
+  said?: string;
+  // Notes written in this stretch belong to this frame: after `from`, up to
+  // `to` (open while the run is live).
+  from: string;
+  to?: string;
 }
 
 export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
@@ -95,6 +105,8 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
   const attention = new Set<WorkRole>();
   const silent = new Set<WorkRole>();
   const titles = new Set<string>();
+  const activity: Activity[] = [];
+  let said: string | undefined;
   const questions = p.input_requests.filter((q) => q.status !== "answered");
   const processing = ["running", "retrying"].includes(p.status);
   const paused = p.resume_required || p.status === "paused";
@@ -136,10 +148,17 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
         !["working", "busy"].includes(owner.runtime.status)
       )
         continue;
-      for (const role of rolesFor(native, t, t.active_roles)) {
+      const working = rolesFor(native, t, t.active_roles);
+      for (const role of working) {
         active.add(role);
         titles.add(stageName(t));
       }
+      activity.push(
+        ...(t.activity ?? []).filter((a) => working.includes(a.role)),
+      );
+      // Roles are cleared with every assignment, so a sentence that came with
+      // roles is about this attempt.
+      if (t.active_roles) said ??= t.result ?? undefined;
     }
   }
   if (!unavailable && resting)
@@ -174,6 +193,9 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
         ? stageName(focus)
         : "",
     report,
+    activity,
+    said,
+    from: report?.at ?? "",
   };
 }
 
@@ -186,6 +208,7 @@ interface HistoryEvent {
   status?: string;
   result?: string;
   active_roles?: WorkRole[];
+  activity?: Activity[];
 }
 
 // Only recorded milestones of this run, in chronological order. Historical
@@ -220,6 +243,10 @@ export function recordedWork(
       stage,
       step: task.task_id,
       report: { at: e.at, text: start ? stage + " 작업 시작" : e.result! },
+      activity: e.activity ?? [],
+      said: start ? undefined : e.result,
+      from: frames.at(-1)?.report!.at ?? "",
+      to: e.at,
     });
   }
   return frames;

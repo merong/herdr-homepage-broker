@@ -18,6 +18,7 @@ import {
 } from "../contracts/types.js";
 import { ajv, required } from "../contracts/validate.js";
 import { agySettings } from "../config.js";
+import { reportedActivity } from "./activity.js";
 import {
   canonical,
   hash,
@@ -305,13 +306,10 @@ export function report(r: Run, payload: any) {
     );
   // The list describes work still in progress at this milestone. Unmarked
   // reports and terminal reports replace it too, so old roles cannot linger.
-  if (
-    kind === "progress" &&
-    r.orchestration?.mode === "claude-native" &&
-    payload.active_roles
-  )
-    t.active_roles = payload.active_roles;
-  else delete t.active_roles;
+  delete t.active_roles;
+  delete t.activity;
+  if (kind === "progress" && r.orchestration?.mode === "claude-native")
+    Object.assign(t, reportedActivity(payload));
   a.seq = payload.sequence;
   t.updated_at = now();
   t.event_ids[event] = signature;

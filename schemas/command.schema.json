@@ -664,6 +664,51 @@
                 "uniqueItems": true,
                 "maxItems": 7
               },
+              "activity": {
+                "type": "array",
+                "maxItems": 7,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "doing"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "pm",
+                        "developer",
+                        "designer",
+                        "image",
+                        "look",
+                        "seo",
+                        "security"
+                      ]
+                    },
+                    "doing": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "thought": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "done": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 999
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999
+                    }
+                  }
+                }
+              },
               "result": {
                 "type": "string",
                 "minLength": 1,

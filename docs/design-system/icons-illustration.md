@@ -100,7 +100,7 @@ React 컴포넌트는 `lucide-react`에서 직접 가져옵니다. 대시보드�
 ### 2.1 구조 (`src/web/ui/agents/Character.tsx`)
 
 - 한 컴포넌트 `Character`가 랜딩·대시보드·채팅·토론 장면에서 함께 쓰입니다(파일 머리 주석 `:5-6`). 그림은 SVG 도형이 아니라 **투명 WebP 조각을 `<image>`로 합성**한 것이고, 눈 감은 모양·입 벌림·감탄 부호 같은 일부만 SVG path다.
-- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:620`).
+- 아트 로드: `import.meta.glob("./art/*.webp", { eager:true, import:"default" })`(`:7-10`). 주석은 "Vite의 library build가 WebP를 인라인한다"고 적고, 실행 중인 브로커의 `/ui/components.js`에는 `data:image/webp` 52개와 `data:image/svg+xml` 6개가 들어 있습니다(2026-12-18 확인). 그래서 그림을 위한 정적 라우트나 추가 요청이 없습니다(`tests/web.test.ts`의 W17이 확인). 서버 CSP는 `img-src 'self' data:`(`src/web/server.ts:622`).
 - 좌표계: `viewBox="0 0 120 120"`, 바닥 기준점 `(60, 107)`(`:29,158,362-364`). 몸 그림은 가로 중심 x=55, 아래 끝 y=100에 맞춥니다(`part(id+"-body", 55, 100 - h/2, w, h)`, `:392`). 모든 `<image>`는 `preserveAspectRatio="none"`(소품 `<image>`만 기본값, `:308-316`).
 - 역할별 리그 `rig[id]`(`:32-137`): `body[w,h]`, `eyes`(눈 높이 y), `span`(눈 사이 반폭), `free[x, y, 든 x]`(빈 손), `tool[x, y, size]`(소품), `grip[dx, dy]`(소품 중심 기준 쥔 손 위치).
 
@@ -142,7 +142,7 @@ props(`:326-338`):
 
 ### 2.2 역할 목록
 
-몸·소품 묘사는 아트 파일을 직접 열어 본 것과 FAQ 문구(`Landing.tsx:839-840`)를 함께 적었습니다. "랜딩 tone"은 `Cast.tsx:20-31`, "채팅 tone"은 `chat/huddle/roles.ts:11-60`, "스튜디오 조명색"은 `work.css:225-251`의 `--light`.
+몸·소품 묘사는 아트 파일을 직접 열어 본 것과 FAQ 문구(`Landing.tsx:839-840`)를 함께 적었습니다. "랜딩 tone"은 `Cast.tsx:20-31`, "채팅 tone"은 `chat/huddle/roles.ts:11-60`, "스튜디오 조명색"은 `work.css:294-325`의 `--light`.
 
 | id | 이름(랜딩 / 채팅 / 대시보드 스튜디오) | 몸 | 소품 | 랜딩 tone | 채팅 tone | 스튜디오 `--light` | 실행되는 에이전트인가 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -152,7 +152,7 @@ props(`:326-338`):
 | `image` | 이미지 서브에이전트 / — / 이미지 | 노란 고양이 | 카메라 | yellow `--lemon` | — | `#f6a94e` | 실제(PM이 부르는 서브에이전트, `Landing.tsx:101,828`) |
 | `seo` | SEO 에이전트 / SEO / SEO | 하늘색 꽃 | 막대 차트 | sky `#4dcaff` | `#86d1fe` | 기본 `#6a9ff5` | 실제(서브에이전트, `Landing.tsx:107,832`) |
 | `security` | 보안 에이전트 / 보안 / 보안 | 파란 곰 | 체크 방패 | cobalt `#5284e4` | `#458edb` | `#4174eb` | 실제(서브에이전트·읽기 전용, `Landing.tsx:113,832`) |
-| `designer` | — / 디자이너 / 디자인 | 분홍 하트 + 남색 베레 | 팔레트 | (랜딩에서 안 씀) | `#f77d9b` | `#f277a6` | native run에서는 PM 한 세션의 역할 표시("PM 한 세션 · 역할별 표시", `WorkStudio.tsx:458`). 레거시 run은 "에이전트별 배정" |
+| `designer` | — / 디자이너 / 디자인 | 분홍 하트 + 남색 베레 | 팔레트 | (랜딩에서 안 씀) | `#f77d9b` | `#f277a6` | native run에서는 PM 한 세션의 역할 표시("PM 한 세션 · 역할별 표시", `WorkStudio.tsx:510`). 레거시 run은 "에이전트별 배정" |
 | `developer` | — / 개발담당 / 개발 | 살구색 둥근 몸 + 안경 | `</>` 키캡 | (랜딩에서 안 씀) | `#f1c050` | `#f5b433` | designer와 같음 |
 | `direction` | 방향 잡기 | 빨간 네 꼭지 별 | 붓 | coral | — | — | PM의 단계를 그린 것(FAQ: "붓·연필·돋보기·로켓을 든 네 캐릭터는 PM 한 명이 차례로 진행하는 작업 단계") |
 | `first-screen` | 첫 화면 | 연노랑 부채꼴(잎 모양) | 연필 | yellow | — | — | PM의 단계 |
@@ -160,7 +160,7 @@ props(`:326-338`):
 | `build-out` | 전체 페이지 | 보라 물방울 | 로켓 | violet | — | — | PM의 단계 |
 
 - 채팅의 여섯 역할(concept·pm·designer·developer·seo·security)은 `src/concept/catalog.ts:154-199`의 `TEAM_LIST`다. 대화에서 답을 쓰는 것은 claude 하나이고 역할은 주제 표시라는 설명은 저장소 `CLAUDE.md`에 있습니다.
-- 대시보드 스튜디오의 역할 이름은 `src/web/work.ts:40-48`의 `roleNames`.
+- 대시보드 스튜디오의 역할 이름은 `src/web/work.ts:42-50`의 `roleNames`.
 
 ### 2.3 쓰이는 곳과 크기
 
@@ -175,7 +175,7 @@ props(`:326-338`):
 | 마무리 띠 | 10종, `mood="happy"` | `min(80px, 10.2cqw)` | `Landing.tsx:871-905` |
 | 대시보드 툴바 마스코트 | `studio/Welcome.tsx`의 `Mascot`(`agents/Character role="concept"`), 팔·그림자 숨김 | `#brand-mascot { width:32px; transform:translateY(-1px) }` | `main.tsx`의 `BrokerUI.mascot(state)`, `app.js`의 `renderMascot()` |
 | 빈 대시보드 | `Welcome`: image · concept · pm | 84 / 112 / 84px | `studio/Welcome.tsx`, `app.css`의 `.welcome` |
-| 대시보드 제작 스튜디오 | `agents/Character` 6~7명 | 자리 폭의 100%(자리는 `.ws-cast`(`min(96%, 790px)`)를 `flex:1 1 0`으로 나눔), 쉬는 자리 `scale(.84)`, 검토 대기 `scale(.95)` | `WorkStudio.tsx:141-143`, `work.css:213-266` |
+| 대시보드 제작 스튜디오 | `agents/Character` 6~7명 | 자리 폭의 100%(자리는 `.ws-cast`(`min(96%, 790px)`)를 `flex:1 1 0`으로 나눔), 쉬는 자리 `scale(.84)`, 검토 대기 `scale(.95)` | `WorkStudio.tsx:155-157`, `work.css:278-340` |
 | 채팅 아바타 | `crop="head"`, 원 안 | 20·24·28·32·40px | `chat/Avatar.tsx:24,48-54`, `chat.css:1141-1155` |
 | 채팅 인사 렌즈 | `crop="head" mood="happy" arms="cheer"` | `--hello: calc(var(--av) * 1.6)`(32px 얼굴이면 51px, `chat.css:1214`) | `chat/Avatar.tsx:60-71`, `chat.css:1216-1230` |
 | 문서 쓰는 중 토론 장면 | 전신, `mood/arms/look/lean/talk/emote` | `--cs: min(calc(var(--h) * var(--cap)), calc(var(--fit) * 1cqw))` | `chat/huddle/Huddle.tsx:177-185`, `chat.css:208,274-283` |
@@ -228,8 +228,8 @@ props(`:326-338`):
 
 ### 2.5 코드에 드러난 사용 규칙
 
-- 장식으로 쓸 때는 `aria-hidden`(기본), 뜻을 전해야 하면 `aria-label` → `role="img"`(`Character.tsx:401-402`). 대시보드 스튜디오는 SVG가 아니라 자리 `div.ws-seat`에 `role="img" aria-label="<역할> · <상태>" title`을 붙입니다(`WorkStudio.tsx:123-139`).
-- 배경·소품 이미지는 전부 `alt=""`(`Landing.tsx:485-494,544,889`, `Studio.tsx:69`, `WorkStudio.tsx:413-416`).
+- 장식으로 쓸 때는 `aria-hidden`(기본), 뜻을 전해야 하면 `aria-label` → `role="img"`(`Character.tsx:401-402`). 대시보드 스튜디오는 SVG가 아니라 자리 `div.ws-seat`에 `role="img" aria-label="<역할> · <상태>" title`을 붙입니다(`WorkStudio.tsx:136-153`).
+- 배경·소품 이미지는 전부 `alt=""`(`Landing.tsx:485-494,544,889`, `Studio.tsx:69`, `WorkStudio.tsx:453-456`).
 - 캐릭터 본체 색은 테마와 무관합니다(아트가 비트맵, `chat.css:9`·`:166` 주석). 테마에 따라 바뀌는 것은 아바타 바탕 `--hud-wash-<role>`(라이트 `chat.css:10-18`, 다크 `:19-26`)와 대시보드 스튜디오 무대색(`work.css:3-41`), 다크에서 장면 이미지 `opacity:.47`(`work.css:177-179`).
 - 움직임은 조상 클래스로 켭니다: 랜딩은 `.cast`(landing.css), 대시보드·채팅은 `.hud-live`/`.hud-still`(`chat.css:38-83`). `.hud-still, .hud-still * { transition:none !important; animation:none !important }`.
 - 로고·마스코트로 쓸 때는 `.hud-arm`과 `.hud-shadow`를 숨깁니다(`landing.css:252-254`, `app.css:47-136`).
@@ -253,7 +253,7 @@ props(`:326-338`):
 
 ## 3. 대시보드 제작 스튜디오의 캐릭터
 
-랜딩의 스튜디오 미리보기(`Studio.tsx`)는 [landing.md](landing.md) 3.6절에 있습니다. 여기는 대시보드의 제작 스튜디오입니다. 어떤 상태인지는 `src/web/work.ts`(`currentWork()`), 그 상태에 무엇을 보일지는 `src/web/scene.ts`(React 없음, `tests/work.test.ts`가 직접 부름), 그림은 `src/web/ui/studio/WorkStudio.tsx`, 움직임은 `work.css`가 맡습니다.
+랜딩의 스튜디오 미리보기(`Studio.tsx`)는 [landing.md](landing.md) 3.6절에 있습니다. 여기는 대시보드의 제작 스튜디오입니다. 어떤 상태인지는 `src/web/work.ts`(`currentWork()`), 그 상태에 무엇을 보일지는 `src/web/scene.ts`, 누가 무엇을 말할지는 `src/web/voice.ts`(모두 React 없음, `tests/work.test.ts`가 직접 부름), 그림은 `src/web/ui/studio/WorkStudio.tsx`, 움직임은 `work.css`가 맡습니다.
 
 ### 3.1 구성
 
@@ -266,7 +266,13 @@ props(`:326-338`):
   </div>
   <div class="ws-scene hud-live">            <!-- 또는 hud-still -->
     <img class="ws-cloud" alt=""><img class="ws-wisp" alt=""><img class="ws-star" alt=""><img class="ws-plane" alt=""><img class="ws-moon" alt="">
-    <div class="ws-line">화면을 구현하고 있어요</div>
+    <p class="ws-said">이미지: 메뉴 사진을 한 장씩 만들고 있어요 / 개발: …</p>   <!-- 보이지 않는 글. 화면 낭독기는 이것만 읽음 -->
+    <div class="ws-voice" aria-hidden="true">
+      <!-- 아무도 말하지 않으면 data-by 없이 headline() 한 줄 -->
+      <div class="ws-line" data-by="image" data-seat="1" data-kind="say|think" data-gone style="--at:19.4%">
+        <b>이미지</b>메뉴 사진을 <span class="ws-untyped">한 장씩 만들고 있어요</span><span class="ws-count num">3/8</span>
+      </div>
+    </div>
     <div class="ws-cast">
       <div class="ws-seat" data-worker="seo" role="img" aria-label="SEO · 대기" title="SEO · 대기" style="--to:…">
         <div class="ws-puppet"><svg class="hud-char" data-role="seo" …/></div>   <!-- 자는 캐릭터면 .ws-zs -->
@@ -277,8 +283,12 @@ props(`:326-338`):
       <div class="ws-page" aria-hidden="true">
         <div class="ws-pane">
           <div class="ws-chrome"><i/><i/><i/></div>
-          <img src="…" alt="">                 <!-- 없으면 <div class="ws-draft" data-step="direction|first-screen|build-out|plan"> -->
-          <div class="ws-scan"></div>          <!-- look이 일할 때만 -->
+          <div class="ws-view" data-turning>        <!-- 넘어가는 동안만 data-turning -->
+            <!-- 보여 줄 그림이 없으면 <div class="ws-draft" data-step="direction|first-screen|build-out|plan"> -->
+            <div class="ws-slide" data-kind="page|image" data-place="was|now|next"><img src="…" alt="" decoding="async"></div>
+            <div class="ws-scan"></div>        <!-- look이 일하고 메인 페이지가 보일 때만 -->
+            <i class="ws-track"></i>           <!-- 몇 번째 슬라이드인지. 두 장 이상이고 쉬는 장면이 아닐 때 -->
+          </div>
         </div>
         <!-- 장면에 따라: .ws-check · .ws-glass · .ws-bell · .ws-rain · .ws-note · .ws-confetti -->
       </div>
@@ -294,9 +304,9 @@ props(`:326-338`):
 ```
 
 - 좌석(`seatsOf()`): 고정 순서 `seo, image, pm | (미니 브라우저) | designer, developer, security`. `look`이 일하면 오른쪽 세 자리 중 일하지 않는 역할의 자리를 대신 차지하고, 빈자리가 없으면 일곱 번째로 붙습니다.
-- 말풍선 `.ws-line`: `headline()` 한 줄. 문장이 바뀔 때만 다시 등장하고, 날아다니는 소품보다 위(`z-index:5`)에 있어 글자가 가려지지 않습니다.
-- 미니 브라우저 `.ws-page`: 이 run의 look.py 데스크톱(전체 화면 아님) 캡처 중 가장 최근 것, 기록 재생이면 그 시점 이전 것. 없거나 실패하면 `.ws-draft`가 단계에 맞는 초안(방향 = 색과 글자, 첫 화면 = 큰 비주얼, 전체 페이지 = 섹션)을 보입니다.
-- 머리 도구 `.ws-tools`: 기록 재생 중이면 `n / 전체` + 일시정지·종료. 그 밖에는 기록이 있으면 "작업 다시 보기", 움직이는 장면이고 동작 줄이기가 아니면 캐릭터 동작 멈춤/재생 토글. 토글 버튼에는 `data-focus="motion-<project_id>"`.
+- 말풍선 `.ws-line`: 한 번에 하나. 할 말이 있으면 말하는 캐릭터 위로 옮겨 다니고, 없으면 가운데 창 위의 `headline()` 한 줄입니다(3.7절). 날아다니는 소품보다 위(`z-index:5`)에 있어 글자가 가려지지 않습니다.
+- 미니 브라우저 `.ws-page`: 이 run의 메인 페이지와 생성 이미지를 슬라이드로 넘깁니다(3.6절). 보여 줄 것이 없으면 `.ws-draft`가 단계에 맞는 초안(방향 = 색과 글자, 첫 화면 = 큰 비주얼, 전체 페이지 = 섹션)을 보입니다.
+- 머리 도구 `.ws-tools`: 기록 재생 중이면 `n / 전체` + 일시정지·종료. 그 밖에는 기록이 있으면 "작업 다시 보기", 움직이는 장면이고 동작 줄이기가 아니면 "동작 멈춤"/"동작 재생" 토글(캐릭터와 슬라이드를 함께 멈춤). 토글 버튼에는 `data-focus="motion-<project_id>"`.
 - 바닥 `.ws-foot`: native run이면 "PM 한 세션 · 역할별 표시", 아니면 "에이전트별 배정", 현재 단계 `<b>`, 최근 보고는 `<details>`.
 
 ### 3.2 상태마다 다른 장면
@@ -338,6 +348,8 @@ props(`:326-338`):
 | `data-worker` | `.ws-seat` | `pm`·`designer`·`developer`·`image`·`look`·`seo`·`security`(`WorkRole`) |
 | `data-active` | `.ws-seat` | 이 역할이 `frame.active`에 있을 때 |
 | `data-attention` | `.ws-seat` | `ask`(답 필요) · `silent`(응답 없음) |
+| `data-speaking` | `.ws-seat` | 지금 말풍선이 이 캐릭터의 것일 때 |
+| `data-by` · `data-kind` · `data-seat` · `data-gone` | `.ws-line` | 말하는 역할 · `say`(하는 일)/`think`(판단) · 자리 번호(440px 이하에서 꼬리 위치) · 다음 줄로 넘어가는 0.38초 |
 | 인라인 변수 | `.ws-seat` | `--hud-blink`·`--hud-blink-at`·`--hud-breath-at`·`--beat`(엇박자), `--i`(자리 번호), `--to`(페이지까지 거리, 자리 폭 단위. `flight()`. 440px 이하 두 줄 배치는 `work.css`가 덮어씀) |
 
 캐릭터 자세는 `poseOf()`가 정합니다(`side`는 왼쪽 세 자리 +1, 오른쪽 −1. 앞에 있는 줄이 우선):
@@ -347,7 +359,7 @@ props(`:326-338`):
 | 순간 `ready`·`step` | `cheer` | `cheer` | `side*8` | 0 | — |
 | 응답 없음 | `sleep` | `rest` | `side*8` | `side*7` | Z |
 | 답 필요 | `curious` | `talk` | 0(사용자 쪽) | 0 | `emote="ques"` |
-| 일하는 중 | `focus` | `work` | `side*28` | `side*5` | pm이면 `talk` |
+| 일하는 중 | `focus`(판단을 말하는 동안 `curious`) | `work` | `side*28` | `side*5` | 입은 자기 줄이 타자되는 동안만 움직임. 말이 없는 장면이면 pm만 `talk` |
 | 일시정지 | `sleep` | `rest` | `side*10` | `side*4` | pm은 `nightcap` + Z |
 | 검토 대기 | `happy` | `cheer` | 0 | 0 | — |
 | 실패 | `sad` | `rest` | `side*16` | `side*3` | — |
@@ -358,12 +370,40 @@ props(`:326-338`):
 - 캐릭터: `agents/Character`를 래퍼 없이 직접 씁니다(`.cast` 클래스가 없어 landing.css의 `cast-*` 애니메이션은 걸리지 않고, `chat.css`의 `.hud-live` 규칙과 `work.css`의 `ws-*` 애니메이션이 걸립니다).
 - 배경: `studio/art`의 `cloud`·`wisp`·`star`·`plane`·`moon`을 `layer()`로. 앞의 넷은 랜딩 히어로와 같은 파일이고 `moon`은 일시정지에서만 보입니다.
 - 소품: 역할별 결과물 6장(`carries`)과 상태 소품(`bell`·`hourglass`·`zzz`·`rain`·`drop`·`note`).
-- 미니 브라우저 안 그림: 실제 스크린샷(`shotUrl`).
+- 미니 브라우저 안 그림: 실제 스크린샷(`shotUrl`)과 생성 이미지(`assetUrl`).
 
 ### 3.5 로고 마스코트와 빈 대시보드 (`studio/Welcome.tsx`, `app.css`)
 
 - `Mascot`의 `data-state`: `off`(연결 끊김, 감은 눈) · `ask`(열린 질문이나 응답 없음이 있음, `?`) · `busy`(진행 중 프로젝트 있음, 웃으며 까딱임) · `calm`(그 밖, 눈만 깜박임). 위에 있는 것이 우선합니다. 상태가 바뀔 때 한 번 뜁니다(`mascot-hop` 0.55s). 뜻은 옆의 상태 글자와 개수가 전하므로 `aria-hidden`입니다.
 - `Welcome`: 프로젝트가 하나도 없을 때 상담 에이전트가 손을 흔들고 이미지·PM이 그쪽을 봅니다. `aria-hidden`.
+
+### 3.6 미리보기 슬라이드 (`src/web/slides.ts`, `studio/Slides.tsx`)
+
+무엇을 어떤 순서로 보일지는 `slides.ts`(React 없음, `tests/work.test.ts`)가 정하고 `Slides.tsx`는 넘기기만 합니다. 데이터는 이미 읽고 있는 `GET /api/projects/<id>/shots`의 `rounds`와 `assets`입니다.
+
+- **목록** (`slidesOf()`): 가장 최근 데스크톱 캡처(전체 화면 아님) 한 장, 그다음 `assets/`의 이미지를 만든 순서대로. `coach-v1.png`와 `coach.png`처럼 확장자와 끝의 `-v숫자`를 뺀 이름이 같으면 나중 것만 남기고, 서버가 주지 않는 16MB 초과 파일은 뺍니다. 기록 재생이면 그 시점까지 만들어진 것만 봅니다.
+- **순서** (`turnTo()`): 메인 페이지 5.2초, 이미지 2.9초씩 돌아갑니다. 처음 보는 슬라이드가 생기면 기다리지 않고 바로 넘깁니다(메인 페이지 먼저). 같은 파일이 다시 찍히면 새 슬라이드로 봅니다.
+- **속도** (`paceOf()`): 작업 중·입력 필요·시작 중·작업 사이·검토 대기에서는 넘기고(`play`), 동작 멈춤이나 화면 밖이면 그 자리에 멈추고(`hold`), 일시정지·응답 없음·큐 대기·실패·정지 장면과 동작 줄이기에서는 메인 페이지(없으면 가장 최근 이미지)에 머뭅니다(`rest`).
+- **불러오기**: 생성 이미지는 한 장이 5~10MB라 보이는 것과 다음 것만 DOM에 둡니다. 다음 이미지를 디코드한 뒤에만 넘기고, 읽지 못한 이미지는 건너뜁니다. 이미지나 검수 역할이 일하는 동안은 목록을 8초마다(평소 20초) 다시 읽습니다.
+- **전환**: 다음 슬라이드가 오른쪽에서 들어와 덮고(`ws-turn-in` 0.78초), 앞 슬라이드는 어두워지며 32% 밀려나고(`ws-turn-out`), 새 그림은 1.16배에서 제 크기로 내려앉습니다(`ws-settle` 1.05초). `data-turning`이 있을 때만 재생하므로 셸이 카드를 다시 끼워도 되풀이되지 않고, 페이지를 열 때 이미 있던 첫 그림은 전환 없이 나타납니다.
+
+### 3.7 캐릭터의 글 (`src/web/voice.ts`, `studio/Voice.tsx`)
+
+글은 PM이 보고했거나 실행 폴더에 적은 것만 씁니다. 화면에서 문장을 지어내지 않고, 없으면 `headline()`이 그대로 남습니다.
+
+| 장면 | 줄 (`linesOf()`) |
+| --- | --- |
+| `work` | 일하는 역할마다: 보고의 `activity`(`doing` → `thought`), 없으면 보고 문장에서 그 역할에 관한 구절(`shareOut()`), 그 뒤에 새로 적힌 기록(`notes.ts`) |
+| `ask` | `headline()` → 질문한 역할이 질문 문장을 말함(터미널 확인 요청은 `headline()`만) |
+| `ready` | `headline()` → (남은 질문이 있으면 그 질문) → 고객 · 대표 장면 · 이미지 수 · 마지막으로 고친 것 · SEO · 보안 |
+| 기록 재생 | 그 보고의 줄 가운데 서로 다른 역할부터 두 줄까지. 보고 하나가 `max(3초, 두 줄의 시간)` 동안 머묾 |
+| 그 밖, 그리고 한 번만 재생하는 순간 | `headline()`만 |
+
+- **시간**: 한 글자 34ms로 타자되고(`TYPE_MS`), 다 나온 뒤 1.5초 + 글자마다 42ms 머물고(`lineMs()`), 0.38초 비었다가 다음 줄입니다. 줄이 하나면 그대로 둡니다. 동작 멈춤이나 화면 밖이면 지금 줄을 다 보인 채 멈추고, 동작 줄이기면 첫 줄이 처음부터 다 보이며 넘어가지 않습니다.
+- **크기**: 아직 치지 않은 글자도 투명하게 자리를 차지해 타자 중에 말풍선 크기가 바뀌지 않습니다. 높이가 정해진 띠(`.ws-voice`) 안에서 위로 자라므로 캐릭터가 밀리지 않습니다. 최대 폭 350px(좁으면 86%).
+- **자리**: `tailAt(자리, 인원)`이 줄에서 캐릭터가 선 위치(%)를 주고, 말풍선은 같은 비율만큼 왼쪽으로 당겨져 길이와 관계없이 줄 안에 남습니다. 440px 이하 두 줄 배치는 `work.css`의 `[data-seat]`가 덮어씁니다.
+- **모양**: `say`는 반경 16px에 뾰족한 꼬리, `think`는 반경 20px에 작은 동그라미 두 개, 글자색 `--text-2`. 역할 이름은 그 캐릭터의 `--light`를 `--text-1`과 섞은 색입니다. 뜻을 색에만 맡기지 않도록 이름을 늘 적습니다.
+- **접근성**: 바뀌는 말풍선은 `aria-hidden`이고, 지금 줄 전체를 `.ws-said`가 한 문단으로 가집니다. 실시간 알림(`aria-live`)은 아닙니다.
 
 ## 4. 그 밖의 그림
 

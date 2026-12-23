@@ -8,6 +8,7 @@ import { agyWord } from "./agy.js";
 import { studioPlugin, treeHash } from "./studio.js";
 import { projectExtensions } from "./extensions.js";
 import { brokerSocket, injectedSkills } from "../config.js";
+import { activityExample } from "./reporting.js";
 export async function rolePrompt(c: Config, p: Project, r: Run, a: Agent) {
   const mode = r.orchestration?.mode ?? "legacy";
   const skills = [];
@@ -127,10 +128,10 @@ export async function assignment(
       t.task_id === "plan"
         ? [
             json(
-              "progress (optional):",
+              "progress (optional; replace or remove every REPLACE_ text):",
               envelope(token, a.seq + 1, {
                 kind: "progress",
-                active_roles: ["pm"],
+                activity: activityExample("pm"),
                 result: "REPLACE_WITH_ONE_LINE_FACT",
               }),
             ),
@@ -141,10 +142,12 @@ export async function assignment(
           ]
         : [
             json(
-              'progress (at each milestone): Replace active_roles with the FULL list still underway now. Use "pm" (planning), "designer" (visual direction), "developer" (implementation), "image" (image jobs), "look" (screen checks), "seo" and "security" (review). Report changes when jobs start and finish. For example ["image","developer"] while building with images in flight, ["seo","security"] during both reviews, [] if waiting. Do not list finished or planned work.',
+              'progress (at each milestone): activity is the FULL list still underway now, one entry per role: "pm" (planning), "designer" (visual direction), "developer" (implementation), "image" (image jobs), "look" (screen checks), "seo" and "security" (review). For example "image" and "developer" while building with images in flight, "seo" and "security" during both reviews, [] if waiting. doing is one short Korean sentence about the work now, thought the decision behind it and why, both for the person who asked for the site; done and total only for countable work. Replace or remove every REPLACE_ text',
               envelope(token, a.seq + 1, {
                 kind: "progress",
-                active_roles: [t.task_id === "direction" ? "designer" : t.role],
+                activity: activityExample(
+                  t.task_id === "direction" ? "designer" : t.role,
+                ),
                 result: "REPLACE_WITH_ONE_LINE_FACT",
               }),
             ),

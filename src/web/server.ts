@@ -15,6 +15,7 @@ import { VERSION } from "../version.js";
 import { readEvents } from "../storage/events.js";
 import { DEFAULT_STALL_MINUTES } from "../domain/stall.js";
 import { listAssets, listShots, resolveImage, runDir } from "./files.js";
+import { listNotes } from "./notes.js";
 import { showcase } from "./showcase.js";
 import {
   PoolView,
@@ -106,6 +107,7 @@ export function webSnapshot(s: Snapshot) {
         status: t.status,
         attempt: t.attempt,
         active_roles: t.status === "running" ? t.active_roles : undefined,
+        activity: t.status === "running" ? t.activity : undefined,
         media_active:
           t.status === "running" && p.active_media_tasks.includes(t.task_id),
         depends_on: t.depends_on,
@@ -1447,7 +1449,7 @@ export class Dashboard {
     json: (code: number, body: unknown) => void,
   ) {
     const m = route.match(
-      /^\/api\/projects\/([a-zA-Z0-9_-]+)\/(terminal|events|shots|assets)(\/[^?]*)?(?:\?(.*))?$/,
+      /^\/api\/projects\/([a-zA-Z0-9_-]+)\/(terminal|events|notes|shots|assets)(\/[^?]*)?(?:\?(.*))?$/,
     );
     if (!m) return false;
     const [, id, kind, rest = "", query = ""] = m;
@@ -1524,6 +1526,14 @@ export class Dashboard {
       });
       return true;
     }
+    if (kind === "notes" && !rest && !query) {
+      json(200, {
+        project_id: id,
+        run_id: r.run_id,
+        notes: await listNotes(r.directory, r.run_id),
+      });
+      return true;
+    }
     if (kind === "shots" && !rest && !query) {
       json(200, {
         project_id: id,
@@ -1539,6 +1549,7 @@ export class Dashboard {
     if (
       rest &&
       [...params.keys()].every((k) => k === "v") &&
+      kind !== "notes" &&
       segments.length === (kind === "shots" ? 3 : 2)
     ) {
       const [run, ...file] = segments;

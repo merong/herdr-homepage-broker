@@ -10,6 +10,15 @@ export const workRoles = [
   "security",
 ] as const;
 export type WorkRole = (typeof workRoles)[number];
+// One role's work at a milestone, written by the PM for the person who asked
+// for the site. Display only, like the roles themselves.
+export interface Activity {
+  role: WorkRole;
+  doing: string; // what is being worked on now
+  thought?: string; // the decision behind it, and why
+  done?: number; // countable work: 3 of 8 images
+  total?: number;
+}
 export type Status =
   | "queued"
   | "starting"
@@ -107,6 +116,7 @@ export interface Task {
   attempt: number;
   assignment_id: string | null;
   active_roles?: WorkRole[];
+  activity?: Activity[];
   result?: string;
   updated_at?: string;
   event_ids: Record<string, string>;

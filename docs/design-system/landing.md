@@ -23,7 +23,7 @@
 | 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Mascot`(`studio/Welcome.tsx`)를 마운트하고 셸이 `BrokerUI.mascot(state)`로 상태를 넘김 | `main.tsx:100-101`, `src/web/public/dashboard.html:26` |
 | 구역 순서 | Header → main#main[Hero → Studio → LiveLine → Team → Flow → Showcase → Watch → Faq → Closing] → Footer | `src/web/ui/Landing.tsx:980-1012` |
 | 랜딩이 bundle.css에서 빌려 쓰는 클래스 | `.icon`·`.icon-sm`·`.icon-xs`, `.num`, `.mono`, `.muted`, `.dot[data-state]`, `.badge`·`.badge-mono`·`.badge[data-tone="ok"]`, `.segments`·`.segment`, `.icon-btn` | `bundle.css:28-57,147,184,206,216,240-260,263,269` / 사용처 `Landing.tsx:259,281,291,606,715,931-932`, `Showcase.tsx:85-112,193` |
-| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:566-567`, `src/web/public/media/` |
+| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:568-569`, `src/web/public/media/` |
 | 구역 앵커 | `#main #studio #ask #team #examples #showcase #flow #watch #faq` 는 대시보드로 넘기지 않음 | `src/web/public/legacy.js:6-16` |
 
 ## 1. 랜딩 전용 변수
@@ -80,12 +80,12 @@
 ## 2. 타이포그래피
 
 - 본문 글꼴: `landing.css`에 `font-family` 선언이 없고 `bundle.css:8-10`의 `body { font-family: var(--font-ui) }`를 상속합니다. `--font-ui`·`--font-display`·`--font-mono` 정의는 `tokens.css:169-175`.
-- `--font-display`(`ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif`)를 쓰는 곳: `.lp-h1, .lp-h2, .lp-h3, .lp-brand, .lp-close-title, .lp-studio-top h2` (`landing.css:106-116`, 공통 `font-weight:800; letter-spacing:-0.04em; line-height:1.23`), `.lp-mock-copy b`(`:1070`). 랜딩 밖에서는 `app.css:40`(툴바 브랜드), `work.css:62`(스튜디오 머리 제목 줄), `work.css:198`(`.ws-line`).
+- `--font-display`(`ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif`)를 쓰는 곳: `.lp-h1, .lp-h2, .lp-h3, .lp-brand, .lp-close-title, .lp-studio-top h2` (`landing.css:106-116`, 공통 `font-weight:800; letter-spacing:-0.04em; line-height:1.23`), `.lp-mock-copy b`(`:1070`). 랜딩 밖에서는 `app.css:40`(툴바 브랜드), `work.css:62`(스튜디오 머리 제목 줄), `work.css:219`(`.ws-line`).
 - `--font-mono`: `.landing code`(`:62-64`), bundle의 `.mono`·`.badge-mono`.
 
 | 역할 | 선택자 | 크기 | 굵기 | 자간 | 행간 | 근거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 히어로 제목 | `.lp-h1` | `clamp(36px, 4.65vw, 64px)`; ≤539px `clamp(34px, 9vw, 42px)` | 800 | `-0.05em`, `word-spacing: 0.06em`, `text-wrap: balance` | 1.23; ≤539px 1.15 | `:138-143`, `:830-833` |
+| 히어로 제목 | `.lp-h1` | `clamp(36px, 4.65vw, 64px)`; ≤539px `clamp(34px, 9vw, 42px)` | 800 | `-0.05em`, `word-spacing: 0.06em`, `text-wrap: balance` | 1.23; ≤539px 1.15 | `:138-143`, `:867-870` |
 | 제목 강조 | `.lp-h1 mark` | — | — | 색 `var(--accent-fill)`, 배경 없음 | — | `:144-147` |
 | 구역 제목 | `.lp-h2` | `clamp(24px, 2.7vw, 34px)`, `text-wrap: balance`, `.lp-head` 안 nowrap(≤559px 해제) | 800 | `-0.04em` | 1.23 | `:214-217,1372-1374,1397-1401` |
 | 스튜디오 제목 | `.lp-studio-top h2` | `clamp(22px, 2.25vw, 28px)`; ≤640px `clamp(16px, 4.8vw, 22px)` | 800 | `-0.04em` | 1.23 | `:933-936,1292-1295` |
@@ -95,16 +95,16 @@
 | 카드 제목(진행) | `.lp-flow-title` | `20px` | 800 | `-0.02em` | 상속 | `:1465-1472` |
 | 카드 제목(사례) | `.lp-case-title h3` | `18px` | 800 | `-0.02em` | 1.35 | `:1740-1745` |
 | 빈 상태 제목 | `.lp-empty-title` | `18px` | 800 | — | 상속 | `:1790-1794` |
-| 브랜드 | `.lp-brand` | `20px`; ≤559px `17px`; ≤370px `15px` | 800 | `-0.045em` | 1.23 | `:316-323,505-508,529-531` |
-| 리드 | `.lp-lead` | `clamp(16px, 1.42vw, 19px)`; 히어로 ≤539px `clamp(14px, 3.7vw, 16px)` | 상속 | `-0.023em` | 1.55 | `:227-232,837-840` |
+| 브랜드 | `.lp-brand` | `20px`; ≤559px `17px`; ≤370px `15px` | 800 | `-0.045em` | 1.23 | `:316-323,532-535,556-558` |
+| 리드 | `.lp-lead` | `clamp(16px, 1.42vw, 19px)`; 히어로 ≤539px `clamp(14px, 3.7vw, 16px)` | 상속 | `-0.023em` | 1.55 | `:227-232,874-877` |
 | 본문 | `.lp-body` | `15px`, `var(--text-2)` | 상속 | — | 1.7 | `:167-178` |
 | 구역 부제 | `.lp-head-sub` | `15px`, `var(--text-2)` | — | — | 상속(1.65) | `:1382-1385` |
 | FAQ 질문 / 답 | `.lp-faq summary` / `.lp-faq details p` | `16px` / `15px` | 700 / 상속 | — | 1.5 / 1.75 | `:1880-1892,1904-1909` |
-| 입력칸 | `.lp-ask textarea` | `clamp(17px, 1.5vw, 20px)`; ≤539px `16px` | 상속 | `-0.02em` | 1.5 | `:612-630,883-885` |
+| 입력칸 | `.lp-ask textarea` | `clamp(17px, 1.5vw, 20px)`; ≤539px `16px` | 상속 | `-0.02em` | 1.5 | `:639-667,920-922` |
 | 버튼 | `.lp-btn` / `-sm` / `-lg` | `15px` / `14px` / `16px` | 700 | — | 1.2 | `:200-254` |
 | 글자 링크 | `.lp-text-link`, `.lp-watch-cta-go` | `14px` | 600 / 700 | — | — | `:298-305,1840-1847` |
-| 내비 | `.lp-nav a` | `14px` | 650 | — | — | `:340-345` |
-| 칩 | `.lp-chip` | `14px`; ≤880px `13px`; ≤539px `clamp(12px, 3.25vw, 14px)` | 600 | ≤740px `-0.03em` | 1.2 | `:694-709,767-772,788-792,903-906` |
+| 내비 | `.lp-nav a` | `14px` | 650 | — | — | `:340-360` |
+| 칩 | `.lp-chip` | `14px`; ≤880px `13px`; ≤539px `clamp(12px, 3.25vw, 14px)` | 600 | ≤740px `-0.03em` | 1.2 | `:731-746,804-809,825-829,940-943` |
 | 말풍선 | `.lp-pipe-bubble` / `.lp-flow-say` | `13px`(≤740px `12px`) / `12px` | 700 | — | — / 1.4 | `:565-566,820-823,1501-1503` |
 | 탭·단계 버튼 | `.lp-tabs button` / `.lp-steps button` | `14px` / `13px`(≤780px `12px`); 탭 ≤640px `12px` | 650 | — | 1.4 | `:947-956,1013-1016,1282-1285,1299-1303` |
 | 컨트롤 줄 | `.lp-controls`, `.lp-time` | `14px`→`13px`(≤780)→`12px`(≤640); 시간 `13px`→`11px`, tabular-nums | — | — | — | `:991-997,1008-1012,1273-1278,1312,1329-1331` |
@@ -112,12 +112,12 @@
 | 역할 라벨 | `.lp-member-role` | `13px`, `var(--tone-ink)` | 800 | — | — | `:1420-1424` |
 | 메타 | `.lp-member-meta`(`.mono`) / `.lp-case-meta` / `.lp-outs li`·`.lp-flow-note` | `12px` / `13.5px` / `13.5px` | — | — | — | `:1431-1435,1746-1750,1610,1615` |
 | 작은 꼬리표 | `.lp-case-tag` / `.lp-case-url` / `.lp-input-hint` | `12px` 700 / `11px` / `12px` | — | — | — | `:1655-1656,1681,665` |
-| 보조 안내 | `.lp-ask-note`, `.lp-example` | `14px`(예시 버튼 600; ≤539px `13px`) | — | — | — | `:647-655,678-683,886-888` |
+| 보조 안내 | `.lp-ask-note`, `.lp-example` | `14px`(예시 버튼 600; ≤539px `13px`) | — | — | — | `:684-692,715-720,923-925` |
 | 뷰어 | `.lp-viewer-title` / `.lp-viewer-foot` | `15px` 600 / `13px` | — | — | — | `:2015-2020,2048` |
 | 푸터 | `.lp-foot` | `13px`, `var(--text-2)` | — | — | — | `:2061-2065` |
 | 가상 브라우저 | `.lp-mock-*` | 전부 `cqw`: 주소 `1.24cqw`, 내비 `1.24cqw`(이름 `1.7cqw`), 카피 `800 2.46cqw/1.18`, CTA `1.2cqw` 650, 카드 `1.25cqw` 650, 배지 `1.32cqw` 700 | — | 카피 `-0.04em` | — | `:1117,1132,1136,1157-1158,1163-1164,1195-1196,1228-1229` |
 
-쓰는 굵기: 600, 650, 700, 800. 쓰는 색 토큰: `--text-1/2/3`, `--accent-text`, `--accent-fill`, `--tone-ink`, `--danger-text`(`.lp-ask-note[role="alert"]`, `:1107-1109`).
+쓰는 굵기: 600, 650, 700, 800. 쓰는 색 토큰: `--text-1/2/3`, `--accent-text`, `--accent-fill`, `--tone-ink`, `--danger-text`(`.lp-ask-note[role="alert"]`, `:1161-1163`).
 
 ## 3. 컴포넌트·패턴
 
@@ -573,9 +573,9 @@
 | 단계 줄 순환 | 같은 `useInView` + `document.hidden` 검사 | `Landing.tsx:437-445` |
 | 스튜디오 | 자체 IntersectionObserver(`threshold:[0, 0.35]`, 35% 이상 보일 때) + `visibilitychange` → `playing`이 false면 `.lp-cinema[data-paused]`, 영상 `pause()`, 단계 타이머 정지 | `Studio.tsx:152-206,253` |
 | 구역 등장 | `useReveal` IntersectionObserver(`rootMargin:"0px 0px -8% 0px"`), 한 번 보이면 `unobserve` | `Landing.tsx:44-64` |
-| 대시보드 제작 스튜디오 | `motion.tsx`의 `useShown(ref)`(IntersectionObserver + `visibilitychange`)와 `useReducedMotion()` → `.ws-scene`에 `hud-live` 또는 `hud-still` | `src/web/ui/motion.tsx:3-45`, `WorkStudio.tsx:306-307,321,412` |
+| 대시보드 제작 스튜디오 | `motion.tsx`의 `useShown(ref)`(IntersectionObserver + `visibilitychange`)와 `useReducedMotion()` → `.ws-scene`에 `hud-live` 또는 `hud-still` | `src/web/ui/motion.tsx:3-45`, `WorkStudio.tsx:323-324,346,452` |
 
-`motion.tsx`는 랜딩에서 쓰지 않습니다. import하는 곳은 `studio/WorkStudio.tsx:42`과 `chat/huddle/Huddle.tsx:19` 두 곳입니다.
+`motion.tsx`는 랜딩에서 쓰지 않습니다. import하는 곳은 `studio/WorkStudio.tsx:46`과 `chat/huddle/Huddle.tsx:19` 두 곳입니다.
 
 ### 5.5 주기
 
@@ -588,7 +588,7 @@
 | 협업 영상 | 20초(탐색 `max=20`, "0:20") | `Studio.tsx:299,311` |
 | placeholder 예시 | 3600ms | `Landing.tsx:306` |
 | 제작 사례 다시 읽기 | 30000ms | `Landing.tsx:950-953` |
-| 대시보드 스튜디오 기록 재생 | 프레임마다 3000ms | `WorkStudio.tsx:333-340` |
+| 대시보드 스튜디오 기록 재생 | 프레임마다 3000ms 이상, 말풍선 두 줄을 다 읽을 만큼 | `WorkStudio.tsx:373-380` |
 
 ## 6. z-index · 그림자 · 반경
 

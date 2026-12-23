@@ -158,7 +158,7 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 | 토큰 | 값 | 쓰는 곳 | 참조 |
 | --- | --- | --- | --- |
 | `--font-ui` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Helvetica Neue", sans-serif` | 모든 UI 글자(`bundle.css:10`) | 5 |
-| `--font-display` | `ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif` | 브랜드 워드마크(`app.css:40`), 스튜디오 제목·말풍선(`work.css:62,198`), 랜딩 제목 | 5 |
+| `--font-display` | `ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif` | 브랜드 워드마크(`app.css:40`), 스튜디오 제목·말풍선(`work.css:62,219`), 랜딩 제목 | 5 |
 | `--font-mono` | `ui-monospace, "SF Mono", Menlo, Consolas, monospace` | ID·경로·터미널·코드 | 9 |
 
 문서 기본값은 `body { font-size: 13px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased }`입니다(`bundle.css:8-18`). `word-break: keep-all`은 한글을 어절 단위로 줄바꿈하게 합니다.
@@ -203,7 +203,7 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 | 10px | 4 | 숫자 배지(`bundle.css:236`), 좁은 화면 통계 라벨 |
 | 9.5px | 2 | 목록 썸네일 상태(`app.css:955`), 에셋 꼬리표(`app.css:1351`) |
 
-굵기는 400(본문)·500(버튼·행 제목)·600(제목·라벨·배지)이 기본이고, 700은 숫자 배지와 스튜디오 제목, 800은 브랜드 워드마크에만 씁니다. `work.css`에는 550·650도 있습니다(`work.css:113,198,310`).
+굵기는 400(본문)·500(버튼·행 제목)·600(제목·라벨·배지)이 기본이고, 700은 숫자 배지와 스튜디오 제목, 800은 브랜드 워드마크에만 씁니다. `work.css`에는 550·650도 있습니다(`work.css:113,219,384`).
 
 ## 4. 간격
 
@@ -268,15 +268,16 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 | `tthumb-shimmer` | 2.4s `--ease-std` 무한 | 진행 중인 터미널 썸네일을 훑는 빛 | `app.css:911,983` |
 | `tthumb-in` | 480ms `--ease-out` | 썸네일 화면 교체 때 페이드 | `app.css:869,991` |
 | `stage-sweep` | 1.6s `--ease-std` 무한 | 진행 중인 단계 막대(값 없는 progress) | `app.css:1058,1067` |
-| `ws-say` | 0.34s `--ease-out` | 스튜디오 말풍선 등장 | `work.css:574,962` |
-| `ws-nod`·`ws-shadow` | 2.5s ease-in-out 무한 | 일하는 캐릭터 끄덕임과 그림자 | `work.css:580,583` |
-| `ws-point`·`ws-brush`·`ws-frame`·`ws-type`·`ws-chart`·`ws-shield`·`ws-inspect`·`ws-wave` | 1.08~2.9s ease-in-out 무한 | 역할별 손동작 | `work.css:585-625` |
-| `ws-scan`·`ws-paint` | 1.65s·3.7s alternate | 미니 브라우저의 검사선·초안 칠하기 | `work.css:627,630` |
+| `ws-say` | 0.34s `--ease-out`(사라질 때는 `opacity` 0.24s) | 스튜디오 말풍선 등장 | `work.css:675,1074` |
+| `ws-nod`·`ws-shadow` | 2.5s ease-in-out 무한 | 일하는 캐릭터 끄덕임과 그림자 | `work.css:682,685` |
+| `ws-point`·`ws-brush`·`ws-frame`·`ws-type`·`ws-chart`·`ws-shield`·`ws-inspect`·`ws-wave` | 1.08~2.9s ease-in-out 무한 | 역할별 손동작 | `work.css:687-737` |
+| `ws-scan`·`ws-paint` | 1.65s·3.7s alternate | 미니 브라우저의 검사선·초안 칠하기 | `work.css:739,742` |
 | `ws-cross`·`ws-toss` | 4.4s 무한, 자리마다 0.55s 늦게 | 만든 것이 페이지로 날아감 | `work.css` |
 | `ws-build` | 3.6s 무한 | 초안 조각이 채워짐 | `work.css` |
 | `ws-call`·`ws-ring` | 3.2s 무한(앞 절반만 움직임) | 답을 기다리는 손짓과 종 | `work.css` |
 | `ws-drift`·`ws-rock`·`ws-turn`·`ws-glance`·`ws-fall`·`ws-sway` | 1.5~7.4s 무한 | Z·달·모래시계·두리번거림·비 | `work.css` |
 | `ws-take`·`ws-enter`·`ws-hop`·`ws-cheer`·`ws-stamp`·`ws-burst`·`ws-post` | 0.33~2.4s, 횟수 제한 | 역할 교대·등장·환호·도장·색종이·쪽지 | `work.css` |
+| `ws-turn-in`·`ws-turn-out` / `ws-settle` | 0.78s / 1.05s, 한 번 | 미리보기 슬라이드 전환 | `work.css` |
 | `hud-doze` | 2.9s·3.8s alternate | 자는 숨·한숨 | `chat.css` |
 | `mascot-hop` / `mascot-bob`·`mascot-tilt` | 0.55s 한 번 / 1.7s·2.8s 무한 | 툴바 마스코트 | `app.css` |
 | `welcome-in` / `welcome-wave` | 0.5s 한 번 / 3.4s 무한 | 빈 대시보드의 인사 | `app.css` |
@@ -328,7 +329,7 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 | `max-width: 380px` | 요청 페이지 제목 숨김, 탭이 폭을 나눠 가짐 | `app.css:1801-1817` |
 | `max-width: 365px` | 위 막대 버튼 아이콘 숨김 | `app.css:165-181` |
 | `@container (max-width: 170px)` | 단계 이름과 상태를 두 줄로 | `app.css:1042-1047` |
-| `@container work (max-width: 440px / 340px)` | 스튜디오 좌석을 2줄 격자로, 글자 축소 | `work.css:1084,1172` |
+| `@container work (max-width: 440px / 340px)` | 스튜디오 좌석을 2줄 격자로, 글자 축소 | `work.css:1213,1319` |
 
 채팅 위젯의 경계값은 [chat.md](chat.md) 3.2절, 랜딩의 경계값은 [landing.md](landing.md) 4.2절에 있습니다.
 
@@ -386,6 +387,6 @@ WCAG 2.x 명도 대비입니다. 반투명 색은 괄호 안의 바탕 위에 �
 | `--ws-low` | `var(--sky)` | `#243b52` | `work.css:5,17` |
 | `--ws-floor` | `var(--cloud)` | `#2c3140` | `work.css:6,18` |
 | `--ws-ink` | `#304971` | `#dae9ff` | `work.css:7,19` |
-| `--light`(좌석별 조명) | 기본 `#6a9ff5`, pm `#f39337`, designer `#f277a6`, developer `#f5b433`, image `#f6a94e`, look `#26bdb5`, security `#4174eb` | (같음) | `work.css:226-251` |
+| `--light`(좌석별 조명) | 기본 `#6a9ff5`, pm `#f39337`, designer `#f277a6`, developer `#f5b433`, image `#f6a94e`, look `#26bdb5`, security `#4174eb` | (같음) | `work.css:290-325` |
 
 토론 장면의 `--hud-*`, 아바타 바탕 `--hud-wash-*`는 [chat.md](chat.md), 랜딩의 `--lp-*`·`[data-tone]`은 [landing.md](landing.md) 1절에 있습니다.

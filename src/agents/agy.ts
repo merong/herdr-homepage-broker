@@ -4,6 +4,7 @@ import { atomic } from "../storage/store.js";
 import { agySettings } from "../config.js";
 import { brokerCli, shellQuote } from "./native.js";
 import { lookScript, studio, studioPython } from "./studio.js";
+import { ACTIVITY_GUIDE } from "./reporting.js";
 import {
   CALL_USD,
   IMAGE_SERVER,
@@ -272,7 +273,8 @@ ${shared}
 PM broker protocol: call the broker only through the run's broker-cli wrapper (it already holds node, the CLI path and its fixed socket; it takes no --socket override), outside the sandbox. Commands below start with its path; type them as written and replace only the <placeholder>: ${cli} report --file <JSON command file>. Call that path directly every time; do not keep it in a shell variable. Each dispatched task supplies pm-assignment.json with this PM's agent_id/token, and its task file has complete report envelopes for that assignment. Only PM uses its agent_id/token, project/run, task, attempt and assignment_id. Fresh command_id/event_id UUIDs for every new report and strictly increasing sequence, above the last one the broker accepted; resend an unchanged file (same command_id and content) only to re-check a report whose result you did not see. Kinds: plan (initial plan task only), progress/result, completed/result, failed/result, question/question_kind/question/response_schema. Question kinds: execution_choice, requirements_change, terminal_action.
 Send plan directly after reading inputs: the three tasks (direction, first-screen, build-out) exactly as the plan task file lists them. Any task may write under app/, assets/ or reports/; roles are display labels. Tasks are dispatched to this same PM one at a time; do only the current assignment. After a plan, completed or question report, return and wait for the next broker task.
 Report milestones with progress: direction set, images generated, first screen visible, each look round result, preview ready. Do not send timer-based reports. The web UI shows only this PM's Herdr runtime and these reports.
-Include payload.active_roles in progress reports so the dashboard can show the work underway: the complete set of current activities, not the ones that just finished. The labels describe your own work; they do not authorize more agents.
+${ACTIVITY_GUIDE}
+Send the complete set of current activities, not the ones that just finished. The labels describe your own work; they do not authorize more agents.
 PM alone starts preview: ${cli} preview start --file <json> with type preview-start and argv (program and arguments, {port} placeholder, bind 127.0.0.1), project/run and agent_id/token. Broker decides overall review_pending: every task completed, preview ready and this session idle.
 `;
 }

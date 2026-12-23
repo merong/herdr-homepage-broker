@@ -156,7 +156,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 | 필드 `.field` | 라벨(12px/600 `--text-2`) 아래 입력. `input`·`textarea`는 여백 `6px 8px`, `0.5px --border-strong`, `--r-md`, 12.5px. `textarea`는 고정폭 12px/1.6, 세로 크기 조절 | `input:read-only`는 `--text-3`. 도움말은 `small`(`--text-3`) | `app.css:1604-1635` |
 | 선택지 `.answer-choice` | 높이 28px 알약형 라벨 안에 네이티브 radio. `--field-bg`, `0.5px --border-strong`, `--r-md` | `:has(input:checked)`면 `--accent` 테두리 + `--accent-tint` 바탕. `:focus-within` 링 | `app.css:677-703` |
 | 확인란 `.answer-check` | 네이티브 checkbox + 글자, `accent-color: var(--accent-fill)` | `:focus-within` 링 | `app.css:694-721` |
-| 구간 `.ws-scrub` | 네이티브 `input[type=range]`, `accent-color: var(--accent-fill)` | — | `work.css:563-569` |
+| 구간 `.ws-scrub` | 네이티브 `input[type=range]`, `accent-color: var(--accent-fill)` | — | `work.css:664-670` |
 | 방식 선택 `.engine-pick` > `.engine-option` | `fieldset` 안에 카드 모양 라벨 둘(`flex: 1 1 160px`, 여백 `8px 10px`, `--field-bg`, `0.5px --border-strong`, `--r-md`) + 네이티브 radio. 이름(600) 아래 힌트(`.engine-option-hint`, 11.5px `--text-3`)와 이유(`.engine-option-reason`, `--attn-text`) | `:has(input:checked)`면 `--accent` 테두리 + 안쪽 1px 선. 쓸 수 없는 방식은 `data-off="true"`(`--surface-2`, 이름 `--text-3`) + `disabled` + 이유 | `app.css:1906-1973` |
 
 방식 선택은 제작 요청 바닥(`#request-engine`), 다시 만들기 창(`#variant-engine`), 제작 시작·작업 재개 창(`#execution-engine`) 세 곳이 같은 조각이고 `actions.js:102-158`이 그립니다. 이유 글은 radio의 `aria-describedby`로 묶습니다.
@@ -437,7 +437,7 @@ pane이 둘 이상일 때 터미널 머리에 나오는 작은 탭. 11px, 고른
 - 머리 `.ws-head`: 제목(`--font-display` 14px/700) + 상태 글자(`.ws-state`, 앞에 7px 점, `role="status"`) + 도구(`.ws-action`).
 - 상태 색: `working`·`review_pending` → `--ok-text`, `replay` → `--accent-text`, `offline`·`stalled`·`waiting_input` → `--attn-text`(`work.css:86-99`).
 - 알약 버튼 `.ws-action`: `--accent-tint` 바탕, `--accent-text`, 12px/650, `--r-pill`, hover `--sel-bg`(`work.css:105-122`). 대시보드에서 알약 모양 버튼은 여기뿐입니다.
-- 꼬리 `.ws-foot`: `<details>`/`<summary>`로 최근 보고를 한 줄로 접어 둡니다(`work.css:515-562`).
+- 꼬리 `.ws-foot`: `<details>`/`<summary>`로 최근 보고를 한 줄로 접어 둡니다(`work.css:616-663`).
 
 ## 18. 같은 요청의 실행 `.runs`
 

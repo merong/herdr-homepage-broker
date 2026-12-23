@@ -1137,18 +1137,29 @@ test("S09 native task files carry complete report envelopes sent through one bro
     for (const value of [step, done, preview]) command(value);
     assert.equal(step.payload.task_id, "direction");
     assert.equal(step.payload.kind, "progress");
-    assert.deepEqual(step.payload.active_roles, ["designer"]);
+    assert.equal(step.payload.active_roles, undefined);
+    assert.equal(step.payload.activity[0].role, "designer");
+    // Left as it is, the example names the role and says nothing for it.
+    assert.match(step.payload.activity[0].doing, /^REPLACE_/);
     assert.ok(step.payload.sequence > plan.payload.sequence);
     assert.equal(done.payload.kind, "completed");
     assert.equal(done.payload.sequence, step.payload.sequence + 1);
     assert.equal(preview.type, "preview-start");
     assert.ok(preview.payload.argv.some((x: string) => x.includes("{port}")));
+    step.payload.activity[0].doing = "첫 화면 구조를 정하고 있어요";
     await send(step, "progress.json");
     assert.deepEqual(
       current(run.b.store.state.projects.A).tasks.find(
         (t) => t.task_id === "direction",
       )?.active_roles,
       ["designer"],
+    );
+    assert.deepEqual(
+      current(run.b.store.state.projects.A).tasks.find(
+        (t) => t.task_id === "direction",
+      )?.activity,
+      // The thought still holds the example's placeholder.
+      [{ role: "designer", doing: "첫 화면 구조를 정하고 있어요" }],
     );
     await send(done, "done.json");
     const r = current(run.b.store.state.projects.A);

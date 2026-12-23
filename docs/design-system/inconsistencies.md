@@ -42,7 +42,7 @@
 
 - `tokens.css:177-244`의 글자 단계 클래스 12개 가운데 마크업(HTML·JS·TSX)에서 쓰는 것은 `.display`·`.title`·`.heading`·`.ui`·`.meta`뿐입니다. `.body`(`:196`)·`.small`(`:207`)·`.caption`(`:218`)·`.micro`(`:224`)·`.code`(`:229`)·`.code-sm`(`:234`)·`.code-badge`(`:240`)는 쓰는 곳이 없습니다.
 - 컴포넌트 CSS는 클래스 대신 `font-size`를 직접 적습니다. 단계에 없는 값: 9.5px(`app.css:955,1351`), 10.5px(`app.css:924,1534`), 11.5px·12.5px(여러 곳, [tokens.md](tokens.md) 3.3절).
-- 단계에 없는 굵기: 550(`work.css:310`), 650(`work.css:113,198`, `landing.css:267,863,1077,1109`), 800(`app.css:40`과 랜딩 제목).
+- 단계에 없는 굵기: 550(`work.css:384`), 650(`work.css:113,219`, `landing.css:267,863,1077,1109`), 800(`app.css:40`과 랜딩 제목).
 
 ### A.4 반경·선·포커스
 
@@ -50,7 +50,7 @@
 | --- | --- |
 | 반경 토큰(`--r-xs` 4 · `--r-sm` 6 · `--r-md` 8 …) 사이의 값 5px을 직접 적음 | `.segment` `bundle.css:277` |
 | 토큰과 같은 값을 숫자로 직접 적음: 4px(= `--r-xs`), 999px(= `--r-pill`) | `.request-tab` `app.css:1723,1741` |
-| 경계선은 0.5px이 기본인데 1px을 쓴 곳 | `app.css:432`(좁은 폭의 목록 열 아래 선), `app.css:1706`(요청 머리의 세로 구분선), `work.css:11,335,516` |
+| 경계선은 0.5px이 기본인데 1px을 쓴 곳 | `app.css:432`(좁은 폭의 목록 열 아래 선), `app.css:1706`(요청 머리의 세로 구분선), `work.css:11,409,617` |
 | 포커스 링 `outline-offset`이 셋: 기본 2px, 입력 틀 1px, 꽉 찬 행 −2px | `bundle.css:26` / `app.css:300,702` / `app.css:319,981,1272` |
 | 다크에서 `--focus-ring`의 본문 바탕 대비가 3.11:1 | [tokens.md](tokens.md) 2.9절 |
 
@@ -63,7 +63,7 @@
 | 480ms | 터미널 썸네일 등장 `app.css:869` |
 | 2.4s | 썸네일 shimmer `app.css:911` |
 | 1.6s | 단계 막대 sweep `app.css:1058` |
-| 0.24s~3.8s 여러 값 | `work.css:571-960`(스튜디오 장면), `landing.css:2039-2214`, `chat.css`([chat.md](chat.md) 5절, [landing.md](landing.md) 5절) |
+| 0.24s~3.8s 여러 값 | `work.css:672-1072`(스튜디오 장면), `landing.css:2039-2214`, `chat.css`([chat.md](chat.md) 5절, [landing.md](landing.md) 5절) |
 
 이징은 `--ease-out`·`--ease-std`를 쓰지만 `cubic-bezier(0.34, 1.56, 0.64, 1)`(튀는 곡선)은 토큰 없이 `chat.css`·`landing.css` 여러 곳에 직접 적혀 있습니다.
 
@@ -98,8 +98,8 @@
 | --- | --- |
 | `app.css:2` 주석 "Tokens only" ↔ `app.css:789-810,835` | ANSI 배경색 8개와 고른 터미널 탭 바탕이 `rgba()` 리터럴. 같은 색의 글자용 토큰(`--term-red` 등)은 있음 |
 | `work.css:4,7,16-19` | 스튜디오 무대색 `--ws-high`·`--ws-ink`·`--ws-low`·`--ws-floor`가 hex |
-| `work.css:226-250` | 역할 조명색 `--light` 7개가 hex(C.4) |
-| `work.css:335,337,350,360,372,377,381,497,498,512,513` | 미니 브라우저와 스캔 줄: `white`, `#f5f8ff`, `#acc0e5`, `#d7e3fb`, `#89a6e2`, 그라디언트 `#c3caff → #bbe1ff → #c0efe7`, `#1bbcbf`, `#00c4c9`, `rgb(69 110 205 / 30%)`. `work.css`의 다크 규칙은 무대색(`:15-41`)과 장면 이미지 투명도(`:177-179`) 둘뿐 |
+| `work.css:290-325` | 역할 조명색 `--light` 7개가 hex(C.4) |
+| `work.css:409,411,451,461,473,478,482,598,599,613,614` | 미니 브라우저와 스캔 줄: `white`, `#f5f8ff`, `#acc0e5`, `#d7e3fb`, `#89a6e2`, 그라디언트 `#c3caff → #bbe1ff → #c0efe7`, `#1bbcbf`, `#00c4c9`, `rgb(69 110 205 / 30%)`. `work.css`의 다크 규칙은 무대색(`:15-41`)과 장면 이미지 투명도(`:177-179`) 둘뿐 |
 
 ### A.9 정의했지만 마크업에서 쓰지 않는 클래스
 
@@ -270,7 +270,7 @@ DS 값은 `src/web/public/tokens.css`, kit 값은 `theme.css`.
 | --- | --- | --- |
 | 캐릭터는 "이미지 파일이 아니라 `Cast.tsx`의 SVG 컴포넌트(`CAST` 객체 하나에 캐릭터 하나)" | 캐릭터 그림은 `agents/Character.tsx`가 `agents/art/*.webp` 40장을 SVG `<image>`로 합성합니다. `Cast.tsx`는 이름·tone 표(`CAST`), 화면 밖 멈춤, 랜딩용 래퍼, `Spark`만 가집니다(105줄) | `Character.tsx:7-10,144-156`, `Cast.tsx:20-31,57-114` |
 | "도형 캐릭터 4종(알약·네모·공·세모)… 하늘색(`sky`) 로봇… 파란(`cobalt`) 로봇… 로봇은 모두 같은 몸통·바이저(`BOT_BODY`·`VISOR`)" | 털 인형 모양 12종(구름·새싹·별·고양이·꽃·곰·하트·둥근 몸·네 꼭지 별·부채꼴·토끼·물방울). `BOT_BODY`·`VISOR`는 `Cast.tsx`에 없습니다. FAQ 문구도 "보라색 구름… 초록색 새싹… 주황색 별… 노란 고양이… 하늘색 꽃… 파란 곰" | `agents/art/*-body.webp`, `Landing.tsx:839-840` |
-| "랜딩은 이미지 파일을 쓰지 않습니다" | 번들에 WebP 52장(`agents/art` 40 + `studio/art` 12)과 SVG 6개를 import하고, 서버가 `/media/meeting.webm`·`/media/meeting.webp`를 정적으로 줍니다. 번들에는 `data:image/webp` 52개가 들어 있고 W17(`tests/web.test.ts:955`)도 레이어 인라인을 확인합니다 | `Studio.tsx:7-11`, `Landing.tsx:21-26`, `server.ts:566-567` |
+| "랜딩은 이미지 파일을 쓰지 않습니다" | 번들에 WebP 52장(`agents/art` 40 + `studio/art` 12)과 SVG 6개를 import하고, 서버가 `/media/meeting.webm`·`/media/meeting.webp`를 정적으로 줍니다. 번들에는 `data:image/webp` 52개가 들어 있고 W17(`tests/web.test.ts:1105`)도 레이어 인라인을 확인합니다 | `Studio.tsx:7-11`, `Landing.tsx:21-26`, `server.ts:568-569` |
 | "페이지 전체가 사용자 테마를 따릅니다" | `landing.html`이 `data-theme="light"`로 고정이고 `<meta name="color-scheme" content="light">`. `theme.js`는 `data-theme`이 이미 있으면 바로 끝납니다(주석: "The landing has a fixed daylight palette"). 랜딩에는 테마 토글도 없습니다 | `landing.html:2,6`, `theme.js:1-5` |
 | 색은 "테마와 무관한 `--term-*` 토큰을 `landing.css`의 `[data-tone]`에서 섞어 쓰고" | `[data-tone]`은 hex 고정값과 `--lemon`·`--accent-text`를 씁니다. `--term-*`는 신호등 점·case-tag·hover 그림자·뷰어 배경막·마무리 밑줄에만 남아 있습니다 | `landing.css:74-101`, `:1009-1015,1576,1645,1875,1928` |
 | 구성 순서 "히어로의 한 줄 입력 → PM 작업 단계 그림과 업종 칩 → 팀 → …→ 초록 마무리 띠" | 히어로(제목 → 단계 줄 → 입력 → 칩) → **스튜디오 미리보기** → 상태 줄 → 팀 → 진행 → 사례 → 지켜보기 → FAQ → 마무리. 마무리 띠 배경은 `linear-gradient(120deg, var(--sky), var(--surface-2))`(초록 아님) | `Landing.tsx:980-1012`, `landing.css:1852` |
@@ -302,11 +302,11 @@ landing.css 안의 주석도 같은 차이를 갖습니다: `/* ---- cast: the c
 | `:75-100` tone | hex 11개 | `--lemon`만 토큰. `--term-red #ff8076`·`--term-cyan #5dd8ff` 등과 가깝지만 다른 값 |
 | `Character.tsx:190,245,250,274-275,416,455-456` | `#281b1b`, `#301d22`, `#361825`, `#f88989`, `#20172c`, `#ffba32`, `#50331e` | 캐릭터 얼굴·그림자·부호 색(테마 무관 의도, `chat.css:9`) |
 
-푸른 그림자 색이 여섯 가지입니다: `rgb(40 75 153)`, `rgb(37 85 234)`, `rgb(57 95 177)`, `rgb(68 108 185)`, `rgb(50 87 165)`, `rgb(35 84 162)`. `work.css:197`의 말풍선은 또 `rgb(51 90 173 / 9%)`.
+푸른 그림자 색이 여섯 가지입니다: `rgb(40 75 153)`, `rgb(37 85 234)`, `rgb(57 95 177)`, `rgb(68 108 185)`, `rgb(50 87 165)`, `rgb(35 84 162)`. `work.css:218`의 말풍선은 또 `rgb(51 90 173 / 9%)`.
 
 ### C.4 같은 역할에 다른 값
 
-- **역할 색이 세 벌**: 랜딩 `[data-tone]`(`landing.css:74-101`), 채팅 `ROLES[].tone`(`chat/huddle/roles.ts:11-60`), 대시보드 스튜디오 `--light`(`work.css:225-251`). 같은 역할의 값이 서로 다릅니다. 예) pm `#ff7970` / `#ff8742` / `#f39337`, seo `#4dcaff` / `#86d1fe` / `#6a9ff5`(기본값), security `#5284e4` / `#458edb` / `#4174eb`, concept `#ae8bff` / `#b39bde` / —.
+- **역할 색이 세 벌**: 랜딩 `[data-tone]`(`landing.css:74-101`), 채팅 `ROLES[].tone`(`chat/huddle/roles.ts:11-60`), 대시보드 스튜디오 `--light`(`work.css:290-325`). 같은 역할의 값이 서로 다릅니다. 예) pm `#ff7970` / `#ff8742` / `#f39337`, seo `#4dcaff` / `#86d1fe` / `#6a9ff5`(기본값), security `#5284e4` / `#458edb` / `#4174eb`, concept `#ae8bff` / `#b39bde` / —.
 - **아바타 바탕 fallback**: `roles.ts`의 `wash`(`WASH`의 fallback)와 `chat.css:10-18`의 변수 값이 concept(`#f1ebf8` vs `#eeeaff`)·pm(`#ffeddf` vs `#ffecdc`)에서 다릅니다. 나머지 넷은 같습니다.
 - **랜딩 tone 겹침**: 단계 캐릭터 4종은 실행 주체와 같은 tone을 씁니다(direction=pm coral, first-screen=image yellow, look=broker sage, build-out=concept violet, `Cast.tsx:20-31`). `blue`는 치과 칩에만 씁니다.
 - **`data-tone` 속성의 두 어휘**: bundle의 `.badge[data-tone="ok|warn|danger"]`(`bundle.css:198-209`)와 랜딩의 `[data-tone="coral|…"]`. 랜딩 안의 `.badge[data-tone="ok"]`(`Showcase.tsx:193`)에도 `.landing [data-tone]`(`landing.css:102-105`)이 걸려 `--tone` 없이 `--tone-soft`·`--tone-line`이 선언됩니다.
@@ -314,8 +314,8 @@ landing.css 안의 주석도 같은 차이를 갖습니다: `/* ---- cast: the c
 - **카드 그림자**: `--lp-shadow`(flow-step·watch-item·case-frame·cinema) / `--shadow-1`(faq details) / 전용 값(ask-box·chip). 근거 [landing.md](landing.md) 6.2절.
 - **카드 테두리 두께**: 1px(ask-box 512, chip 613, cinema 883, member 1329, watch-item 1728) / 0.5px(flow-step 1373, outs 1520, case-frame 1577, faq 1788, viewer 1907) / 1.5px dashed(empty 1692).
 - **카드 제목**: `.lp-h3`(display 글꼴, `clamp(19px, 1.7vw, 22px)` 800) / `.lp-flow-title`(UI 글꼴 20px 800) / `.lp-case-title h3`(18px 800) / `.lp-h4`(17px 700) / `.lp-empty-title`(18px 800). `.lp-h1~h3`만 `--font-display` 묶음에 있고 `.lp-h4`는 빠져 있습니다(`landing.css:106-139`).
-- **말풍선 세 가지**: `.lp-pipe-bubble`(반경 18px, 꼬리 12px, `:468-494`) / `.lp-flow-say`(한 모서리만 `--r-xs`, 꼬리 없음, `:1418-1427`) / `.ws-line`(반경 22px, 꼬리 10px, `work.css:188-212`).
-- **브라우저 신호등 점**: `.lp-mock-dots`(9px, `:1000-1016`)를 주소줄(0.78cqw)·진행 창(5px)·사례 카드에서 다시 쓰는데, 대시보드 스튜디오는 `.ws-chrome`으로 따로 만듭니다(`WorkStudio.tsx:215-219`). 랜딩 점은 `--term-red/yellow/green` 세 색이고 `.ws-chrome i`는 세 개 모두 `#acc0e5` 한 색, 줄 바탕은 `#f5f8ff`다(`work.css:348-361`).
+- **말풍선 세 가지**: `.lp-pipe-bubble`(반경 18px, 꼬리 12px, `:468-494`) / `.lp-flow-say`(한 모서리만 `--r-xs`, 꼬리 없음, `:1418-1427`) / `.ws-line`(반경 22px, 캐릭터가 말하면 16px·생각은 20px, 꼬리 10px, `work.css:206-261`).
+- **브라우저 신호등 점**: `.lp-mock-dots`(9px, `:1037-1053`)를 주소줄(0.78cqw)·진행 창(5px)·사례 카드에서 다시 쓰는데, 대시보드 스튜디오는 `.ws-chrome`으로 따로 만듭니다(`WorkStudio.tsx:221-225`). 랜딩 점은 `--term-red/yellow/green` 세 색이고 `.ws-chrome i`는 세 개 모두 `#acc0e5` 한 색, 줄 바탕은 `#f5f8ff`다(`work.css:449-462`).
 - **버튼 체계**: 랜딩은 `.lp-btn`(`:200-254`), 대시보드는 bundle의 `.btn`(`bundle.css:60~`). 뷰어 안에서는 bundle의 `.icon-btn`·`.segments`를 씁니다. 최소 높이가 39 / 44 / 46 / 52px(모바일 34 / 41px)로 여럿입니다.
 - **토글 묶음의 ARIA**: 스튜디오 탭·단계는 `role="group"` + `aria-pressed`(`Studio.tsx:233-247,316-326`), 뷰어의 화면 크기는 `role="tablist"` + `role="tab" aria-selected`(tabpanel 없음, `Showcase.tsx:85-103`).
 - **브랜드 표기**: 랜딩 `.lp-brand` 20px·`-0.045em`·로고 44px(`landing.css:240-251`) / 대시보드 툴바 16px·`-0.035em`·마스코트 32px(`app.css:36-46`; 글꼴 선언은 `:40`).

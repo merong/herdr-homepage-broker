@@ -23,6 +23,7 @@ import {
   type Moment,
   type Scene,
 } from "../../scene";
+import { paceOf, slidesOf, type Pace } from "../../slides";
 import {
   currentWork,
   recordedWork,
@@ -32,15 +33,20 @@ import {
 } from "../../work";
 import { Character } from "../agents/Character";
 import {
+  assetUrl,
   clock,
   shotUrl,
   statusNames,
   useEvents,
+  useNotes,
   useShots,
   type Shots,
 } from "../data";
+import { lineMs, linesOf, type Line } from "../../voice";
 import { useReducedMotion, useShown } from "../motion";
+import { Slides } from "./Slides";
 import { layer } from "./Studio";
+import { Bubble, useVoice, type Voice } from "./Voice";
 
 const states: Record<string, string> = {
   ...statusNames,
@@ -97,17 +103,24 @@ function Performer({
   seats,
   frame,
   moment,
+  voice,
 }: {
   role: WorkRole;
   index: number;
   seats: WorkRole[];
   frame: WorkFrame;
   moment: Moment | null;
+  voice: Voice;
 }) {
   const active = frame.active.includes(role);
   const asking = frame.attention.includes(role);
   const silent = frame.silent.includes(role);
   const { nightcap, ...pose } = poseOf(role, seats, frame, moment);
+  // The mouth follows the words. The PM's own talk stands in without any.
+  const { line, talking } = voice;
+  const speaking = line.role === role;
+  if (line.role) pose.talk = speaking && talking;
+  if (speaking && line.kind === "think" && active) pose.mood = "curious";
   const label = roleNames[role];
   const status = active
     ? frame.state === "replay"
@@ -124,6 +137,7 @@ function Performer({
       className="ws-seat"
       data-worker={role}
       data-active={active || undefined}
+      data-speaking={speaking || undefined}
       data-attention={silent ? "silent" : asking ? "ask" : undefined}
       style={vars({
         "--hud-blink": 3.3 + index * 0.23 + "s",
@@ -182,32 +196,24 @@ function Draft({ step }: { step: string }) {
   );
 }
 
-// Use the actual viewport capture from this run. A replay must not show
-// a later screenshot than the milestone being replayed.
+// The actual captures and images of this run. A replay must not show anything
+// made after the milestone being replayed.
 function WorkPage({
   frame,
   moment,
   project,
   shots,
+  pace,
+  moving,
 }: {
   frame: WorkFrame;
   moment: Moment | null;
   project: WorkProject;
   shots: Shots | null;
+  pace: Pace;
+  moving: boolean;
 }) {
-  const at = frame.state === "replay" ? frame.report?.at : undefined;
-  const file =
-    shots?.run_id === project.run_id
-      ? shots.rounds
-          .flatMap((r) => r.files)
-          .filter(
-            (f) =>
-              !f.full && f.viewport === "desktop" && (!at || f.mtime <= at),
-          )
-          .at(-1)
-      : undefined;
-  const src = file && shotUrl(project.project_id, file);
-  const [missing, setMissing] = useState("");
+  const replay = frame.state === "replay";
   const scene = sceneOf(frame);
   return (
     <div className="ws-page" aria-hidden="true">
@@ -217,14 +223,25 @@ function WorkPage({
           <i />
           <i />
         </div>
-        {src && missing !== src ? (
-          <img src={src} alt="" onError={() => setMissing(src)} />
-        ) : (
-          <Draft
-            step={scene === "wait" || scene === "open" ? "" : frame.step}
-          />
-        )}
-        {frame.active.includes("look") && <div className="ws-scan" />}
+        <Slides
+          key={project.run_id + replay}
+          slides={
+            shots?.run_id === project.run_id
+              ? slidesOf(shots, replay ? frame.report?.at : undefined)
+              : null
+          }
+          pace={pace}
+          moving={moving}
+          url={(s) =>
+            (s.kind === "page" ? shotUrl : assetUrl)(project.project_id, s)
+          }
+          scan={frame.active.includes("look")}
+          draft={
+            <Draft
+              step={scene === "wait" || scene === "open" ? "" : frame.step}
+            />
+          }
+        />
       </div>
       {frame.state === "review_pending" && (
         <span className="ws-check">
@@ -307,16 +324,24 @@ export function WorkStudio({
   const reduced = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
-  const { data: shots } = useShots(
-    p.project_id,
-    p.revision,
-    p.status === "review_pending" ? 0 : 20000,
-  );
   // Shared with StageBar and Timeline. Live movement needs only the snapshot.
   const { data } = useEvents(p.project_id, p.revision);
   const frames = recordedWork(p, data?.events ?? []);
   const replay = cursor !== null && !!frames[cursor];
   const frame = replay ? frames[cursor] : currentWork(p, unavailable);
+  // Images and captures land without a report of their own: look more often
+  // while a role that makes them is at work.
+  const making = frame.active.some((r) => r === "image" || r === "look");
+  const { data: shots } = useShots(
+    p.project_id,
+    p.revision,
+    p.status === "review_pending" ? 0 : making ? 8000 : 20000,
+  );
+  const { data: written } = useNotes(
+    p.project_id,
+    p.revision,
+    p.status === "review_pending" ? 0 : making ? 8000 : 20000,
+  );
   const scene = sceneOf(frame);
   const news = useMoment(p, unavailable, shown);
   // A replay shows the past; today's news waits outside it.
@@ -325,6 +350,21 @@ export function WorkStudio({
   const seats = seatsOf(frame);
   const moving = shown && !paused && !reduced && scene !== "still";
   const line = headline(p, frame, moment, news?.stage);
+  // What is being cheered or announced is said alone.
+  const lines: Line[] = moment
+    ? [{ role: null, kind: "say", text: line }]
+    : linesOf(
+        p,
+        frame,
+        written?.run_id === p.run_id ? written.notes : [],
+        line,
+      );
+  const voice = useVoice(lines, moving);
+  // A replayed milestone stays until its words are read.
+  const stay = Math.max(
+    3000,
+    lines.reduce((ms, l) => ms + lineMs(l), 0),
+  );
   const native = p.orchestration?.mode === "claude-native";
   const play = (n: number | null) => {
     setCursor(n);
@@ -334,10 +374,10 @@ export function WorkStudio({
     if (cursor === null || !replay || paused || !shown) return;
     const t = setTimeout(
       () => setCursor(cursor + 1 < frames.length ? cursor + 1 : null),
-      3000,
+      stay,
     );
     return () => clearTimeout(t);
-  }, [cursor, frames.length, paused, replay, shown]);
+  }, [cursor, frames.length, paused, replay, shown, stay]);
 
   const toggle = (stop: string, start: string) => (
     <button
@@ -404,7 +444,7 @@ export function WorkStudio({
               )}
               {scene !== "still" &&
                 !reduced &&
-                toggle("캐릭터 동작 멈춤", "캐릭터 동작 재생")}
+                toggle("동작 멈춤", "동작 재생")}
             </>
           )}
         </div>
@@ -415,9 +455,12 @@ export function WorkStudio({
         <img className="ws-star" src={layer("star")} alt="" />
         <img className="ws-plane" src={layer("plane")} alt="" />
         <img className="ws-moon" src={layer("moon")} alt="" />
-        <div className="ws-line" key={line}>
-          {line}
-        </div>
+        <p className="ws-said">
+          {lines
+            .map((l) => (l.role ? roleNames[l.role] + ": " : "") + l.text)
+            .join(" / ")}
+        </p>
+        <Bubble voice={voice} seats={seats} typing={moving} />
         <div className="ws-cast">
           {seats.slice(0, 3).map((role, i) => (
             <Performer
@@ -426,10 +469,18 @@ export function WorkStudio({
               seats={seats}
               frame={frame}
               moment={moment}
+              voice={voice}
               index={i}
             />
           ))}
-          <WorkPage project={p} frame={frame} moment={moment} shots={shots} />
+          <WorkPage
+            project={p}
+            frame={frame}
+            moment={moment}
+            shots={shots}
+            pace={paceOf(scene, reduced, paused || !shown)}
+            moving={moving}
+          />
           {seats.slice(3).map((role, i) => (
             <Performer
               key={role}
@@ -437,6 +488,7 @@ export function WorkStudio({
               seats={seats}
               frame={frame}
               moment={moment}
+              voice={voice}
               index={i + 3}
             />
           ))}
