@@ -20,8 +20,8 @@
 | 범위 | `src/web/public/actions.js:362` | 슬롯 컨테이너 클래스 `cw-kit cwv-slot` (위젯 전체가 kit 범위) |
 | 토큰 | `src/web/ui/chat/ui/theme.css` | `.cw-kit` 안의 색·반경·그림자 변수(라이트/다크) |
 | 유틸리티 | `src/web/ui/chat/ui/kit.css` | Tailwind v4 입력. `@theme inline`으로 토큰 → 유틸리티 이름 연결, 한정 preflight, DS 요소 규칙 `revert-layer` |
-| 손 CSS | `src/web/public/chat.css:1066-1591` | `cwv-` 클래스: 배역 톤 변수, 아바타, 흘러오는 글, keyframes, 좁은 열 규칙, 토론 장면 색 덮어쓰기 |
-| 토론 장면 | `src/web/public/chat.css:1-1064` | `hud-` 클래스: 캐릭터 공통 움직임(1-147), 무대(149-1064) |
+| 손 CSS | `src/web/public/chat.css:1082-1607` | `cwv-` 클래스: 배역 톤 변수, 아바타, 흘러오는 글, keyframes, 좁은 열 규칙, 토론 장면 색 덮어쓰기 |
+| 토론 장면 | `src/web/public/chat.css:1-1080` | `hud-` 클래스: 캐릭터 공통 움직임(1-147), 무대(149-1064) |
 | 화면 | `Widget.tsx`·`Team.tsx`·`Turn.tsx`·`Ask.tsx`·`Card.tsx`·`DocCard.tsx`·`Composer.tsx`·`Avatar.tsx`·`Art.tsx` | 레이아웃·색은 className의 kit 유틸리티로만 |
 | 상태 | `Concept.tsx` | 입력·포커스·핸들러. 그림은 없음(`<Widget …/>` 하나만 반환, `Concept.tsx:249-366`) |
 
@@ -58,12 +58,12 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | --- | --- | --- |
 | `--background` | `bg-background`, `bg-background/92`, `ring-background` | 위젯 루트 바탕 `Widget.tsx:155` / 끌어 놓기 판 `Composer.tsx:553` / 팀 얼굴 사이 띠 `Team.tsx:108` |
 | `--foreground` | `text-foreground`(약 30), `bg-foreground`, `bg-foreground/80·/70`, `text-foreground/80·/75·/70` | 본문·이름 / 카드 진행 조각 `Card.tsx:273` / 문서 단계 막대 `DocCard.tsx:175-176` / 문서 아이콘 줄 `DocCard.tsx:89` / 견본 그림 색 `Ask.tsx:517`·`Ask.tsx:980`·`Card.tsx:123`·`DocCard.tsx:125` |
-| `--card` | `bg-card`(약 23), `ring-card` | 선택 컴포넌트 틀 `Ask.tsx:120` / 문서 카드 `DocCard.tsx:309` / 확대 창 `Widget.tsx:566` / 칩·알약·파일 카드 / `.cwv-av-paper` fill `chat.css:1181` / `--tone-soft`의 섞는 바탕 `chat.css:1113` |
+| `--card` | `bg-card`(약 23), `ring-card` | 선택 컴포넌트 틀 `Ask.tsx:120` / 문서 카드 `DocCard.tsx:309` / 확대 창 `Widget.tsx:566` / 칩·알약·파일 카드 / `.cwv-av-paper` fill `chat.css:1197` / `--tone-soft`의 섞는 바탕 `chat.css:1129` |
 | `--popover`·`--popover-foreground` | `bg-popover text-popover-foreground` | `ui/popover.tsx:33` 한 곳 |
-| `--primary`·`--primary-foreground` | `bg-primary`, `border-primary`, `ring-primary`, `ring-primary/30`, `border-primary/60`, `text-primary-foreground` | 기본 버튼 `ui/button.tsx:12` / "추천" 배지 `ui/badge.tsx:11` / 고른 단일 칩 `Ask.tsx:324` / 체크 원 `Ask.tsx:425` / 고른 미리보기 카드 `Ask.tsx:465` / 고른 표시 `Ask.tsx:469` / 툴팁 바탕 `ui/tooltip.tsx:43` / 고치는 중인 카드 항목 `Card.tsx:198` / 문서 아이콘 "쓰는 중" `DocCard.tsx:80` / 빗금의 밝은 띠 `chat.css:1279` |
+| `--primary`·`--primary-foreground` | `bg-primary`, `border-primary`, `ring-primary`, `ring-primary/30`, `border-primary/60`, `text-primary-foreground` | 기본 버튼 `ui/button.tsx:12` / "추천" 배지 `ui/badge.tsx:11` / 고른 단일 칩 `Ask.tsx:324` / 체크 원 `Ask.tsx:425` / 고른 미리보기 카드 `Ask.tsx:465` / 고른 표시 `Ask.tsx:469` / 툴팁 바탕 `ui/tooltip.tsx:43` / 고치는 중인 카드 항목 `Card.tsx:198` / 문서 아이콘 "쓰는 중" `DocCard.tsx:80` / 빗금의 밝은 띠 `chat.css:1295` |
 | `--secondary`·`--secondary-foreground` | `bg-secondary text-secondary-foreground` | `Button variant="secondary"`만: 중단 버튼 `Composer.tsx:343` |
-| `--muted` | `bg-muted`, `bg-muted/40·/60·/70` | 소프트 배지 `ui/badge.tsx:20` / 진행 막대 바탕 `ui/progress.tsx:14`·`DocCard.tsx:171` / 선택 컴포넌트 아래 줄 `Ask.tsx:172` / 미리보기 그림 바탕 `Ask.tsx:517` / 잠긴 답 `Ask.tsx:1027` / 문서 요약 `DocCard.tsx:137` / 확대 창 본문 `Widget.tsx:597`·`Widget.tsx:608` / 꺼진 입력칸 `Composer.tsx:251` / 화자 모름 원 `chat.css:1153` |
-| `--muted-foreground` | `text-muted-foreground`(약 69), `bg-muted-foreground/40` | 보조 글 전반 / placeholder `kit.css:120` / shimmer 그라디언트 `chat.css:1340-1342` / 점 `chat.css:1157`·`chat.css:1186` / 화자 모름 톤 `chat.css:1106-1107` |
+| `--muted` | `bg-muted`, `bg-muted/40·/60·/70` | 소프트 배지 `ui/badge.tsx:20` / 진행 막대 바탕 `ui/progress.tsx:14`·`DocCard.tsx:171` / 선택 컴포넌트 아래 줄 `Ask.tsx:172` / 미리보기 그림 바탕 `Ask.tsx:517` / 잠긴 답 `Ask.tsx:1027` / 문서 요약 `DocCard.tsx:137` / 확대 창 본문 `Widget.tsx:597`·`Widget.tsx:608` / 꺼진 입력칸 `Composer.tsx:251` / 화자 모름 원 `chat.css:1169` |
+| `--muted-foreground` | `text-muted-foreground`(약 69), `bg-muted-foreground/40` | 보조 글 전반 / placeholder `kit.css:120` / shimmer 그라디언트 `chat.css:1356-1358` / 점 `chat.css:1173`·`chat.css:1202` / 화자 모름 톤 `chat.css:1122-1123` |
 | `--accent` | `bg-accent`(약 23), `bg-accent/70`, `dark:bg-accent` | hover 바탕 전반(버튼 `ui/button.tsx:16-19`, 팀 얼굴 묶음 `Team.tsx:88`, 목록 행 `Ask.tsx:293`, 카드 바 `Card.tsx:442`) / 고른 목록 행 `aria-pressed:bg-accent` `Ask.tsx:293` / 고른 복수 칩 `Ask.tsx:410` / 카드 항목 hover `Card.tsx:196` / 다크의 작은 칩 바탕 `Card.tsx:112`·`156`·`168` |
 | `--destructive` | `bg-destructive` | `Button variant="destructive"`: "새로 시작" `Team.tsx:231` |
 | `--border` | `ring-border`(약 19), `border-border`(약 18), `bg-border`, `text-border`, `divide-border` | 표면 테두리(ring) / 구분선(border-b·border-t) / 가는 선 `Turn.tsx:412`·`Turn.tsx:469` / 빈 진행 조각 `Card.tsx:273` / 세로 막대 글자 `Ask.tsx:135` / 한정 preflight 기본 테두리색 `kit.css:78` |
@@ -75,22 +75,22 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | `--bubble`·`--bubble-foreground` | `bg-bubble text-bubble-foreground` | 사용자 말풍선 `Turn.tsx:302` 한 곳 |
 | `--composer` | `bg-composer` | 입력칸 `Composer.tsx:247` / 추천 답 칩 `Composer.tsx:232` |
 | `--composer-shadow` | `shadow-composer` (`kit.css:58`) | 입력칸 `Composer.tsx:247` 한 곳 |
-| `--lift` | `shadow-lift` (`kit.css:57`) | 문서 카드 `DocCard.tsx:309` / 인사 렌즈 `chat.css:1212` |
+| `--lift` | `shadow-lift` (`kit.css:57`) | 문서 카드 `DocCard.tsx:309` / 인사 렌즈 `chat.css:1228` |
 | `--overlay` | `bg-overlay` | 좁은 배치에서 카드 뒤 가림막 `Widget.tsx:225` 한 곳 |
 | `--success`·`--success-soft` | `bg-success`, `text-success`, `bg-success-soft` | 배지 `ui/badge.tsx:21` / 문서 아이콘 "완료" `DocCard.tsx:81` / 파일 줄 체크 `DocCard.tsx:232` |
 | `--warning`·`--warning-soft` | `text-warning`, `bg-warning`, `bg-warning-soft` | 남은 대화 3번 이하 `Team.tsx:63` / 글자 수 임박 `Composer.tsx:328`·`Ask.tsx:906` / 배지 `ui/badge.tsx:22` / 문서 아이콘 `DocCard.tsx:82` / "이전 내용" `DocCard.tsx:229` |
 | `--danger`·`--danger-soft` | `text-danger`(약 10), `bg-danger`, `border-danger`, `ring-danger/20·/30·/40·/50`, `bg-danger-soft` | 남은 대화 0 `Team.tsx:61` / 보내기 오류 `Turn.tsx:303`·`311`·`315` / 막힘 안내 `Turn.tsx:478` / 글자 수 초과 `Composer.tsx:250` / 파일 오류 `Composer.tsx:269`·`471` / 범위 오류 `Ask.tsx:759`·`917` |
 | `--live` | `bg-live`, `text-live` | "업데이트 중" 점 `Card.tsx:290` / 첨부 진행 막대 `ui/progress.tsx:21` / "쓰는 중" 배지 점 `DocCard.tsx:338` |
-| `--role-<역할>`·`-dark` | (유틸리티 없음) | `chat.css:1081-1108`이 `[data-role]`마다 `--tone`·`--tone-dark`로 옮김 |
-| `--role-disc-mix` | (유틸리티 없음) | `--tone-soft` 계산 `chat.css:1109-1115` |
+| `--role-<역할>`·`-dark` | (유틸리티 없음) | `chat.css:1097-1124`이 `[data-role]`마다 `--tone`·`--tone-dark`로 옮김 |
+| `--role-disc-mix` | (유틸리티 없음) | `--tone-soft` 계산 `chat.css:1125-1131` |
 
 파생 변수(theme.css가 아니라 chat.css가 만드는 것):
 
 | 변수 | 정의 | 쓰는 곳 |
 | --- | --- | --- |
-| `--tone` | `chat.css:1081-1108` | 말하는 얼굴 고리 `ring-[var(--tone)]` `Team.tsx:104` / 합류 고리 `chat.css:1264` / 아바타 원 안쪽 선 `chat.css:1147` / 인사 렌즈 선 `chat.css:1211` |
-| `--tone-dark` | 같은 곳 | 커서 `chat.css:1256` / "방금" 점 `Card.tsx:217` |
-| `--tone-soft` | `chat.css:1109-1115` (`color-mix(in oklab, var(--tone) var(--role-disc-mix), var(--card))`) | "지금 답하는 중" 알약 `Team.tsx:150` / "방금" 알약 `Card.tsx:215` / 카드 항목 깜박임 `chat.css:1548` / `.cwv-av-disc` 바탕 `chat.css:1146`([inconsistencies.md](inconsistencies.md) B.2: 인라인 값에 늘 가려짐) |
+| `--tone` | `chat.css:1097-1124` | 말하는 얼굴 고리 `ring-[var(--tone)]` `Team.tsx:104` / 합류 고리 `chat.css:1280` / 아바타 원 안쪽 선 `chat.css:1163` / 인사 렌즈 선 `chat.css:1227` |
+| `--tone-dark` | 같은 곳 | 커서 `chat.css:1272` / "방금" 점 `Card.tsx:217` |
+| `--tone-soft` | `chat.css:1125-1131` (`color-mix(in oklab, var(--tone) var(--role-disc-mix), var(--card))`) | "지금 답하는 중" 알약 `Team.tsx:150` / "방금" 알약 `Card.tsx:215` / 카드 항목 깜박임 `chat.css:1564` / `.cwv-av-disc` 바탕 `chat.css:1162`([inconsistencies.md](inconsistencies.md) B.2: 인라인 값에 늘 가려짐) |
 
 ### 1.2 아바타 원 바탕 `--hud-wash-*`
 
@@ -107,24 +107,24 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 
 ### 1.3 토론 장면 무대 색 `--hud-*`
 
-기본값 `.hud` `chat.css:151-169`, 다크 `chat.css:170-184`. 문서 카드 안에서는 `.cwv .cwv-hud`가 일부를 덮습니다(`chat.css:1580-1591`). 캐릭터 색은 여기에 없습니다(`chat.css:150` 주석).
+기본값 `.hud` `chat.css:167-185`, 다크 `chat.css:186-200`. 문서 카드 안에서는 `.cwv .cwv-hud`가 일부를 덮습니다(`chat.css:1596-1607`). 캐릭터 색은 여기에 없습니다(`chat.css:166` 주석).
 
 | 변수 | 라이트(.hud) | 다크(.hud) | 위젯 안 라이트(.cwv-hud) | 위젯 안 다크 | 쓰는 곳 |
 | --- | --- | --- | --- | --- | --- |
-| `--hud-bg` | `#eaf3ff` | `#242428` | `#f5f4f1` | `#2b2b2f` | 무대 바탕 `chat.css:200` |
-| `--hud-floor` | `#dceafd` | `#2d2d32` | `#ebe8e2` | `#333338` | 바닥 `chat.css:246` |
-| `--hud-floor-edge` | `rgb(53 96 170 / 10%)` | `rgba(255,255,255,0.06)` | `rgba(80,70,50,0.08)` | `rgba(255,255,255,0.05)` | 바닥 윗선 `chat.css:247` |
-| `--hud-paper` | `#ffffff` | `#f1eee9` | (그대로) | (그대로) | 문서 `chat.css:302`, 도장·조각 테두리 `chat.css:475`·`635` |
-| `--hud-paper-edge` | `rgba(60,40,20,0.14)` | `rgba(0,0,0,0.4)` | (그대로) | (그대로) | 문서 테두리·그림자 `chat.css:303-305` |
-| `--hud-track` | `#edf1f9` | `#e2ddd5` | (그대로) | (그대로) | 줄 자리 `chat.css:336` |
-| `--hud-ink` | `#aebfdf` | `#b5ada1` | (그대로) | (그대로) | 제목·줄 `chat.css:316`·`353` |
-| `--hud-bubble-bg` | `#ffffff` | `#34343a` | (그대로) | `#3a3a40` | 말풍선·꼬리 `chat.css:509`·`566` |
-| `--hud-bubble-fg` | `#192945` | `#f2f2f4` | (그대로) | (그대로) | 말풍선 글 `chat.css:510` |
-| `--hud-bubble-sub` | `#394e6c` | `#c8c8ce` | (그대로) | (그대로) | 말풍선 값 글 `chat.css:537` |
-| `--hud-cast-shadow` | `#1a1a1d` | `#000000` | (그대로) | (그대로) | 발밑 그림자 `chat.css:250`·`295` |
-| `--hud-cast-shadow-o` | `0.14` | `0.32` | (그대로) | (그대로) | 그 투명도 `chat.css:251`·`296` |
-| `--hud-ok` | `#2fae55` | `#30d158` | (그대로) | (그대로) | 도장 `chat.css:474` |
-| `--hud-radius` | `12px` | (그대로) | `12px` | (그대로) | 무대 반경 `chat.css:199` |
+| `--hud-bg` | `#eaf3ff` | `#242428` | `#f5f4f1` | `#2b2b2f` | 무대 바탕 `chat.css:216` |
+| `--hud-floor` | `#dceafd` | `#2d2d32` | `#ebe8e2` | `#333338` | 바닥 `chat.css:262` |
+| `--hud-floor-edge` | `rgb(53 96 170 / 10%)` | `rgba(255,255,255,0.06)` | `rgba(80,70,50,0.08)` | `rgba(255,255,255,0.05)` | 바닥 윗선 `chat.css:263` |
+| `--hud-paper` | `#ffffff` | `#f1eee9` | (그대로) | (그대로) | 문서 `chat.css:318`, 도장·조각 테두리 `chat.css:491`·`635` |
+| `--hud-paper-edge` | `rgba(60,40,20,0.14)` | `rgba(0,0,0,0.4)` | (그대로) | (그대로) | 문서 테두리·그림자 `chat.css:319-321` |
+| `--hud-track` | `#edf1f9` | `#e2ddd5` | (그대로) | (그대로) | 줄 자리 `chat.css:352` |
+| `--hud-ink` | `#aebfdf` | `#b5ada1` | (그대로) | (그대로) | 제목·줄 `chat.css:332`·`353` |
+| `--hud-bubble-bg` | `#ffffff` | `#34343a` | (그대로) | `#3a3a40` | 말풍선·꼬리 `chat.css:525`·`566` |
+| `--hud-bubble-fg` | `#192945` | `#f2f2f4` | (그대로) | (그대로) | 말풍선 글 `chat.css:526` |
+| `--hud-bubble-sub` | `#394e6c` | `#c8c8ce` | (그대로) | (그대로) | 말풍선 값 글 `chat.css:553` |
+| `--hud-cast-shadow` | `#1a1a1d` | `#000000` | (그대로) | (그대로) | 발밑 그림자 `chat.css:266`·`295` |
+| `--hud-cast-shadow-o` | `0.14` | `0.32` | (그대로) | (그대로) | 그 투명도 `chat.css:267`·`296` |
+| `--hud-ok` | `#2fae55` | `#30d158` | (그대로) | (그대로) | 도장 `chat.css:490` |
+| `--hud-radius` | `12px` | (그대로) | `12px` | (그대로) | 무대 반경 `chat.css:215` |
 
 장면 안 배역 색은 CSS 변수가 아니라 `roles.ts`의 hex를 인라인 변수(`--tone`·`--tone-dk`·`--tone-lt`)로 넣습니다(`Huddle.tsx:191-200`, `Huddle.tsx:309-314`).
 
@@ -144,8 +144,8 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | 버튼 | `-my-1 flex flex-none items-center rounded-full py-1 pr-1.5 pl-1 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40` (`Team.tsx:88`) |
 | 얼굴 | `Avatar size={28}`, 생각 풍선 숨김 `[&_.cwv-av-bubble]:hidden` (`Team.tsx:109-114`). 겹침 `-ml-1.5`(둘째부터, `Team.tsx:97`), 사이 띠 `ring-2 ring-background` (`Team.tsx:108`) |
 | 말하는 중 | `z-10 -translate-y-0.5` (`Team.tsx:98`) + 고리 `cwv-speak-ring … absolute -inset-[3px] rounded-full ring-2 ring-[var(--tone)]`, 아니면 `scale-90 opacity-0` (`Team.tsx:104-105`). 얼굴 상태 `idle`/`thinking`/`talking` (`Team.tsx:81-82`) |
-| 합류 | `data-join` (열 때 없던 배역, `Team.tsx:100`) → `cwv-join` + `cwv-ring` (`chat.css:1354-1359`) |
-| 좁은 열 | 519px 이하에서 얼굴 24px, 겹침 `-8px` (`chat.css:1569-1576`) |
+| 합류 | `data-join` (열 때 없던 배역, `Team.tsx:100`) → `cwv-join` + `cwv-ring` (`chat.css:1370-1375`) |
+| 좁은 열 | 519px 이하에서 얼굴 24px, 겹침 `-8px` (`chat.css:1585-1592`) |
 | 접근성 | `aria-label="참여 중인 팀 N명: 이름…. 목록 보기"` (`Team.tsx:89`). Popover 트리거(Radix가 실행 중에 붙이는 `aria-expanded` 등은 이 문서에서 다루지 않음) |
 
 ```html
@@ -213,7 +213,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 </div>
 ```
 
-**소개 문단** (`Intro`, `Turn.tsx:114-120`): 답과 같은 문단 클래스 + `cwv-intro`, 방금 나왔으면 `data-fresh` → `cwv-rise 320ms ease-out 120ms` (`chat.css:1331-1333`).
+**소개 문단** (`Intro`, `Turn.tsx:114-120`): 답과 같은 문단 클래스 + `cwv-intro`, 방금 나왔으면 `data-fresh` → `cwv-rise 320ms ease-out 120ms` (`chat.css:1347-1349`).
 
 **답 복사** (`CopyButton`, `Turn.tsx:238-274`)
 
@@ -224,15 +224,15 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 **진행 중인 턴** (`LiveTurn`, `Turn.tsx:162-234`)
 
 - 틀 `flex gap-3`, `data-turn="live"`, `data-phase="thinking|replying|finishing"`, `data-role`, `aria-busy="true"` (`Turn.tsx:185-191`).
-- 얼굴 상태: `replying` → `talking`, 그 밖 → `thinking` (`Turn.tsx:172`). 화자를 모르고 시작했다가 알게 되면 `enter`(얼굴 `cwv-pop`, 이름 `cwv-rise`) (`Turn.tsx:170-171`, `chat.css:1314-1319`).
+- 얼굴 상태: `replying` → `talking`, 그 밖 → `thinking` (`Turn.tsx:172`). 화자를 모르고 시작했다가 알게 되면 `enter`(얼굴 `cwv-pop`, 이름 `cwv-rise`) (`Turn.tsx:170-171`, `chat.css:1330-1335`).
 - 생각하는 중: 이름 옆 `cwv-shimmer text-muted-foreground`에 "생각하는 중" → 8초부터 "생각하는 중 · N초" → 45초부터 "조금 오래 걸리고 있어요 · N초" (`Turn.tsx:69-76`, `Turn.tsx:203-207`).
 - 정리 중: `cwv-shimmer mt-1 text-[12.5px] text-muted-foreground` "선택지와 컨셉 카드를 정리하는 중" (`Turn.tsx:226-230`).
 
 **흘러오는 글과 커서** (`Streaming`, `Turn.tsx:43-67`)
 
 - 끝 여섯 글자를 글자마다 `<span class="cwv-ink" data-step="6…1">`로 감쌉니다. 동작 줄이기이거나 다 따라잡았으면(`caught`) 0글자 (`Turn.tsx:45`).
-- 투명도: step 6 `0.2` · 5 `0.34` · 4 `0.48` · 3 `0.62` · 2 `0.76` · 1 `0.9` (`chat.css:1231-1248`).
-- 커서 `<span class="cwv-caret" data-idle aria-hidden="true">`: `inline-block; width 2px; height 1.1em; margin-left 2px; vertical-align -0.18em; border-radius 1px; background var(--tone-dark, var(--foreground))` (`chat.css:1249-1257`). `data-idle`(다 따라잡음)일 때만 깜박임 `cwv-caret 1s ease-in-out infinite` (`chat.css:1334-1336`).
+- 투명도: step 6 `0.2` · 5 `0.34` · 4 `0.48` · 3 `0.62` · 2 `0.76` · 1 `0.9` (`chat.css:1247-1264`).
+- 커서 `<span class="cwv-caret" data-idle aria-hidden="true">`: `inline-block; width 2px; height 1.1em; margin-left 2px; vertical-align -0.18em; border-radius 1px; background var(--tone-dark, var(--foreground))` (`chat.css:1265-1273`). `data-idle`(다 따라잡음)일 때만 깜박임 `cwv-caret 1s ease-in-out infinite` (`chat.css:1350-1352`).
 
 **사용자 턴** (`UserTurn`, `Turn.tsx:284-343`)
 
@@ -256,7 +256,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 </div>
 ```
 
-`data-fresh`(대화가 열린 뒤 합류)면 줄 `cwv-rise 320ms`, 얼굴 `cwv-join 520ms … 80ms` (`chat.css:1360-1365`).
+`data-fresh`(대화가 열린 뒤 합류)면 줄 `cwv-rise 320ms`, 얼굴 `cwv-join 520ms … 80ms` (`chat.css:1376-1381`).
 
 **멈춤** (`Stopped`, `Turn.tsx:417-429`): `flex items-center gap-1.5 pl-11 text-[12px] text-muted-foreground`, `role="status"`, `CircleStop size-3.5`. 문장 두 가지(`text`·`ask`).
 
@@ -374,7 +374,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | hover·focus | 잠기지 않았을 때만 `hover:bg-accent/70 focus-visible:bg-accent/70` (`Card.tsx:196`) |
 | 고치는 중 | `bg-accent ring-1 ring-primary/30`, `aria-current="true"` (`Card.tsx:198`·`202`) |
 | 잠김 | `aria-disabled`, `aria-describedby="cwv-card-lock"`, 누름 무시 (`Card.tsx:203-205`) |
-| 방금 바뀜 | `data-changed=<seq>` → `cwv-flash 2.4s` (`chat.css:1375-1377`); 라벨 옆 알약 `inline-flex items-center gap-1 rounded-full bg-[var(--tone-soft)] px-1.5 text-[10.5px] font-semibold text-foreground` + 점 `size-1 rounded-full bg-[var(--tone-dark)]` "방금" + `sr-only` ", 방금 바뀜" (`Card.tsx:214-223`) |
+| 방금 바뀜 | `data-changed=<seq>` → `cwv-flash 2.4s` (`chat.css:1391-1393`); 라벨 옆 알약 `inline-flex items-center gap-1 rounded-full bg-[var(--tone-soft)] px-1.5 text-[10.5px] font-semibold text-foreground` + 점 `size-1 rounded-full bg-[var(--tone-dark)]` "방금" + `sr-only` ", 방금 바뀜" (`Card.tsx:214-223`) |
 | 업종 기본값 | `rounded-full border border-dashed border-input px-1.5 text-[10.5px] font-medium` + 툴팁 `side="left"` (`Card.tsx:224-237`) |
 | 고치기 표시 | `absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground opacity-0 shadow-xs ring-1 ring-border transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-70`, 고치는 중이면 `opacity-100`과 글자 "고치는 중" (`Card.tsx:241-252`) |
 
@@ -474,29 +474,29 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 - 파일 오류 글: `mx-3 mt-3 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] leading-snug text-danger`, `role="alert"` (`Composer.tsx:267-278`).
 - 포커스: 빼면 다음 항목의 빼기, 없으면 첨부 버튼 (`Composer.tsx:159-174`).
 
-**끌어 놓기** (`DropZone`, `Composer.tsx:549-571`; 처리 `Widget.tsx:117-149`): 대화 열 전체가 받는 영역. 판 `pointer-events-none absolute inset-x-3 bottom-2 z-20 grid h-[max(calc(100%-8px),200px)] place-content-center rounded-2xl bg-background/92 backdrop-blur-[2px] @min-[560px]/chat:inset-x-5 @min-[1000px]/chat:inset-x-9`, 점선 테두리는 `.cwv-drop`(SVG 배경, `chat.css:1270-1272`), 아이콘 원 `grid size-11 place-content-center rounded-full bg-muted` + `ImageUp size-5`, 제목 `text-[14px] font-semibold`, 설명 `text-[12px] leading-relaxed text-muted-foreground`.
+**끌어 놓기** (`DropZone`, `Composer.tsx:549-571`; 처리 `Widget.tsx:117-149`): 대화 열 전체가 받는 영역. 판 `pointer-events-none absolute inset-x-3 bottom-2 z-20 grid h-[max(calc(100%-8px),200px)] place-content-center rounded-2xl bg-background/92 backdrop-blur-[2px] @min-[560px]/chat:inset-x-5 @min-[1000px]/chat:inset-x-9`, 점선 테두리는 `.cwv-drop`(SVG 배경, `chat.css:1286-1288`), 아이콘 원 `grid size-11 place-content-center rounded-full bg-muted` + `ImageUp size-5`, 제목 `text-[14px] font-semibold`, 설명 `text-[12px] leading-relaxed text-muted-foreground`.
 
 포커스: 중단이 보내기로 바뀔 때 포커스가 버튼에 있었으면 입력칸으로 (`Composer.tsx:137-150`, `Concept.tsx:165-186`). 사라지는 버튼(답한 컴포넌트·다시 보내기·칩)을 눌렀으면 입력칸으로, 입력칸이 꺼져 있으면 막힘 안내의 버튼으로 (`Concept.tsx:218-228`).
 
-### 2.7 아바타 (`Avatar.tsx`, `chat.css:1117-1228`)
+### 2.7 아바타 (`Avatar.tsx`, `chat.css:1133-1244`)
 
 - 구조: `span.cwv-av[data-role][data-state][data-size][data-enter][data-hello][aria-hidden]` > `span.cwv-av-disc`(인라인 `background: WASH[role]`) > `span.cwv-av-body` > `Character crop="head"` (`Avatar.tsx:33-59`).
-- 크기: prop은 `20|24|28|32|40` (`Avatar.tsx:24`), CSS `--av` (`chat.css:1125-1139`).
+- 크기: prop은 `20|24|28|32|40` (`Avatar.tsx:24`), CSS `--av` (`chat.css:1141-1155`).
 
 | 크기 | 쓰는 곳 |
 | --- | --- |
 | 20 | 합류 줄 `Turn.tsx:404`, 카드 묶음 머리 `Card.tsx:385` |
-| 24 | prop으로 쓰는 곳 없음. 대화 열 519px 이하에서 팀 얼굴이 CSS로 24px (`chat.css:1569-1572`) |
+| 24 | prop으로 쓰는 곳 없음. 대화 열 519px 이하에서 팀 얼굴이 CSS로 24px (`chat.css:1585-1588`) |
 | 28 | 팀 얼굴 `Team.tsx:111` |
 | 32 | 턴 `Turn.tsx:140`·`196`, 고치기 턴 `Widget.tsx:258`, 팀 목록 `Team.tsx:145` |
 | 40 | 쓰는 곳 없음 |
 
-- 원 `.cwv-av-disc`: `border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent)` (`chat.css:1140-1148`).
+- 원 `.cwv-av-disc`: `border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent)` (`chat.css:1156-1164`).
 - 상태(`data-state`): `idle` / `thinking`(집중 표정 + 오른쪽 위 점 셋 풍선, 몸이 뜸 `cwv-float`) / `talking`(입 움직임, `Character talk` + `.hud-live`) (`Avatar.tsx:8-11`·`51-52`).
-- 생각 풍선 `.cwv-av-bubble`: 28px 이상에서만 그림(`Avatar.tsx:73`). `top -10px; right -7px; width 20px; height 15px`, 기본 `opacity 0; scale(0.6)`, thinking이면 보임 (`chat.css:1169-1191`). 종이 `fill var(--card); stroke var(--border)`, 점 `fill var(--muted-foreground)`.
-- pending(화자 모름, 결정 D5): `data-role="unknown"`, 원 `background var(--muted); inset 0 0 0 1px var(--border)`, 점 셋 SVG `.cwv-av-pending`(`fill var(--muted-foreground)`), `cwv-dot` 반복 (`Avatar.tsx:97-105`, `chat.css:1152-1158`·`1304-1312`).
-- enter: `data-enter` → 원 `cwv-pop 320ms` (`chat.css:1314-1316`).
-- hello(첫 등장 인사): `data-hello`일 때 원 위에 `.cwv-av-hello`(같은 wash 바탕, `z-index 1`, `--hello = --av × 1.6`, 그림자 `inset 선 + var(--lift)`)를 덧그리고 캐릭터를 `mood="happy" arms="cheer"`로 한 번 더 그립니다 (`Avatar.tsx:60-72`, `chat.css:1197-1228`). 1.9초 동안 넓어졌다 줄어듭니다(5절). 동작 줄이기에서는 가장 넓은 정지 그림. 지속 시간 `HELLO_MS = 1900` (`model.ts:446`). 인사 중에는 생각 풍선 `visibility: hidden` (`chat.css:1226-1228`).
+- 생각 풍선 `.cwv-av-bubble`: 28px 이상에서만 그림(`Avatar.tsx:73`). `top -10px; right -7px; width 20px; height 15px`, 기본 `opacity 0; scale(0.6)`, thinking이면 보임 (`chat.css:1185-1207`). 종이 `fill var(--card); stroke var(--border)`, 점 `fill var(--muted-foreground)`.
+- pending(화자 모름, 결정 D5): `data-role="unknown"`, 원 `background var(--muted); inset 0 0 0 1px var(--border)`, 점 셋 SVG `.cwv-av-pending`(`fill var(--muted-foreground)`), `cwv-dot` 반복 (`Avatar.tsx:97-105`, `chat.css:1168-1174`·`1304-1312`).
+- enter: `data-enter` → 원 `cwv-pop 320ms` (`chat.css:1330-1332`).
+- hello(첫 등장 인사): `data-hello`일 때 원 위에 `.cwv-av-hello`(같은 wash 바탕, `z-index 1`, `--hello = --av × 1.6`, 그림자 `inset 선 + var(--lift)`)를 덧그리고 캐릭터를 `mood="happy" arms="cheer"`로 한 번 더 그립니다 (`Avatar.tsx:60-72`, `chat.css:1213-1244`). 1.9초 동안 넓어졌다 줄어듭니다(5절). 동작 줄이기에서는 가장 넓은 정지 그림. 지속 시간 `HELLO_MS = 1900` (`model.ts:446`). 인사 중에는 생각 풍선 `visibility: hidden` (`chat.css:1242-1244`).
 - 접근성: 전체 `aria-hidden="true"` (`Avatar.tsx:40`).
 
 ### 2.8 확대 dialog (`Lightbox`, `Widget.tsx:539-625`)
@@ -603,7 +603,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | `chat` | `@container/chat` `Widget.tsx:161` | 대화 열 폭(카드 열 제외) |
 | `ask` | `@container/ask` `Ask.tsx:120` | 선택 컴포넌트 한 개의 폭 |
 | `doc` | `@container/doc` `DocCard.tsx:309` | 문서 카드 폭 |
-| (이름 없음) | `.hud { container-type: inline-size }` `chat.css:166` | 토론 장면 폭 |
+| (이름 없음) | `.hud { container-type: inline-size }` `chat.css:182` | 토론 장면 폭 |
 
 ### 3.2 경계값(코드에 있는 것 전부)
 
@@ -613,7 +613,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | w | ≤759 | 컨셉 카드가 덮는 판(`absolute inset-x-3 top-[104px] z-30 max-h-[calc(100%-120px)]`) | `Card.tsx:333-334` |
 | w | ≥1120 | 카드 열 340px | `Card.tsx:332` |
 | chat | ≤440 | 입력칸 힌트 숨김 | `Composer.tsx:318` |
-| chat | ≤519 | 첨부 항목 폭 `calc(50% - 4px)`; 팀 얼굴 24px·겹침 -8px | `Composer.tsx:470`, `chat.css:1569-1576` |
+| chat | ≤519 | 첨부 항목 폭 `calc(50% - 4px)`; 팀 얼굴 24px·겹침 -8px | `Composer.tsx:470`, `chat.css:1585-1592` |
 | chat | ≤520 / ≥521 | "남은 N번" ↔ "남은 대화 N번"; "처음부터 다시" 글자 `sr-only`; 합류 줄의 맡는 일 숨김 | `Team.tsx:67-68`·`190`, `Turn.tsx:410` |
 | chat | ≥560 | 열 안쪽 여백 16 → 24px; 문서 카드 `p-5`; 막힘 안내 `ml-11 max-w-[600px]`; 끌어 놓기 판 `inset-x-5` | `Composer.tsx:99`·`553`, `Team.tsx:33`, `DocCard.tsx:309`, `Turn.tsx:477` |
 | chat | ≥1000 | 열 안쪽 여백 40px; 사용자 말풍선·오류 판·보낸 파일 `max-w-[min(70%,640px)]`; 끌어 놓기 판 `inset-x-9` | `Composer.tsx:99`·`553`, `Team.tsx:33`, `Turn.tsx:302`·`311`·`353` |
@@ -625,7 +625,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 | ask | ≥1240 | single 목록·multi 목록 3열, 선택지가 4개이거나 7개 이상이면 4열(`wideCols`) | `Ask.tsx:234-244` |
 | doc | ≥880 | 문서 카드 두 단(본문 최대 620px) | `DocCard.tsx:319`·`326`·`365`·`371` |
 | doc | ≥1240 | 본문 최대 680px, 왼쪽 묶음 최대 500px | `DocCard.tsx:319`·`326` |
-| hud | ≤559 / ≤419 | 무대 높이 240 → 210 → 180px; 419 이하에서 말풍선 11.5px | `chat.css:204-213`·`596-606` |
+| hud | ≤559 / ≤419 | 무대 높이 240 → 210 → 180px; 419 이하에서 말풍선 11.5px | `chat.css:220-229`·`596-606` |
 
 참고: 1240은 `@container/w`가 아니라 `ask`와 `doc`의 경계값입니다. `w`에는 760과 1120 둘뿐입니다.
 
@@ -656,7 +656,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 - 대화 열 520px 안팎: 팀 얼굴 24px·더 겹침, "남은 N번", 처음부터 다시는 아이콘만, 합류 줄은 맡는 일 없이, 첨부 항목 두 칸.
 - 대화 열 440px 이하: 입력칸의 키 안내가 없어짐.
 - 스크롤은 대화 기록(`role="log"`)과 컨셉 카드 본문만. 팀 줄과 입력칸은 고정 (`Widget.tsx:40-46` 주석, `Card.tsx:363`).
-- 슬롯 컨테이너 `.cwv-slot`: `flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column` (`chat.css:1073-1078`).
+- 슬롯 컨테이너 `.cwv-slot`: `flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column` (`chat.css:1089-1094`).
 
 ---
 
@@ -683,7 +683,7 @@ DOM 순서 = 포커스 순서: 팀 줄 → (카드 바) → 대화 → 입력칸
 
 kit 원문에 남은 Tailwind 이름 크기: `text-base`·`md:text-sm`(Input·Textarea), `text-sm`(Label, PopoverHeader). 위젯에서는 부르는 쪽이 모두 임의 값으로 덮습니다(`Ask.tsx:786`·`859`). Tailwind 기본값은 `text-base` 16px, `text-sm` 14px(빌드 결과).
 
-토론 장면: 말풍선 `12.5px`(419px 이하 `11.5px`), `line-height 1.25` (`chat.css:511-512`·`598`); 문서 안 "Aa" `calc(var(--dh) * 0.085)` weight 700 (`chat.css:438-439`).
+토론 장면: 말풍선 `12.5px`(419px 이하 `11.5px`), `line-height 1.25` (`chat.css:527-528`·`598`); 문서 안 "Aa" `calc(var(--dh) * 0.085)` weight 700 (`chat.css:454-455`).
 
 ### 4.2 굵기
 
@@ -692,7 +692,7 @@ kit 원문에 남은 Tailwind 이름 크기: `text-base`·`md:text-sm`(Input·Te
 | `font-semibold` | 25 | 이름, 제목, 값 이름, 강조(합류 줄의 `b`, 참고 자료) |
 | `font-medium` | 19 | 칩·알약·라벨·상태 글자 (+ Button·Badge 기본) |
 | `font-normal` | 1 | multi 선택지 설명 `Ask.tsx:434` |
-| `font-bold` | 0 | 위젯 tsx에는 없음. 토론 장면 말풍선 `b`와 "Aa"만 700 (`chat.css:531`·`439`) |
+| `font-bold` | 0 | 위젯 tsx에는 없음. 토론 장면 말풍선 `b`와 "Aa"만 700 (`chat.css:547`·`439`) |
 
 ### 4.3 행간
 
@@ -718,40 +718,40 @@ Tailwind 기본값은 `leading-snug` 1.375, `leading-relaxed` 1.625, `leading-ti
 
 | 장치 | 내용 | 근거 |
 | --- | --- | --- |
-| 위젯 루트 `data-motion="full\|reduce"` | `cwv-` 애니메이션·전환은 모두 `[data-motion="full"]` 아래에만 있습니다 | `Widget.tsx:115`·`158`, `chat.css:1286-1389` |
-| 위젯 루트 `hud-live` / `hud-still` | `hud-still, hud-still * { transition: none !important; animation: none !important }` — 동작 줄이기면 위젯 안의 Tailwind 전환까지 모두 꺼집니다 | `Widget.tsx:156`, `chat.css:71-75` |
+| 위젯 루트 `data-motion="full\|reduce"` | `cwv-` 애니메이션·전환은 모두 `[data-motion="full"]` 아래에만 있습니다 | `Widget.tsx:115`·`158`, `chat.css:1302-1405` |
+| 위젯 루트 `hud-live` / `hud-still` | `hud-still, hud-still * { transition: none !important; animation: none !important }` — 동작 줄이기면 위젯 안의 Tailwind 전환까지 모두 꺼집니다 | `Widget.tsx:156`, `chat.css:79-83` |
 | `@media (prefers-reduced-motion: no-preference)` | `hud-` 움직임 전부 | `chat.css:38`·`666` |
 | `motion-safe:` | 포털에 그리는 팝오버·툴팁의 등장 움직임(위젯 루트 밖이라 따로) | `ui/popover.tsx:33`, `ui/tooltip.tsx:43` |
 | JS | `reduce`(matchMedia) → 흘러오는 글의 옅은 꼬리 0글자, 스크롤 `behavior: "auto"`, Huddle 정지 그림 | `Concept.tsx:48-65`, `Turn.tsx:45`, `Widget.tsx:380`, `Card.tsx:323`, `DocCard.tsx:293` |
-| 토론 장면 일시 정지 | 화면 밖이거나 탭이 숨겨지면 `.hud[data-paused]` → `animation-play-state: paused !important`; 입장 애니메이션은 아예 끔. 타이머도 멈추고 남은 시간을 기억 | `Huddle.tsx:366-368`·`390-426`·`484`, `chat.css:795-806`, `src/web/ui/motion.tsx:19-45` |
+| 토론 장면 일시 정지 | 화면 밖이거나 탭이 숨겨지면 `.hud[data-paused]` → `animation-play-state: paused !important`; 입장 애니메이션은 아예 끔. 타이머도 멈추고 남은 시간을 기억 | `Huddle.tsx:366-368`·`390-426`·`484`, `chat.css:811-822`, `src/web/ui/motion.tsx:19-45` |
 
 ### 5.2 위젯 keyframes (`cwv-*`)
 
 | 이름 | 지속·이징 | 붙는 곳 | 용도 | 근거 |
 | --- | --- | --- | --- | --- |
-| `cwv-float` | 2.4s ease-in-out infinite | `.cwv-av[data-state="thinking"] .cwv-av-body` | 생각하는 얼굴이 1.6px 뜸 | `chat.css:1287-1289`·`1391-1399` |
-| `cwv-dot` | 1.2s ease-in-out infinite (둘째 0.15s, 셋째 0.3s 늦게) | 생각 풍선 점, 화자 모름 점, `.cwv-pulse` | 점이 차례로 밝아짐 / "업데이트 중"·"쓰는 중" 점 | `chat.css:1290-1312`·`1378-1380`·`1410-1421` |
-| `cwv-pop` | 320ms cubic-bezier(0.34, 1.56, 0.64, 1) / 260ms 같은 이징 | `.cwv-av[data-enter] .cwv-av-disc` / `.cwv-copied` | 화자가 정해질 때 얼굴 / "복사했어요" | `chat.css:1314-1316`·`1387-1389`·`1445-1450` |
-| `cwv-rise` | 260ms ease-out / 320ms ease-out(+120ms) / 320ms | `.cwv-name[data-enter]`, `.cwv-in` / `.cwv-intro[data-fresh]` / `.cwv-joinline[data-fresh]` | 5px 아래에서 떠오름(이름, 추천 답 칩, 내려가기 알약, 소개, 합류 줄) | `chat.css:1317-1319`·`1331-1333`·`1350-1352`·`1360-1362`·`1502-1507` |
-| `cwv-hello` | 1.9s cubic-bezier(0.3, 0.7, 0.3, 1) | `.cwv-av-hello` | 인사 렌즈: 16%에 나타나 31%에 ×1.72, 38~78% `--hello`(×1.6), 92%에 원 크기, 100% 사라짐 | `chat.css:1322-1324`·`1451-1482` |
-| `cwv-hop` | 520ms ease-out, 300ms 뒤 | `.cwv-av-hello .hud-bob` | 인사 때 한 번 뜀 | `chat.css:1325-1327`·`1483-1493` |
-| `cwv-wave` | 260ms ease-in-out, 600ms 뒤, 4회 alternate | `.cwv-av-hello .hud-arm-f .hud-arm-wave` | 앞팔 흔들기 ±16° | `chat.css:1328-1330`·`1494-1501` |
-| `cwv-caret` | 1s ease-in-out infinite | `.cwv-caret[data-idle]` | 커서 깜박임(다 따라잡았을 때만) | `chat.css:1334-1336`·`1508-1516` |
-| `cwv-shimmer` | 1.8s linear infinite | `.cwv-shimmer` | 글자 위로 밝은 띠가 지나감(생각하는 중, 정리하는 중) | `chat.css:1337-1349`·`1517-1524` |
-| `cwv-join` | 520ms cubic-bezier(0.34, 1.56, 0.64, 1) (합류 줄은 80ms 뒤) | `.cwv-member[data-join] .cwv-av`, `.cwv-joinline[data-fresh] .cwv-av` | 얼굴이 튀어 들어옴 | `chat.css:1354-1356`·`1363-1365`·`1525-1534` |
-| `cwv-ring` | 1.2s ease-out, 0.25s 뒤 | `.cwv-member[data-join] .cwv-join-ring` | 톤 고리가 한 번 퍼짐(×0.9 → ×1.55) | `chat.css:1357-1359`·`1535-1544` |
-| `cwv-flash` | 2.4s ease-out backwards | `.cwv-row[data-changed]` | 바뀐 카드 항목 바탕(`--tone-soft`)이 55%까지 유지되다 사라짐 | `chat.css:1375-1377`·`1545-1553` |
-| `cwv-stripe` | 1.6s linear infinite | `.cwv-stripe` | 문서 단계 막대의 흐르는 빗금 | `chat.css:1384-1386`·`1559-1566` |
-| `cwv-spin` | 0.9s linear infinite | `.cwv-spin` | 클래스를 쓰는 tsx 없음([inconsistencies.md](inconsistencies.md) B.6) | `chat.css:1381-1383`·`1554-1558` |
-| `cwv-blink`·`cwv-talk` | (붙는 규칙 없음) | | keyframes 정의만 있음([inconsistencies.md](inconsistencies.md) B.6) | `chat.css:1400-1409`·`1422-1444` |
+| `cwv-float` | 2.4s ease-in-out infinite | `.cwv-av[data-state="thinking"] .cwv-av-body` | 생각하는 얼굴이 1.6px 뜸 | `chat.css:1303-1305`·`1391-1399` |
+| `cwv-dot` | 1.2s ease-in-out infinite (둘째 0.15s, 셋째 0.3s 늦게) | 생각 풍선 점, 화자 모름 점, `.cwv-pulse` | 점이 차례로 밝아짐 / "업데이트 중"·"쓰는 중" 점 | `chat.css:1306-1328`·`1378-1380`·`1410-1421` |
+| `cwv-pop` | 320ms cubic-bezier(0.34, 1.56, 0.64, 1) / 260ms 같은 이징 | `.cwv-av[data-enter] .cwv-av-disc` / `.cwv-copied` | 화자가 정해질 때 얼굴 / "복사했어요" | `chat.css:1330-1332`·`1387-1389`·`1445-1450` |
+| `cwv-rise` | 260ms ease-out / 320ms ease-out(+120ms) / 320ms | `.cwv-name[data-enter]`, `.cwv-in` / `.cwv-intro[data-fresh]` / `.cwv-joinline[data-fresh]` | 5px 아래에서 떠오름(이름, 추천 답 칩, 내려가기 알약, 소개, 합류 줄) | `chat.css:1333-1335`·`1331-1333`·`1350-1352`·`1360-1362`·`1502-1507` |
+| `cwv-hello` | 1.9s cubic-bezier(0.3, 0.7, 0.3, 1) | `.cwv-av-hello` | 인사 렌즈: 16%에 나타나 31%에 ×1.72, 38~78% `--hello`(×1.6), 92%에 원 크기, 100% 사라짐 | `chat.css:1338-1340`·`1451-1482` |
+| `cwv-hop` | 520ms ease-out, 300ms 뒤 | `.cwv-av-hello .hud-bob` | 인사 때 한 번 뜀 | `chat.css:1341-1343`·`1483-1493` |
+| `cwv-wave` | 260ms ease-in-out, 600ms 뒤, 4회 alternate | `.cwv-av-hello .hud-arm-f .hud-arm-wave` | 앞팔 흔들기 ±16° | `chat.css:1344-1346`·`1494-1501` |
+| `cwv-caret` | 1s ease-in-out infinite | `.cwv-caret[data-idle]` | 커서 깜박임(다 따라잡았을 때만) | `chat.css:1350-1352`·`1508-1516` |
+| `cwv-shimmer` | 1.8s linear infinite | `.cwv-shimmer` | 글자 위로 밝은 띠가 지나감(생각하는 중, 정리하는 중) | `chat.css:1353-1365`·`1517-1524` |
+| `cwv-join` | 520ms cubic-bezier(0.34, 1.56, 0.64, 1) (합류 줄은 80ms 뒤) | `.cwv-member[data-join] .cwv-av`, `.cwv-joinline[data-fresh] .cwv-av` | 얼굴이 튀어 들어옴 | `chat.css:1370-1372`·`1363-1365`·`1525-1534` |
+| `cwv-ring` | 1.2s ease-out, 0.25s 뒤 | `.cwv-member[data-join] .cwv-join-ring` | 톤 고리가 한 번 퍼짐(×0.9 → ×1.55) | `chat.css:1373-1375`·`1535-1544` |
+| `cwv-flash` | 2.4s ease-out backwards | `.cwv-row[data-changed]` | 바뀐 카드 항목 바탕(`--tone-soft`)이 55%까지 유지되다 사라짐 | `chat.css:1391-1393`·`1545-1553` |
+| `cwv-stripe` | 1.6s linear infinite | `.cwv-stripe` | 문서 단계 막대의 흐르는 빗금 | `chat.css:1400-1402`·`1559-1566` |
+| `cwv-spin` | 0.9s linear infinite | `.cwv-spin` | 클래스를 쓰는 tsx 없음([inconsistencies.md](inconsistencies.md) B.6) | `chat.css:1397-1399`·`1554-1558` |
+| `cwv-blink`·`cwv-talk` | (붙는 규칙 없음) | | keyframes 정의만 있음([inconsistencies.md](inconsistencies.md) B.6) | `chat.css:1416-1425`·`1422-1444` |
 
 전환(`[data-motion="full"]` 아래):
 
 | 대상 | 값 | 근거 |
 | --- | --- | --- |
-| `.cwv-av-bubble` | opacity 160ms ease-out, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1) | `chat.css:1299-1303` |
-| `.cwv-member` | transform 220ms ease-out (말하는 얼굴이 올라옴) | `chat.css:1366-1368` |
-| `.cwv-speak-ring` | opacity 200ms ease-out, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1) | `chat.css:1369-1373` |
+| `.cwv-av-bubble` | opacity 160ms ease-out, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1) | `chat.css:1315-1319` |
+| `.cwv-member` | transform 220ms ease-out (말하는 얼굴이 올라옴) | `chat.css:1382-1384` |
+| `.cwv-speak-ring` | opacity 200ms ease-out, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1) | `chat.css:1385-1389` |
 
 유틸리티 전환: Button `duration-150` (`ui/button.tsx:7`), 선택지 `FOCUS` `duration-150` (`Ask.tsx:246`), Progress `duration-300`, 그 밖 `transition-colors`·`transition-opacity`·`transition-transform`·`transition-[filter]`·`transition-[border-color,box-shadow]`은 지속 시간을 적지 않음(Tailwind 기본값 150ms `cubic-bezier(0.4, 0, 0.2, 1)`, 빌드 결과). 추천 답 칩은 `animationDelay` 0·50·100ms (`Composer.tsx:233`).
 
@@ -780,7 +780,7 @@ Tailwind 기본값은 `leading-snug` 1.375, `leading-relaxed` 1.625, `leading-ti
 
 동작 줄이기 정지 그림: 둘째 화자가 말하는 프레임, 문서 3줄 채움, 조각·움직임 없음 (`plan.ts:338-350`).
 
-**크기 규칙** (`chat.css:186-234`)
+**크기 규칙** (`chat.css:202-250`)
 
 | 변수 | 값 |
 | --- | --- |
@@ -793,7 +793,7 @@ Tailwind 기본값은 `leading-snug` 1.375, `leading-relaxed` 1.625, `leading-ti
 | 자리 | 한쪽 1명 `u 0.44` · 2명 `0.68 앞 / 0.36 뒤` · 3명 `0.58 앞 / 0.32 뒤 / 0.85 중간` (`plan.ts:27-38`); 가장자리 여유 `2px`, 간격 `0.5 × --cs` (`Huddle.tsx:116-117`) |
 | 폭 | 부모를 따름. 위젯에서는 최대 680px (`DocCard.tsx:287`) |
 
-**캐릭터 공통**(`chat.css:38-147`, `.hud-live` + reduced-motion no-preference)
+**캐릭터 공통**(`chat.css:38-163`, `.hud-live` + reduced-motion no-preference)
 
 | 이름 | 지속·이징 | 용도 |
 | --- | --- | --- |
@@ -803,7 +803,7 @@ Tailwind 기본값은 `leading-snug` 1.375, `leading-relaxed` 1.625, `leading-ti
 | `hud-emote` | 0.42s cubic-bezier(0.34, 1.7, 0.6, 1) | 물음표·느낌표 |
 | 전환 | `.hud-turn` 0.34s, `.hud-arm` 0.36s, `.hud-lean` 0.4s | 고개·팔·기울기 |
 
-**장면**(`chat.css:665-793`·`808-1064`)
+**장면**(`chat.css:681-809`·`808-1064`)
 
 | 이름 | 지속·이징 | 용도 |
 | --- | --- | --- |
@@ -840,24 +840,24 @@ Tailwind 기본값은 `leading-snug` 1.375, `leading-relaxed` 1.625, `leading-ti
 | `z-20` | 끌어 놓기 판 | `Composer.tsx:553` |
 | `z-30` | 좁은 배치의 컨셉 카드(덮는 판) | `Card.tsx:333` |
 | `z-50` | 팝오버·툴팁 내용(포털) | `ui/popover.tsx:33`, `ui/tooltip.tsx:43` |
-| 1 | 인사 렌즈 `.cwv-av-hello` | `chat.css:1202` |
+| 1 | 인사 렌즈 `.cwv-av-hello` | `chat.css:1218` |
 | top layer | 확대 `<dialog>` (`showModal`) | `Widget.tsx:546` |
-| 토론 장면 | 캐릭터 4·3·1(깊이, 인라인) / 문서 2 / 말풍선 20 / 조각 25 / 색종이 30 | `plan.ts:19-23`, `Huddle.tsx:173`, `chat.css:285`·`499`·`620`·`645` |
+| 토론 장면 | 캐릭터 4·3·1(깊이, 인라인) / 문서 2 / 말풍선 20 / 조각 25 / 색종이 30 | `plan.ts:19-23`, `Huddle.tsx:173`, `chat.css:301`·`499`·`620`·`645` |
 
 ### 6.2 그림자
 
 | 유틸리티 | 값 | 쓰는 곳 |
 | --- | --- | --- |
 | `shadow-composer` | `--composer-shadow` (theme.css) | 입력칸 `Composer.tsx:247` |
-| `shadow-lift` | `--lift` (theme.css) | 문서 카드 `DocCard.tsx:309`; 인사 렌즈는 `var(--lift)` 직접 `chat.css:1212` |
+| `shadow-lift` | `--lift` (theme.css) | 문서 카드 `DocCard.tsx:309`; 인사 렌즈는 `var(--lift)` 직접 `chat.css:1228` |
 | `shadow-xs` | `0 1px 2px 0 rgb(0 0 0 / 5%)` (Tailwind 기본값, 빌드 결과) | 약 12곳: 칩·미리보기 카드·수 조절·카드 묶음·"고치기" 표시·문서 아이콘 + Button `default`·`outline`·`destructive`, Input·Textarea |
 | `shadow-md` | `0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%)` | 내려가기 알약 `Widget.tsx:523`, 툴팁 `ui/tooltip.tsx:43` |
 | `shadow-lg` | `0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%)` | 팝오버 `ui/popover.tsx:33` |
 | `shadow-xl` | `0 20px 25px -5px rgb(0 0 0 / 10%), 0 8px 10px -6px rgb(0 0 0 / 10%)` | 덮는 판 `Card.tsx:333` |
 | `shadow-2xl` | `0 25px 50px -12px rgb(0 0 0 / 25%)` | 확대 창 `Widget.tsx:566` |
 | `shadow-none` | | 꺼진 입력칸 `Composer.tsx:251` |
-| 손 CSS | `inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent)` | 아바타 원 `chat.css:1147`·`1211` |
-| 토론 장면 | 문서 `0 0 0 1px var(--hud-paper-edge), 0 6px 14px -6px var(--hud-paper-edge)`; 말풍선 `0 3px 0 rgba(40, 30, 20, 0.07)`; 바닥 `inset 0 1px 0 var(--hud-floor-edge)` | `chat.css:303-305`·`514`·`247` |
+| 손 CSS | `inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent)` | 아바타 원 `chat.css:1163`·`1211` |
+| 토론 장면 | 문서 `0 0 0 1px var(--hud-paper-edge), 0 6px 14px -6px var(--hud-paper-edge)`; 말풍선 `0 3px 0 rgba(40, 30, 20, 0.07)`; 바닥 `inset 0 1px 0 var(--hud-floor-edge)` | `chat.css:319-321`·`514`·`247` |
 
 테두리는 대부분 `border`가 아니라 `ring-1 ring-border`(표면)로 그리고, `border-*`는 구분선과 입력 틀에 씁니다(1.1절의 `--border` 줄).
 
@@ -874,8 +874,8 @@ kit 매핑(`kit.css:53-56`, `--radius: 0.75rem` `theme.css:31`): `rounded-sm` = 
 | `rounded-2xl` | 6 | 입력칸, 문서 카드, 덮는 판, 확대 창, 끌어 놓기 판 |
 | `rounded-[18px] rounded-br-md` | 1 | 사용자 말풍선 `Turn.tsx:302` |
 | `rounded-[5px]` | 3 | 잠긴 답의 구조 그림 `Ask.tsx:980`, 문서 아이콘 종이 `DocCard.tsx:87-88` |
-| 손 CSS | `999px`(아바타 원·고리), `1px`(커서), SVG `rx='16'`(끌어 놓기 점선) | `chat.css:1145`·`1209`·`1255`·`1263`·`1271` |
-| 토론 장면 | 무대 `--hud-radius 12px`, 문서 6px, 줄 3~4px, 말풍선 13px, 조각 2px | `chat.css:165`·`301`·`315`·`508`·`633` |
+| 손 CSS | `999px`(아바타 원·고리), `1px`(커서), SVG `rx='16'`(끌어 놓기 점선) | `chat.css:1161`·`1209`·`1255`·`1263`·`1271` |
+| 토론 장면 | 무대 `--hud-radius 12px`, 문서 6px, 줄 3~4px, 말풍선 13px, 조각 2px | `chat.css:181`·`301`·`315`·`508`·`633` |
 
 ### 6.4 포커스 링
 

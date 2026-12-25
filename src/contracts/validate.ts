@@ -64,11 +64,30 @@ const inputs = {
   properties: { prd: document, design: document },
 };
 const capability = { agent_id: string, token: string };
-export const activitySchema = {
+export const activeRolesSchema = {
   type: "array",
   items: { enum: workRoles },
   uniqueItems: true,
   maxItems: workRoles.length,
+};
+// The text limits are loose: the engine cuts it to what the studio can show
+// (reportedActivity), and a report is never refused for a long sentence.
+const words = { type: "string", minLength: 1, maxLength: 1000 };
+export const activitySchema = {
+  type: "array",
+  maxItems: workRoles.length,
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["role", "doing"],
+    properties: {
+      role: { enum: workRoles },
+      doing: words,
+      thought: words,
+      done: { type: "integer", minimum: 0, maximum: 999 },
+      total: { type: "integer", minimum: 1, maximum: 999 },
+    },
+  },
 };
 const payload = (required: string[], properties: Record<string, unknown>) => ({
   type: "object",
@@ -146,7 +165,8 @@ export const payloadSchemas: Record<string, any> = {
         ],
       },
       tasks: { type: "array" },
-      active_roles: activitySchema,
+      active_roles: activeRolesSchema,
+      activity: activitySchema,
       result: string,
       question_kind: {
         enum: ["execution_choice", "requirements_change", "terminal_action"],

@@ -42,6 +42,7 @@ import { rolePrompt, claudeArgs, assignment } from "../agents/prompts.js";
 import { studioPlugin } from "../agents/studio.js";
 import { projectExtensions } from "../agents/extensions.js";
 import { agyArgs, agyPrompt, agyRun, agyTools } from "../agents/agy.js";
+import { connectImages } from "../media/nanobanana.js";
 import {
   PoolManager,
   TRUST,
@@ -944,18 +945,23 @@ export class Broker {
   }
   async setup(p: Project, r: Run) {
     if (!this.config.allowExecution) return;
-    // An agy run starts the agy CLI: no Claude plugin, no project .claude and
+    // An agy run starts the agy CLI: no --plugin-dir, no project .claude and
     // no Higgsfield connection. It is refused here when agy cannot run.
     const agy = engineOf(r) === "agy";
     if (agy)
       await requireEngine(this.config, "agy", agyRun(this.config, r).model);
     // Checked before any Herdr dispatch; native PMs never launch without it.
-    const plugin =
-      !agy && r.orchestration?.mode === "claude-native"
+    // An agy PM gets no plugin, but reads the same skill files by path.
+    const files =
+      r.orchestration?.mode === "claude-native"
         ? await studioPlugin()
         : undefined;
+    const plugin = agy ? undefined : files;
     // The project .claude the native PM will read is prepared before Herdr too.
     if (plugin) await projectExtensions(p.directory);
+    // So is the project's agy MCP entry: the paid image API when a key is
+    // registered, else none (agy's own image tool).
+    const images = agy ? await connectImages(this.config, p) : null;
     await this.herdr.doctor();
     await prepareRuntime(
       this.config,
@@ -1065,7 +1071,7 @@ export class Broker {
     for (const a of requiredAgents(r)) {
       if (a.herdr.started) continue;
       const prompt = agy
-        ? await agyPrompt(this.config, p, r, python)
+        ? await agyPrompt(this.config, p, r, python, images)
         : await rolePrompt(this.config, p, r, a);
       const systemFile = path.join(
         p.directory,
@@ -1106,7 +1112,7 @@ export class Broker {
               "30000",
               "--",
               ...(agy
-                ? agyArgs(this.config, p, r, python)
+                ? agyArgs(this.config, p, r, python, images)
                 : claudeArgs(
                     plugin ? undefined : systemFile,
                     !this.config.mcp,
@@ -1447,6 +1453,7 @@ export class Broker {
         if (t.attempt === 0 || t.status === "retrying") t.attempt++;
         t.assignment_id = randomUUID();
         delete t.active_roles;
+        delete t.activity;
         t.status = "running";
         a.task_id = t.task_id;
         a.status = "working";

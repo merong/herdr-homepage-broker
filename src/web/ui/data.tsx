@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Note } from "../voice";
 import { taskName } from "../work";
 
 // Several components ask for the same project data at once (list thumbnail,
@@ -12,9 +13,11 @@ export function getJson(url: string, maxAge = 1500): Promise<any> {
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   }).then(async (res) => {
+    // A body cut short (the broker restarting) is a failure, not an empty
+    // answer: the caller keeps the data it has.
+    if (res.ok) return res.json();
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-    return body;
+    throw new Error(body.error ?? `HTTP ${res.status}`);
   });
   cache.set(url, { at: Date.now(), request });
   request.catch(() => cache.delete(url));
@@ -24,7 +27,8 @@ export function getJson(url: string, maxAge = 1500): Promise<any> {
 }
 
 // Fetches `url` whenever it or `version` changes, and every `interval` ms
-// while the page is visible. Hidden tabs never poll.
+// while the page is visible. Hidden tabs never poll. Without an interval a
+// failed request is tried again a few times: nothing else would.
 export function useJson<T>(
   url: string | null,
   options: { interval?: number; version?: unknown; maxAge?: number } = {},
@@ -38,12 +42,18 @@ export function useJson<T>(
     if (!url) return;
     let alive = true;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
     const load = () => {
       if (document.hidden) return;
       getJson(url, maxAge).then(
         (data) => alive && setState({ data, error: null }),
-        (e: Error) =>
-          alive && setState((s) => ({ data: s.data, error: e.message })),
+        (e: Error) => {
+          if (!alive) return;
+          setState((s) => ({ data: s.data, error: e.message }));
+          clearTimeout(again);
+          if (!interval && tries++ < 3) again = setTimeout(load, 4000);
+        },
       );
     };
     const schedule = () => {
@@ -60,6 +70,7 @@ export function useJson<T>(
     return () => {
       alive = false;
       clearInterval(timer);
+      clearTimeout(again);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [url, interval, version, maxAge]);
@@ -177,6 +188,15 @@ export const roundName = (r: string) => (r === "final" ? "최종" : `${r}회차`
 // Idle projects pass interval 0 and refresh on a new revision only.
 export function useShots(id: string, revision: unknown, interval = 20000) {
   return useJson<Shots>(projectApi(id, "shots"), {
+    version: revision,
+    interval,
+    maxAge: 3000,
+  });
+}
+
+// The run's own notes (notes.ts), read again at the same moments as shots.
+export function useNotes(id: string, revision: unknown, interval = 20000) {
+  return useJson<{ run_id: string; notes: Note[] }>(projectApi(id, "notes"), {
     version: revision,
     interval,
     maxAge: 3000,

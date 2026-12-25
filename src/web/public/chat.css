@@ -57,6 +57,14 @@
     animation: hud-breath 2.6s ease-in-out var(--hud-breath-at, 0s) infinite
       alternate;
   }
+  /* Asleep: slow and deep. Sad: a heavier sigh, head down. */
+  .hud-live .hud-char[data-mood="sleep"] .hud-breath {
+    animation: hud-doze 2.9s ease-in-out infinite alternate;
+  }
+  .hud-live .hud-char[data-mood="sad"] .hud-breath {
+    animation: hud-doze 3.8s ease-in-out var(--hud-breath-at, 0s) infinite
+      alternate;
+  }
   .hud-live .hud-char[data-talk] .hud-mouth {
     animation: hud-flap-a 0.96s ease-in-out infinite;
   }
@@ -90,6 +98,14 @@
   }
   to {
     transform: scale(0.993, 1.017);
+  }
+}
+@keyframes hud-doze {
+  from {
+    transform: scale(1.012, 0.978);
+  }
+  to {
+    transform: scale(0.988, 1.03);
   }
 }
 @keyframes hud-flap-a {

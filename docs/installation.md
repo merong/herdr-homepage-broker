@@ -41,7 +41,7 @@ herdr --session homepage plugin action invoke web-status --plugin herdr-homepage
 
 - 세션: `homepage`, 동시 프로젝트: 기본 2개(`maxProjects` 1~16).
 - pane 풀: homepage 세션의 workspace `homepage:pool` 에 방식마다 기본 5개(`pool`). 실행이 허용된 브로커가 세션에 연결되면 자동으로 만들어집니다. 원하지 않으면 `"pool": {"claude":0,"agy":0}`.
-- 제작 방식: Claude(기본)와 Gemini Neon(agy). agy 는 서버에 agy 가 설치·로그인돼 있고 Herdr 가 `--kind agy` 를 지원할 때만 고를 수 있습니다.
+- 제작 방식: Claude(기본)와 Gemini Neon(agy). agy 는 서버에 agy 가 설치·로그인돼 있고 Herdr 가 `--kind agy` 를 지원할 때만 고를 수 있습니다. agy 방식의 이미지를 유료 API 로 만들려면 `uv` 를 설치하고 `node dist/src/cli.js images key` 로 키를 등록합니다(선택, [사용법](usage.md)의 "유료 이미지 API 연결").
 - 에이전트: Herdr PM 1명, `claude-opus-5-5`, high. PM이 디자인·카피·이미지·구현을 직접 진행하며 서브에이전트는 이미지 병렬 생성에만 씁니다.
 - 스킬: 설치 checkout의 `claude-plugin/homepage-studio`에 `homepage-studio` 스킬, 시각 판단 스킬 `design-taste`(taste-skill 발췌본)·`high-end-visual-design`(taste-skill 원본)·`frontend-design`, 스크린샷 스크립트 `look.py`를 포함합니다. 신규 PM에 `--plugin-dir`로 로드합니다. 설치된 Higgsfield 스킬은 필요한 references만 참조하며, 명시적인 `skills` 경로는 추가로 주입합니다. 레거시 run은 기존 Higgsfield 스킬 자동 검색 방식을 유지합니다.
 - MCP: Claude.ai에 연결된 Higgsfield의 기존 인증을 사용합니다. 별도 broker stdio 매핑은 필요하지 않습니다. 선택적으로 `mcp` 설정을 제공하면 기존 broker stdio 방식으로 동작합니다.

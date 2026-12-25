@@ -47,6 +47,93 @@ a.toolbar-brand:hover {
 #brand-mascot :is(.hud-arm, .hud-shadow) {
   display: none;
 }
+.mascot {
+  display: block;
+}
+/* The three on the empty dashboard. */
+.welcome {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
+}
+.welcome > span {
+  width: 84px;
+}
+.welcome > [data-role="concept"] {
+  width: 112px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* One hop when the overall state changes, then only a quiet loop. */
+  .mascot.hud-live {
+    animation: mascot-hop 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
+    transform-origin: 50% 90%;
+  }
+  .mascot.hud-live[data-state="busy"] .hud-bob {
+    animation: mascot-bob 1.7s ease-in-out infinite alternate;
+  }
+  .mascot.hud-live[data-state="ask"] .hud-bob {
+    animation: mascot-tilt 2.8s ease-in-out infinite;
+  }
+  .welcome.hud-live > span {
+    animation: welcome-in 0.5s cubic-bezier(0.34, 1.5, 0.64, 1)
+      calc(var(--i) * 0.12s) both;
+  }
+  .welcome.hud-live [data-role="concept"] .hud-arm-f .hud-arm-wave {
+    animation: welcome-wave 3.4s ease-in-out 0.5s infinite;
+  }
+}
+@keyframes mascot-hop {
+  30% {
+    transform: translateY(-5px) scale(0.96, 1.06);
+  }
+  62% {
+    transform: scale(1.08, 0.9);
+  }
+}
+@keyframes mascot-bob {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(3deg);
+  }
+}
+@keyframes mascot-tilt {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  12%,
+  36% {
+    transform: rotate(-9deg);
+  }
+  24% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes welcome-in {
+  from {
+    transform: translateY(30%) scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes welcome-wave {
+  7%,
+  21%,
+  35% {
+    transform: translate(-3px, -6px) rotate(-24deg);
+  }
+  14%,
+  28% {
+    transform: translate(3px, -5px) rotate(14deg);
+  }
+  44%,
+  100% {
+    transform: none;
+  }
+}
 @media (max-width: 880px) {
   .toolbar.app-toolbar {
     column-gap: 5px;

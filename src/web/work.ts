@@ -1,6 +1,6 @@
 // The same checkpoint drives the stage bar, terminal and cast. A role is a
 // visualisation of assigned work, never a new session or a dispatch request.
-import type { Role, WorkRole } from "../contracts/types.js";
+import type { Activity, Role, WorkRole } from "../contracts/types.js";
 
 interface WorkTask {
   task_id: string;
@@ -8,6 +8,7 @@ interface WorkTask {
   role: Role;
   status: string;
   active_roles?: WorkRole[];
+  activity?: Activity[];
   media_active?: boolean;
   result: string | null;
   updated_at: string | null;
@@ -19,8 +20,15 @@ export interface WorkProject {
   orchestration: { mode: string } | null;
   status: string;
   resume_required: boolean;
+  execution_requested?: boolean;
   stall: { task_id: string } | null;
-  input_requests: { status: string; task_id: string; agent_id: string }[];
+  input_requests: {
+    status: string;
+    task_id: string;
+    agent_id: string;
+    kind?: string;
+    question?: string;
+  }[];
   agents: {
     agent_id: string;
     task_id: string | null;
@@ -68,10 +76,22 @@ function rolesFor(
 
 export interface WorkFrame {
   active: WorkRole[];
+  // Roles that need the user, and among them the ones that stopped answering.
   attention: WorkRole[];
+  silent: WorkRole[];
   state: string;
   stage: string;
+  // Task ID behind `stage`: what the page in the middle is being made of.
+  step: string;
   report?: { at: string; text: string };
+  // What the active roles said they are doing, and the PM's own sentence for
+  // a report without that.
+  activity: Activity[];
+  said?: string;
+  // Notes written in this stretch belong to this frame: after `from`, up to
+  // `to` (open while the run is live).
+  from: string;
+  to?: string;
 }
 
 export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
@@ -83,10 +103,16 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
   const report = last && { at: last.updated_at!, text: last.result! };
   const active = new Set<WorkRole>();
   const attention = new Set<WorkRole>();
+  const silent = new Set<WorkRole>();
   const titles = new Set<string>();
+  const activity: Activity[] = [];
+  let said: string | undefined;
   const questions = p.input_requests.filter((q) => q.status !== "answered");
   const processing = ["running", "retrying"].includes(p.status);
   const paused = p.resume_required || p.status === "paused";
+  // A question can outlive the work: a paused, queued or finished run keeps
+  // its state and still shows who is asking.
+  const resting = paused || ["queued", "review_pending"].includes(p.status);
   let stale = false;
   const focus =
     running[0] ??
@@ -105,6 +131,7 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
         (owner?.runtime.fresh && owner.runtime.status === "blocked")
       ) {
         attention.add(native ? "pm" : t.role);
+        if (p.stall?.task_id === t.task_id) silent.add(native ? "pm" : t.role);
         continue;
       }
       if (!processing || t.status !== "running") continue;
@@ -121,12 +148,24 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
         !["working", "busy"].includes(owner.runtime.status)
       )
         continue;
-      for (const role of rolesFor(native, t, t.active_roles)) {
+      const working = rolesFor(native, t, t.active_roles);
+      for (const role of working) {
         active.add(role);
         titles.add(stageName(t));
       }
+      activity.push(
+        ...(t.activity ?? []).filter((a) => working.includes(a.role)),
+      );
+      // Roles are cleared with every assignment, so a sentence that came with
+      // roles is about this attempt.
+      if (t.active_roles) said ??= t.result ?? undefined;
     }
   }
+  if (!unavailable && resting)
+    for (const q of questions) {
+      const owner = p.agents.find((a) => a.agent_id === q.agent_id);
+      attention.add(native ? "pm" : (owner?.role ?? "pm"));
+    }
   const state = unavailable
     ? "offline"
     : paused
@@ -135,7 +174,7 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
         ? "working"
         : p.stall
           ? "stalled"
-          : attention.size || (processing && questions.length)
+          : (!resting && attention.size) || (processing && questions.length)
             ? "waiting_input"
             : processing && stale
               ? "stale"
@@ -146,12 +185,17 @@ export function currentWork(p: WorkProject, unavailable = false): WorkFrame {
     state,
     active: [...active],
     attention: [...attention],
+    silent: [...silent],
+    step: focus?.task_id ?? "",
     stage: titles.size
       ? [...titles].join(" · ")
       : focus
         ? stageName(focus)
         : "",
     report,
+    activity,
+    said,
+    from: report?.at ?? "",
   };
 }
 
@@ -164,6 +208,7 @@ interface HistoryEvent {
   status?: string;
   result?: string;
   active_roles?: WorkRole[];
+  activity?: Activity[];
 }
 
 // Only recorded milestones of this run, in chronological order. Historical
@@ -194,8 +239,14 @@ export function recordedWork(
       state: "replay",
       active: rolesFor(native, task, roles),
       attention: [],
+      silent: [],
       stage,
+      step: task.task_id,
       report: { at: e.at, text: start ? stage + " 작업 시작" : e.result! },
+      activity: e.activity ?? [],
+      said: start ? undefined : e.result,
+      from: frames.at(-1)?.report!.at ?? "",
+      to: e.at,
     });
   }
   return frames;

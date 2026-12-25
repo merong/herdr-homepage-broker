@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { agyModels, engines, poolStates } from "../dist/src/contracts/types.js";
 import {
+  activeRolesSchema,
   activitySchema,
   fullCommandSchema,
 } from "../dist/src/contracts/validate.js";
@@ -127,7 +128,8 @@ const outputs = {
           ],
           properties: {
             task_id: { type: "string" },
-            active_roles: activitySchema,
+            active_roles: activeRolesSchema,
+            activity: activitySchema,
             role: { enum: ["pm", "developer", "designer"] },
             status: {
               enum: [

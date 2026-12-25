@@ -19,11 +19,11 @@
 | 랜딩 HTML | `<html lang="ko" data-theme="light">`, `<body class="landing">`, `#landing` 안에 정적 fallback | `src/web/public/landing.html:2,21,24-34` |
 | CSS 로드 순서 | `/tokens.css` → `/bundle.css` → `/landing.css` (chat.css·app.css·work.css는 불러오지 않음) | `landing.html:16-18` |
 | JS | `/legacy.js`, `/theme.js`(head, 동기) → `/ui/components.js`(defer) | `landing.html:14-15,19` |
-| 마운트 | `main.tsx`가 `#landing`을 찾으면 자식을 비우고 `Landing`을 직접 `createRoot().render` | `src/web/ui/main.tsx:100-104` |
-| 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Character role="concept"`를 마운트 | `main.tsx:94-96`, `src/web/public/dashboard.html:26` |
-| 구역 순서 | Header → main#main[Hero → Studio → LiveLine → Team → Flow → Showcase → Watch → Faq → Closing] → Footer | `src/web/ui/Landing.tsx:920-952` |
-| 랜딩이 bundle.css에서 빌려 쓰는 클래스 | `.icon`·`.icon-sm`·`.icon-xs`, `.num`, `.mono`, `.muted`, `.dot[data-state]`, `.badge`·`.badge-mono`·`.badge[data-tone="ok"]`, `.segments`·`.segment`, `.icon-btn` | `bundle.css:28-57,147,184,206,216,240-260,263,269` / 사용처 `Landing.tsx:259,281,291,570,655,871-872`, `Showcase.tsx:85-112,193` |
-| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:566-567`, `src/web/public/media/` |
+| 마운트 | `main.tsx`가 `#landing`을 찾으면 자식을 비우고 `Landing`을 직접 `createRoot().render` | `src/web/ui/main.tsx:110-114` |
+| 대시보드 마스코트 | 같은 번들이 `#brand-mascot`에 `Mascot`(`studio/Welcome.tsx`)를 마운트하고 셸이 `BrokerUI.mascot(state)`로 상태를 넘김 | `main.tsx:100-101`, `src/web/public/dashboard.html:26` |
+| 구역 순서 | Header → main#main[Hero → Studio → LiveLine → Team → Flow → Showcase → Watch → Faq → Closing] → Footer | `src/web/ui/Landing.tsx:980-1012` |
+| 랜딩이 bundle.css에서 빌려 쓰는 클래스 | `.icon`·`.icon-sm`·`.icon-xs`, `.num`, `.mono`, `.muted`, `.dot[data-state]`, `.badge`·`.badge-mono`·`.badge[data-tone="ok"]`, `.segments`·`.segment`, `.icon-btn` | `bundle.css:28-57,147,184,206,216,240-260,263,269` / 사용처 `Landing.tsx:259,281,291,606,715,931-932`, `Showcase.tsx:85-112,193` |
+| 정적 미디어 | `/media/meeting.webm`(1,298,828B), `/media/meeting.webp`(47,056B, 1440×560) | `src/web/server.ts:568-569`, `src/web/public/media/` |
 | 구역 앵커 | `#main #studio #ask #team #examples #showcase #flow #watch #faq` 는 대시보드로 넘기지 않음 | `src/web/public/legacy.js:6-16` |
 
 ## 1. 랜딩 전용 변수
@@ -33,7 +33,7 @@
 | 변수 | 값 | 근거 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | `--lp-max` | `1140px` (`.lp-studio` 안에서는 `1010px`) | `landing.css:3`, `:827` | `.lp-wrap` 최대 폭 `:48` |
-| `--lp-gutter` | `clamp(16px, 4vw, 48px)` | `:4` | `.lp-wrap` 좌우 패딩 `:50`, `.lp-nav` 드롭다운 right `:297`, `.lp-fallback` `:2012` |
+| `--lp-gutter` | `clamp(16px, 4vw, 48px)` | `:4` | `.lp-wrap` 좌우 패딩 `:50`, `.lp-nav` 드롭다운 right `:297`, `.lp-fallback` `:2022` |
 | `--lp-head` | `74px` (≤559px: `62px`) | `:5`, `:318` | `.lp-bar-in` 높이 `:238` |
 | `--lp-page` | `var(--bg-content)` | `:6` | `.landing` 배경 `:14`, 히어로 그라디언트 끝 `:365` |
 | `--lp-r-big` | `24px` | `:7` | cinema·member·flow-step·empty·watch-item, close-band(`+ --r-md`) |
@@ -64,60 +64,60 @@
 
 역할 → tone 대응은 `src/web/ui/Cast.tsx:20-31`의 `CAST`, 칩 tone은 `Landing.tsx:118-191`의 `sites[].tone`.
 
-### 1.3 `--cast-size` (캐릭터 폭; `.cast { width: var(--cast-size, 96px); aspect-ratio: 1 }`, `landing.css:2020-2027`)
+### 1.3 `--cast-size` (캐릭터 폭; `.cast { width: var(--cast-size, 96px); aspect-ratio: 1 }`, `landing.css:2030-2037`)
 
 | 구역 | 값 | 근거 |
 | --- | --- | --- |
-| 기본값 | `96px` | `:2023` |
+| 기본값 | `96px` | `:2033` |
 | 헤더·푸터 로고 `.lp-brand .lp-logo` | `44px` (≤559px `37px`) | `:249`, `:328` |
 | 히어로 단계 줄 `.lp-pipe-stage` | 1·4번째 `clamp(90px, 13.6vw, 148px)`, 2번째 `clamp(88px, 13.1vw, 142px)`, 3번째 `clamp(96px, 14.35vw, 156px)`; ≤539px 전부 `min(21.7vw, 102px)` | `:452,457,460`, `:783` |
 | 스튜디오 미리보기 `.lp-makers .cast` | `14cqw`, `[data-active]`는 `16cqw` (컨테이너 `.lp-screen`) | `:1162,1183`, `:894` |
 | 팀 카드 `.lp-member` | `clamp(88px, 11vw, 132px)` | `:1323` |
-| 진행 방식 `.lp-flow-art` / `.lp-flow-bots` / `.lp-flow-done` | `56px` / `44px` / `46px` | `:1406,1419,1451` |
-| 제작 사례 빈 상태 `.lp-empty-cast` | `72px` | `:1701` |
-| 마무리 띠 `.lp-close-cast .cast` | `min(80px, 10.2cqw)`, 이웃끼리 `margin-left: calc(var(--cast-size) * -0.12)` | `:1878,1881` |
+| 진행 방식 `.lp-flow-art` / `.lp-flow-bots` / `.lp-flow-done` | `56px` / `44px` / `46px` | `:1416,1429,1461` |
+| 제작 사례 빈 상태 `.lp-empty-cast` | `72px` | `:1711` |
+| 마무리 띠 `.lp-close-cast .cast` | `min(80px, 10.2cqw)`, 이웃끼리 `margin-left: calc(var(--cast-size) * -0.12)` | `:1888,1891` |
 
 ## 2. 타이포그래피
 
 - 본문 글꼴: `landing.css`에 `font-family` 선언이 없고 `bundle.css:8-10`의 `body { font-family: var(--font-ui) }`를 상속합니다. `--font-ui`·`--font-display`·`--font-mono` 정의는 `tokens.css:169-175`.
-- `--font-display`(`ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif`)를 쓰는 곳: `.lp-h1, .lp-h2, .lp-h3, .lp-brand, .lp-close-title, .lp-studio-top h2` (`landing.css:106-116`, 공통 `font-weight:800; letter-spacing:-0.04em; line-height:1.23`), `.lp-mock-copy b`(`:1070`). 랜딩 밖에서는 `app.css:40`(툴바 브랜드), `work.css:41`(스튜디오 머리 제목 줄), `work.css:160`(`.ws-line`).
-- `--font-mono`: `.landing code`(`:41-43`), bundle의 `.mono`·`.badge-mono`.
+- `--font-display`(`ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", -apple-system, sans-serif`)를 쓰는 곳: `.lp-h1, .lp-h2, .lp-h3, .lp-brand, .lp-close-title, .lp-studio-top h2` (`landing.css:106-116`, 공통 `font-weight:800; letter-spacing:-0.04em; line-height:1.23`), `.lp-mock-copy b`(`:1070`). 랜딩 밖에서는 `app.css:40`(툴바 브랜드), `work.css:62`(스튜디오 머리 제목 줄), `work.css:219`(`.ws-line`).
+- `--font-mono`: `.landing code`(`:62-64`), bundle의 `.mono`·`.badge-mono`.
 
 | 역할 | 선택자 | 크기 | 굵기 | 자간 | 행간 | 근거 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 히어로 제목 | `.lp-h1` | `clamp(36px, 4.65vw, 64px)`; ≤539px `clamp(34px, 9vw, 42px)` | 800 | `-0.05em`, `word-spacing: 0.06em`, `text-wrap: balance` | 1.23; ≤539px 1.15 | `:117-122`, `:743-746` |
-| 제목 강조 | `.lp-h1 mark` | — | — | 색 `var(--accent-fill)`, 배경 없음 | — | `:123-126` |
-| 구역 제목 | `.lp-h2` | `clamp(24px, 2.7vw, 34px)`, `text-wrap: balance`, `.lp-head` 안 nowrap(≤559px 해제) | 800 | `-0.04em` | 1.23 | `:127-130,1285-1287,1310-1314` |
-| 스튜디오 제목 | `.lp-studio-top h2` | `clamp(22px, 2.25vw, 28px)`; ≤640px `clamp(16px, 4.8vw, 22px)` | 800 | `-0.04em` | 1.23 | `:846-849,1205-1208` |
-| 마무리 제목 | `.lp-close-title` | `clamp(26px, 3.2vw, 38px)` | 800 | `-0.035em` | 1.32 | `:1857-1862` |
-| 카드 제목(팀) | `.lp-h3` | `clamp(19px, 1.7vw, 22px)` | 800 | `-0.04em` | 1.23 | `:131-133` |
-| 카드 제목(지켜보기) | `.lp-h4` | `17px` | 700 | `-0.01em` | 1.42 | `:134-139` |
-| 카드 제목(진행) | `.lp-flow-title` | `20px` | 800 | `-0.02em` | 상속 | `:1378-1385` |
-| 카드 제목(사례) | `.lp-case-title h3` | `18px` | 800 | `-0.02em` | 1.35 | `:1653-1658` |
-| 빈 상태 제목 | `.lp-empty-title` | `18px` | 800 | — | 상속 | `:1703-1707` |
-| 브랜드 | `.lp-brand` | `20px`; ≤559px `17px`; ≤370px `15px` | 800 | `-0.045em` | 1.23 | `:240-247,323-326,347-349` |
-| 리드 | `.lp-lead` | `clamp(16px, 1.42vw, 19px)`; 히어로 ≤539px `clamp(14px, 3.7vw, 16px)` | 상속 | `-0.023em` | 1.55 | `:140-145,750-753` |
-| 본문 | `.lp-body` | `15px`, `var(--text-2)` | 상속 | — | 1.7 | `:146-150` |
-| 구역 부제 | `.lp-head-sub` | `15px`, `var(--text-2)` | — | — | 상속(1.65) | `:1295-1298` |
-| FAQ 질문 / 답 | `.lp-faq summary` / `.lp-faq details p` | `16px` / `15px` | 700 / 상속 | — | 1.5 / 1.75 | `:1793-1805,1817-1822` |
-| 입력칸 | `.lp-ask textarea` | `clamp(17px, 1.5vw, 20px)`; ≤539px `16px` | 상속 | `-0.02em` | 1.5 | `:525-543,796-798` |
-| 버튼 | `.lp-btn` / `-sm` / `-lg` | `15px` / `14px` / `16px` | 700 | — | 1.2 | `:162-210` |
-| 글자 링크 | `.lp-text-link`, `.lp-watch-cta-go` | `14px` | 600 / 700 | — | — | `:211-218,1753-1760` |
-| 내비 | `.lp-nav a` | `14px` | 650 | — | — | `:264-269` |
-| 칩 | `.lp-chip` | `14px`; ≤880px `13px`; ≤539px `clamp(12px, 3.25vw, 14px)` | 600 | ≤740px `-0.03em` | 1.2 | `:607-622,680-685,701-705,816-819` |
-| 말풍선 | `.lp-pipe-bubble` / `.lp-flow-say` | `13px`(≤740px `12px`) / `12px` | 700 | — | — / 1.4 | `:478-479,733-736,1414-1416` |
-| 탭·단계 버튼 | `.lp-tabs button` / `.lp-steps button` | `14px` / `13px`(≤780px `12px`); 탭 ≤640px `12px` | 650 | — | 1.4 | `:860-869,926-929,1195-1198,1212-1216` |
-| 컨트롤 줄 | `.lp-controls`, `.lp-time` | `14px`→`13px`(≤780)→`12px`(≤640); 시간 `13px`→`11px`, tabular-nums | — | — | — | `:904-910,921-925,1186-1191,1225,1242-1244` |
-| 상태 줄 | `.lp-live` | `14px`; ≤640px `12px` | — | — | — | `:955-962,1245-1249` |
-| 역할 라벨 | `.lp-member-role` | `13px`, `var(--tone-ink)` | 800 | — | — | `:1333-1337` |
-| 메타 | `.lp-member-meta`(`.mono`) / `.lp-case-meta` / `.lp-outs li`·`.lp-flow-note` | `12px` / `13.5px` / `13.5px` | — | — | — | `:1344-1348,1659-1663,1523,1528` |
-| 작은 꼬리표 | `.lp-case-tag` / `.lp-case-url` / `.lp-input-hint` | `12px` 700 / `11px` / `12px` | — | — | — | `:1568-1569,1594,578` |
-| 보조 안내 | `.lp-ask-note`, `.lp-example` | `14px`(예시 버튼 600; ≤539px `13px`) | — | — | — | `:560-568,591-596,799-801` |
-| 뷰어 | `.lp-viewer-title` / `.lp-viewer-foot` | `15px` 600 / `13px` | — | — | — | `:1928-1933,1961` |
-| 푸터 | `.lp-foot` | `13px`, `var(--text-2)` | — | — | — | `:1974-1978` |
-| 가상 브라우저 | `.lp-mock-*` | 전부 `cqw`: 주소 `1.24cqw`, 내비 `1.24cqw`(이름 `1.7cqw`), 카피 `800 2.46cqw/1.18`, CTA `1.2cqw` 650, 카드 `1.25cqw` 650, 배지 `1.32cqw` 700 | — | 카피 `-0.04em` | — | `:1030,1045,1049,1070-1071,1076-1077,1108-1109,1141-1142` |
+| 히어로 제목 | `.lp-h1` | `clamp(36px, 4.65vw, 64px)`; ≤539px `clamp(34px, 9vw, 42px)` | 800 | `-0.05em`, `word-spacing: 0.06em`, `text-wrap: balance` | 1.23; ≤539px 1.15 | `:138-143`, `:867-870` |
+| 제목 강조 | `.lp-h1 mark` | — | — | 색 `var(--accent-fill)`, 배경 없음 | — | `:144-147` |
+| 구역 제목 | `.lp-h2` | `clamp(24px, 2.7vw, 34px)`, `text-wrap: balance`, `.lp-head` 안 nowrap(≤559px 해제) | 800 | `-0.04em` | 1.23 | `:214-217,1372-1374,1397-1401` |
+| 스튜디오 제목 | `.lp-studio-top h2` | `clamp(22px, 2.25vw, 28px)`; ≤640px `clamp(16px, 4.8vw, 22px)` | 800 | `-0.04em` | 1.23 | `:933-936,1292-1295` |
+| 마무리 제목 | `.lp-close-title` | `clamp(26px, 3.2vw, 38px)` | 800 | `-0.035em` | 1.32 | `:1944-1949` |
+| 카드 제목(팀) | `.lp-h3` | `clamp(19px, 1.7vw, 22px)` | 800 | `-0.04em` | 1.23 | `:152-154` |
+| 카드 제목(지켜보기) | `.lp-h4` | `17px` | 700 | `-0.01em` | 1.42 | `:155-160` |
+| 카드 제목(진행) | `.lp-flow-title` | `20px` | 800 | `-0.02em` | 상속 | `:1465-1472` |
+| 카드 제목(사례) | `.lp-case-title h3` | `18px` | 800 | `-0.02em` | 1.35 | `:1740-1745` |
+| 빈 상태 제목 | `.lp-empty-title` | `18px` | 800 | — | 상속 | `:1790-1794` |
+| 브랜드 | `.lp-brand` | `20px`; ≤559px `17px`; ≤370px `15px` | 800 | `-0.045em` | 1.23 | `:316-323,532-535,556-558` |
+| 리드 | `.lp-lead` | `clamp(16px, 1.42vw, 19px)`; 히어로 ≤539px `clamp(14px, 3.7vw, 16px)` | 상속 | `-0.023em` | 1.55 | `:227-232,874-877` |
+| 본문 | `.lp-body` | `15px`, `var(--text-2)` | 상속 | — | 1.7 | `:167-178` |
+| 구역 부제 | `.lp-head-sub` | `15px`, `var(--text-2)` | — | — | 상속(1.65) | `:1382-1385` |
+| FAQ 질문 / 답 | `.lp-faq summary` / `.lp-faq details p` | `16px` / `15px` | 700 / 상속 | — | 1.5 / 1.75 | `:1880-1892,1904-1909` |
+| 입력칸 | `.lp-ask textarea` | `clamp(17px, 1.5vw, 20px)`; ≤539px `16px` | 상속 | `-0.02em` | 1.5 | `:639-667,920-922` |
+| 버튼 | `.lp-btn` / `-sm` / `-lg` | `15px` / `14px` / `16px` | 700 | — | 1.2 | `:200-254` |
+| 글자 링크 | `.lp-text-link`, `.lp-watch-cta-go` | `14px` | 600 / 700 | — | — | `:298-305,1840-1847` |
+| 내비 | `.lp-nav a` | `14px` | 650 | — | — | `:340-360` |
+| 칩 | `.lp-chip` | `14px`; ≤880px `13px`; ≤539px `clamp(12px, 3.25vw, 14px)` | 600 | ≤740px `-0.03em` | 1.2 | `:731-746,804-809,825-829,940-943` |
+| 말풍선 | `.lp-pipe-bubble` / `.lp-flow-say` | `13px`(≤740px `12px`) / `12px` | 700 | — | — / 1.4 | `:565-566,820-823,1501-1503` |
+| 탭·단계 버튼 | `.lp-tabs button` / `.lp-steps button` | `14px` / `13px`(≤780px `12px`); 탭 ≤640px `12px` | 650 | — | 1.4 | `:947-956,1013-1016,1282-1285,1299-1303` |
+| 컨트롤 줄 | `.lp-controls`, `.lp-time` | `14px`→`13px`(≤780)→`12px`(≤640); 시간 `13px`→`11px`, tabular-nums | — | — | — | `:991-997,1008-1012,1273-1278,1312,1329-1331` |
+| 상태 줄 | `.lp-live` | `14px`; ≤640px `12px` | — | — | — | `:1042-1049,1332-1336` |
+| 역할 라벨 | `.lp-member-role` | `13px`, `var(--tone-ink)` | 800 | — | — | `:1420-1424` |
+| 메타 | `.lp-member-meta`(`.mono`) / `.lp-case-meta` / `.lp-outs li`·`.lp-flow-note` | `12px` / `13.5px` / `13.5px` | — | — | — | `:1431-1435,1746-1750,1610,1615` |
+| 작은 꼬리표 | `.lp-case-tag` / `.lp-case-url` / `.lp-input-hint` | `12px` 700 / `11px` / `12px` | — | — | — | `:1655-1656,1681,665` |
+| 보조 안내 | `.lp-ask-note`, `.lp-example` | `14px`(예시 버튼 600; ≤539px `13px`) | — | — | — | `:684-692,715-720,923-925` |
+| 뷰어 | `.lp-viewer-title` / `.lp-viewer-foot` | `15px` 600 / `13px` | — | — | — | `:2015-2020,2048` |
+| 푸터 | `.lp-foot` | `13px`, `var(--text-2)` | — | — | — | `:2061-2065` |
+| 가상 브라우저 | `.lp-mock-*` | 전부 `cqw`: 주소 `1.24cqw`, 내비 `1.24cqw`(이름 `1.7cqw`), 카피 `800 2.46cqw/1.18`, CTA `1.2cqw` 650, 카드 `1.25cqw` 650, 배지 `1.32cqw` 700 | — | 카피 `-0.04em` | — | `:1117,1132,1136,1157-1158,1163-1164,1195-1196,1228-1229` |
 
-쓰는 굵기: 600, 650, 700, 800. 쓰는 색 토큰: `--text-1/2/3`, `--accent-text`, `--accent-fill`, `--tone-ink`, `--danger-text`(`.lp-ask-note[role="alert"]`, `:597-599`).
+쓰는 굵기: 600, 650, 700, 800. 쓰는 색 토큰: `--text-1/2/3`, `--accent-text`, `--accent-fill`, `--tone-ink`, `--danger-text`(`.lp-ask-note[role="alert"]`, `:1161-1163`).
 
 ## 3. 컴포넌트·패턴
 
@@ -125,7 +125,7 @@
 
 ### 3.1 건너뛰기 링크 · 숨김 글자
 
-- `.lp-skip`: `position:absolute; left:-9999px`, 포커스되면 `left:12px; top:10px; z-index:30; padding:6px 12px; border-radius:var(--r-card); background:var(--surface-pop); box-shadow:var(--shadow-pop)` (`landing.css:52-64`). 대상은 `<main id="main" tabIndex={-1}>`(`Landing.tsx:923`), `.landing main:focus { outline:none }`(`:44-46`).
+- `.lp-skip`: `position:absolute; left:-9999px`, 포커스되면 `left:12px; top:10px; z-index:30; padding:6px 12px; border-radius:var(--r-card); background:var(--surface-pop); box-shadow:var(--shadow-pop)` (`landing.css:52-64`). 대상은 `<main id="main" tabIndex={-1}>`(`Landing.tsx:983`), `.landing main:focus { outline:none }`(`:44-46`).
 - `.lp-sr`: 1×1px, `clip-path: inset(50%)` (`:65-72`). 쓰는 곳: 입력칸 label, 단계 이름, 숨긴 안내 문장.
 
 ```html
@@ -137,7 +137,7 @@
 - 용도: 고정 머리. 브랜드, 구역 내비 6개(`#studio #team #flow #showcase #watch #faq`), 대시보드 버튼, 제작 요청 CTA.
 - 값: `position:sticky; top:0; z-index:20; background: color-mix(in srgb, var(--sky) 88%, transparent); backdrop-filter: blur(18px)`(`:224-231`). 안쪽 `.lp-bar-in`은 `max-width:1376px; height:var(--lp-head); gap:18px`(`:232-239`). 내비 간격 `clamp(18px, 2.3vw, 34px)`(`:262`).
 - 상태: 내비 hover `color: var(--accent-text)`(`:270-272`). ≤1060px에서 내비는 드롭다운(`position:absolute; top:calc(100% - 2px); right:var(--lp-gutter); min-width:180px; padding:10px; background:var(--surface-pop); box-shadow:var(--shadow-pop); border-radius:var(--r-xl)`)이 되고 `data-expanded`가 있을 때만 `display:grid`(`:293-307`). 드롭다운 항목 `padding:10px 14px; border-radius:var(--r-lg)`, hover `var(--surface-2)`(`:308-314`). 메뉴 버튼 `.lp-menu` 36×40(`:280-286`).
-- CTA는 `health.read_only`가 false일 때만 그립니다(`Landing.tsx:261-268,895`). ≤559px에서 `.lp-bar-request`는 숨김(`:320-322`).
+- CTA는 `health.read_only`가 false일 때만 그립니다(`Landing.tsx:261-268,955`). ≤559px에서 `.lp-bar-request`는 숨김(`:320-322`).
 - 접근성: `<header>`, 브랜드 링크 `aria-label="Homepage Broker"`, 메뉴 버튼 `aria-label="메뉴" aria-controls="lp-nav" aria-expanded`, `<nav aria-label="랜딩 페이지 구역">`. 열린 상태에서 바깥 `pointerdown`·`focusin`이면 닫고, Escape면 닫고 메뉴 버튼으로 포커스(`Landing.tsx:206-225`). 내비 안을 누르면 닫음(`:248`).
 
 ```html
@@ -166,7 +166,7 @@
 | `.lp-btn-lg` | `min-height:52px; padding:0 26px; 16px` | `:206-210` |
 | `.lp-ask-send` | `min-height:46px; padding:0 20px`, 아이콘 19px·stroke 2.2; ≤539px `41px; 0 14px; 14px; gap:5px` | `:582-590,802-807` |
 | 머리 버튼(≤559px) | `min-height:34px; 13px; padding:0 12px; gap:5px`; ≤370px 아이콘 숨김 | `:333-338,344-346` |
-| 마무리 띠 안 primary | `border: 2px solid var(--surface-1)` 추가 | `:1883-1885` |
+| 마무리 띠 안 primary | `border: 2px solid var(--surface-1)` 추가 | `:1893-1895` |
 | `.lp-text-link` | `inline-flex; gap:4px; 14px 600; color:var(--accent-text)`; hover 밑줄 | `:211-221` |
 | `.lp-example`(예시 넣기) | `gap:6px; padding:6px 2px; 14px 600; var(--text-2)`, 아이콘 18px `var(--accent-fill)`; hover `var(--accent-text)` | `:560-576` |
 | `.lp-play` | 36px 원, `var(--accent-fill)`/`var(--on-accent)`; hover `var(--accent-text)`; `:disabled` `background:var(--text-3)`; ≤640px 32px | `:934-954,1227-1230` |
@@ -177,10 +177,10 @@
 - 버튼 리셋: `:where(.landing) :where(button) { cursor:pointer; background:none; border:0; padding:0 }`, `.landing button:enabled { cursor:pointer }`(`:32-40`). bundle의 `button { cursor: default }`(`bundle.css:19-23`)를 되돌린 것.
 - 랜딩 CSS에 `:active` 규칙과 버튼별 `:focus-visible` 규칙은 없습니다(전역 링만).
 
-### 3.4 히어로 `.lp-hero` (`Landing.tsx:485-537`)
+### 3.4 히어로 `.lp-hero` (`Landing.tsx:500-552`)
 
 - 틀: `position:relative; isolation:isolate; overflow:clip; text-align:center; background: linear-gradient(180deg, var(--sky), #daefff 43%, #eef6ff 78%, var(--lp-page))`(`landing.css:356-368`). 안쪽 `.lp-hero-in` 패딩 `clamp(46px, 5.5vw, 84px)` / `clamp(48px, 5.3vw, 78px)`(`:437-440`).
-- 하늘 장면 `.lp-sky`(`Landing.tsx:467-483`, `landing.css:369-436`): `position:absolute; inset:0; z-index:-1; max-width:1820px; margin:auto; pointer-events:none; user-select:none`, 자식은 모두 `position:absolute`.
+- 하늘 장면 `.lp-sky`(`Landing.tsx:482-498`, `landing.css:369-436`): `position:absolute; inset:0; z-index:-1; max-width:1820px; margin:auto; pointer-events:none; user-select:none`, 자식은 모두 `position:absolute`.
 
 | 레이어 | 아트 | 위치·크기(기본) | 근거 |
 | --- | --- | --- | --- |
@@ -191,7 +191,8 @@
 | `.lp-plane` | 인라인 SVG 점선 경로 + `plane.webp` | `top:11%; right:11%; width:clamp(120px, 13%, 220px)`; 경로 `stroke:var(--accent); opacity:.54; stroke-width:1.7; stroke-dasharray:5 7`; 비행기 img `width:40%; right:-7%; top:-15%; rotate(6deg)` | `:396-418` |
 
 - 접근성: `<section aria-labelledby="lp-hero-title">`, `.lp-sky`는 `aria-hidden`, 이미지 `alt=""`.
-- 단계 줄 `.lp-pipe`(`Landing.tsx:420-465`, `landing.css:444-498`): `<ol aria-label="Claude PM의 작업 단계">`에 `stages` 4개(`Studio.tsx:26-31`). `li.lp-pipe-stage`에 `data-state="doing|done|wait"`, `data-tone`. CSS가 있는 상태는 `doing`뿐: 말풍선 `opacity:1; transform:translate(-50%, 0)`(`:495-498`). 말풍선 `.lp-pipe-bubble`: `bottom:calc(100% + 8px); padding:6px 14px; border-radius:18px; background:var(--surface-1); box-shadow:var(--lp-shadow); color:var(--tone-ink)`, 꼬리는 `::after` 12×12px `rotate(45deg)`(`:468-494`). 캐릭터는 `.hud-shadow` 숨김, `margin-bottom:calc(-0.21 * var(--cast-size))`로 입력칸에 겹침(`:462-467`). hover한 단계가 `doing`이 되고 순환이 멈춥니다(`Landing.tsx:424-432,448`). 각 `li`에 `.lp-sr`로 이름, 말풍선은 `aria-hidden`.
+- 단계 줄 `.lp-pipe`(`Landing.tsx:420-480`, `landing.css:444-498`): `<ol aria-label="Claude PM의 작업 단계">`에 `stages` 4개(`Studio.tsx:26-31`). `li.lp-pipe-stage`에 `data-state="doing|done|wait"`, `data-tone`. CSS가 있는 상태는 `doing`뿐: 말풍선 `opacity:1; transform:translate(-50%, 0)`(`:495-498`). 말풍선 `.lp-pipe-bubble`: `bottom:calc(100% + 8px); padding:6px 14px; border-radius:18px; background:var(--surface-1); box-shadow:var(--lp-shadow); color:var(--tone-ink)`, 꼬리는 `::after` 12×12px `rotate(45deg)`(`:468-494`). 캐릭터는 `.hud-shadow` 숨김, `margin-bottom:calc(-0.21 * var(--cast-size))`로 입력칸에 겹침(`:462-467`). hover한 단계가 `doing`이 되고 순환이 멈춥니다(`Landing.tsx:439-445,462`). 각 `li`에 `.lp-sr`로 이름, 말풍선은 `aria-hidden`.
+- 입력 중: 아래 입력칸의 글이 바뀌면(직접 쓰거나 예시를 넣으면) 마지막 변경 뒤 1.8초까지 `.lp-pipe[data-reading]`이 붙습니다. 단계 순환과 말풍선이 멈추고 네 캐릭터가 가운데 아래를 보며 읽는 눈짓(`lp-read`)을 합니다(`useWriting()`).
 
 ```html
 <section class="lp-hero" aria-labelledby="lp-hero-title">
@@ -221,8 +222,8 @@
 - 읽기 전용(`health.read_only`): textarea `disabled`, placeholder "읽기 전용 모드에서는 제작 요청을 받지 않습니다", 동작줄은 `대시보드 열기` 버튼 하나(`Landing.tsx:362-378`).
 - 안내 문장 `#lp-ask-note`: 평소 `.lp-sr`(숨김), 오류나 읽기 전용이면 `.lp-ask-note`(14px, 가운데, `margin-top:16px`), 오류면 `role="alert"` + `var(--danger-text)`(`Landing.tsx:405-414`, `landing.css:591-599`).
 - 접근성: `<label class="lp-sr" for="lp-ask-text">`, `aria-describedby="lp-ask-note"`. Enter는 제출, Shift+Enter는 줄바꿈, IME 조합 중 Enter는 무시(`Landing.tsx:344-348`). 제출은 sessionStorage `homepage-concept-seed`에 넣고 `/dashboard#/request`로 이동(`:39,332-340`). placeholder는 3600ms마다 예시 문장을 바꿈(동작 허용·비어 있음·읽기 전용 아님일 때, `:302-310,321-323`).
-- 칩(`Landing.tsx:514-533`, `landing.css:600-633`): 묶음 `.lp-chips { flex; wrap; gap:9px; margin:24px auto 0 }`. `.lp-chip { gap:7px; background:rgb(255 255 255/0.83); border:1px solid var(--border); box-shadow:0 2px 3px rgb(35 84 162/0.04); border-radius:var(--r-pill); 14px/1.2 600; min-height:42px; padding:6px 15px 6px 11px; color:var(--text-2) }`, 아이콘 img 26×25 `object-fit:contain`. hover와 `[aria-pressed="true"]`는 `border-color:var(--tone); background:var(--tone-soft); color:var(--tone-ink)`. hover 때 아이콘 `rotate(-10deg) translateY(-1px) scale(1.08)`(동작 허용 시, `:2052-2058`).
-- 칩 6개: 카페·빵집(yellow, bakery) / 꽃집·공방(coral, florist) / 필라테스(sage, pilates) / 치과·클리닉(blue, dental) / 정비소(coral, motors) / 스튜디오(violet, studio) (`Landing.tsx:118-191`). 누르면 입력칸을 예시 문장으로 채우고 `#ask`로 스크롤·포커스, 읽기 전용이면 `#studio`로 스크롤만(`:909-919`).
+- 칩(`Landing.tsx:529-548`, `landing.css:600-633`): 묶음 `.lp-chips { flex; wrap; gap:9px; margin:24px auto 0 }`. `.lp-chip { gap:7px; background:rgb(255 255 255/0.83); border:1px solid var(--border); box-shadow:0 2px 3px rgb(35 84 162/0.04); border-radius:var(--r-pill); 14px/1.2 600; min-height:42px; padding:6px 15px 6px 11px; color:var(--text-2) }`, 아이콘 img 26×25 `object-fit:contain`. hover와 `[aria-pressed="true"]`는 `border-color:var(--tone); background:var(--tone-soft); color:var(--tone-ink)`. hover 때 아이콘 `rotate(-10deg) translateY(-1px) scale(1.08)`(동작 허용 시, `:2062-2068`).
+- 칩 6개: 카페·빵집(yellow, bakery) / 꽃집·공방(coral, florist) / 필라테스(sage, pilates) / 치과·클리닉(blue, dental) / 정비소(coral, motors) / 스튜디오(violet, studio) (`Landing.tsx:118-191`). 누르면 입력칸을 예시 문장으로 채우고 `#ask`로 스크롤·포커스, 읽기 전용이면 `#studio`로 스크롤만(`:969-979`).
 
 ```html
 <form id="ask" class="lp-ask">
@@ -244,9 +245,9 @@
 
 ### 3.6 스튜디오 미리보기 `#studio` (`src/web/ui/studio/Studio.tsx:127-333`, `landing.css:825-1271`)
 
-- 용도: "협업 영상"(무음 회의 영상 20초)과 "제작 과정"(4단계 + 가상 브라우저) 두 장을 한 프레임에서 번갈아 보입니다. 영상이 끝나면 제작 과정으로, 제작 과정이 끝나면 영상으로 돌아갑니다(`Studio.tsx:192-206,267`). 칩을 고르면 제작 과정 3단계(`setStep(3)`)로 바로 갑니다(`:147-151`). 칩을 고르지 않았을 때의 예시 사이트는 `sites`의 마지막(스튜디오, violet)(`Landing.tsx:935`).
+- 용도: "협업 영상"(무음 회의 영상 20초)과 "제작 과정"(4단계 + 가상 브라우저) 두 장을 한 프레임에서 번갈아 보입니다. 영상이 끝나면 제작 과정으로, 제작 과정이 끝나면 영상으로 돌아갑니다(`Studio.tsx:192-206,267`). 칩을 고르면 제작 과정 3단계(`setStep(3)`)로 바로 갑니다(`:147-151`). 칩을 고르지 않았을 때의 예시 사이트는 `sites`의 마지막(스튜디오, violet)(`Landing.tsx:995`).
 - 틀: `.lp-studio { --lp-max:1010px; scroll-margin-top:8px }` + `.lp-wrap`. 머리 `.lp-studio-top`(제목 + `.lp-tabs`). 프레임 `.lp-cinema { overflow:hidden; background:var(--surface-1); border-radius:var(--lp-r-big); border:1px solid var(--border); box-shadow:var(--lp-shadow) }`(≤640px `var(--r-xl)`). 화면 `.lp-screen { aspect-ratio:18/7; background:var(--cloud); container-type:inline-size }`. 컨트롤 `.lp-controls { padding:13px 22px; gap:14px; border-top:1px solid var(--separator) }`.
-- 상태 속성: `.lp-cinema[data-paused]`(보이지 않거나 멈춤) → 안의 `.cast *`와 스캔 줄 `animation-play-state: paused !important`(`:886-889`). 탭·단계 버튼 `aria-pressed`. `.lp-build[data-tone][data-step]`(`data-step`은 CSS에서 쓰지 않음).
+- 상태 속성: `.lp-cinema[data-paused]`(보이지 않거나 멈춤) → 안의 `.cast *`와 스캔 줄 `animation-play-state: paused !important`(`:946-949`). 탭·단계 버튼 `aria-pressed`. `.lp-build[data-tone][data-step]`(`data-step`은 CSS에서 쓰지 않음).
 - 제작 과정 화면 `.lp-build`(`Studio.tsx:33-110`): `background: linear-gradient(150deg, var(--sky), var(--tone-soft) 56%, var(--cloud)); isolation:isolate`.
   - 가상 브라우저 `.lp-mock`: `width:54%; height:84%; border-radius:1.4cqw; background:var(--surface-1); padding:0 2cqw 1.5cqw; box-shadow: var(--lp-shadow), 0 1.8cqw 3cqw -1.5cqw var(--tone-line); grid-template-rows:12fr 15fr 50fr 17fr`(`:986-999`). 행: 주소줄(`.lp-mock-bar` + 신호등 점 `.lp-mock-dots` 3개 = `--term-red/yellow/green`, `:1005-1016`) → 내비(`.lp-mock-nav`) → 히어로(`.lp-mock-hero`, `background:var(--tone-soft); border-radius:.96cqw`) → 카드 3장(`.lp-mock-cards span`, `background:var(--cloud); border-radius:.65cqw`).
   - 단계별 내용(`stage` 0~4): 0 = 색 견본 3개(`.lp-mock-swatch i` 5cqw 원, `--tone`/`--tone-ink`/`--surface-1`, 테두리 `3px solid var(--surface-1)`, `var(--shadow-2)`), 1 이상 = 카피(`.lp-mock-copy`: 제목 + `--tone-ink` 배경 알약 CTA) + 업종 그림(`.lp-mock-art`, `drop-shadow(0 .6cqw .65cqw var(--tone-line))`), 2 = 검수 배지 `.lp-mock-scan`("1440 ✓ 390 ✓", `--ok-fill`/`--ok-text`) + 가로 스캔 줄(`::before`, `--ok-solid`), 3 이상 = 카드에 메뉴 글자, 4(끝) = `.lp-mock-ready`("검토 준비 완료").
@@ -296,13 +297,13 @@
 | --- | --- | --- |
 | `.lp-wrap` | `max-width: calc(var(--lp-max) + 2 * var(--lp-gutter)); margin:0 auto; padding:0 var(--lp-gutter)` | `landing.css:47-51` |
 | `.lp-section` | `padding: clamp(56px, 7vw, 96px) 0` | `:1273-1275` |
-| `.lp-tint` | `background: var(--cloud)` (진행 방식·FAQ 구역) | `:1276-1278`, `Landing.tsx:593,788` |
+| `.lp-tint` | `background: var(--cloud)` (진행 방식·FAQ 구역) | `:1276-1278`, `Landing.tsx:635,848` |
 | `.lp-head` | `flex; wrap; align-items:baseline; gap:6px 18px` (제목 + 부제) | `:1279-1284` |
-| `.lp-head-spark` | 제목 끝 세 줄 반짝이. `.spark`(30px, `stroke:var(--lemon); stroke-width:3.4; round`)를 26px·`translateY(-4px)`로 | `:151-160,1288-1294`, `Cast.tsx:92-105` |
+| `.lp-head-spark` | 제목 끝 세 줄 반짝이. `.spark`(30px, `stroke:var(--lemon); stroke-width:3.4; round`)를 26px·`translateY(-4px)`로 | `:151-160,1288-1294`, `Cast.tsx:117-130` |
 | `.lp-head-sub` | `15px; var(--text-2)` | `:1295-1298` |
 | `.lp-head-split` | 제작 사례 머리: `align-items:flex-end; justify-content:space-between`, 부제 `max-width:46em` + 오른쪽 `.lp-head-link` 버튼 | `:1299-1309`, `Showcase.tsx:283-305` |
-| `.lp-reveal` | 스크롤 진입 때 한 번 떠오름(5절) | `:2068-2076` |
-| 콘텐츠 위 여백 | 목록류 공통 `margin-top: clamp(28px, 4vw, 40px)` (`.lp-team`·`.lp-flow`·`.lp-cases`·`.lp-empty`·`.lp-watch`·`.lp-faq`) | `:1320,1364,1540,1690,1716,1785` |
+| `.lp-reveal` | 스크롤 진입 때 한 번 떠오름(5절) | `:2078-2086` |
+| 콘텐츠 위 여백 | 목록류 공통 `margin-top: clamp(28px, 4vw, 40px)` (`.lp-team`·`.lp-flow`·`.lp-cases`·`.lp-empty`·`.lp-watch`·`.lp-faq`) | `:1320,1374,1550,1700,1726,1795` |
 
 - eyebrow(제목 위 작은 라벨) 클래스는 구역 머리에 없습니다. 팀 카드 안의 `.lp-member-role`이 비슷한 구실을 합니다.
 - 접근성: 모든 구역이 `<section aria-labelledby>`이고 제목은 `<h2 class="lp-h2">`(스튜디오는 클래스 없는 `h2`). 반짝이 SVG는 `aria-hidden focusable="false"`.
@@ -319,17 +320,17 @@
 </section>
 ```
 
-### 3.9 팀 `.lp-team` (`Landing.tsx:78-115,551-578`, `landing.css:1316-1358`)
+### 3.9 팀 `.lp-team` (`Landing.tsx:78-115,566-614`, `landing.css:1316-1368`)
 
 - 6명: concept·broker·pm·image·seo·security. 카드마다 역할 라벨·이름(`CAST[id].name`)·설명·메타(`.mono`).
 - `.lp-team { grid; gap:16px }`, ≥760px 2열. `.lp-member { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:18px clamp(16px, 2.4vw, 28px); padding:clamp(20px, 2.6vw, 30px); border:1px solid color-mix(in srgb, var(--tone-line) 50%, transparent); border-radius:var(--lp-r-big); background:var(--tone-soft) }`, ≤479px 1열(캐릭터 위, 글 아래).
-- 상태: `.lp-member:hover .hud-squash`가 `cast-hop` 한 번(동작 허용 시, `:2140-2142`). 포커스 상태 없음(누르는 요소가 아님).
+- 차례: `useTurn()`이 화면에 보이는 동안 2.8초마다 한 명씩 돌아가며 `active`로 만듭니다. 그 캐릭터는 쥔 소품에 맞는 손동작(`cast-chat`·`cast-tick`·`cast-signal`·`cast-snap`·`cast-lift`·`cast-guard`)을 하고 만든 것(`.lp-member-made`: 상담 note, 브로커 hourglass, PM brick, 이미지 photo, SEO tag, 보안 lock)이 떠오릅니다. 카드에 마우스를 올리면 그 사람 차례로 멈춥니다. 동작 줄이기면 차례가 없습니다. 포커스 상태 없음(누르는 요소가 아님).
 - 접근성: `<ul>`/`<li>`, 캐릭터는 `aria-hidden`(이름은 `h3`가 말함).
 
 ```html
 <ul class="lp-team">
   <li class="lp-member lp-reveal" data-tone="violet">
-    <svg class="hud-char cast" data-cast="concept" …/>
+    <span class="lp-member-art"><svg class="hud-char cast" data-cast="concept" …/><img class="lp-member-made" alt=""/></span>   <!-- 결과물은 차례일 때만 -->
     <div class="lp-member-copy">
       <p class="lp-member-role">질문과 문서</p>
       <h3 class="lp-h3">상담 에이전트</h3>
@@ -340,13 +341,14 @@
 </ul>
 ```
 
-### 3.10 진행 방식 `.lp-flow` (`Landing.tsx:580-667`, `landing.css:1360-1530`)
+### 3.10 진행 방식 `.lp-flow` (`Landing.tsx:616-727`, `landing.css:1370-1540`)
 
 - 3단계 `<ol>`: ① 한 줄 적기(violet, 말풍선 + concept) ② PM이 단계를 끝냅니다(coral, 단계 캐릭터 4명) ③ 검토 대기(sage, 작은 창 + broker).
 - `.lp-flow { grid; gap:28px }`, ≥980px `grid-template-columns: 1fr 1.4fr 1fr; gap:36px`. `.lp-flow-step { grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; padding:22px 24px; border:0.5px solid var(--border); border-radius:var(--lp-r-big); background:var(--surface-1); box-shadow:var(--lp-shadow) }`. ≥980px에서는 한 열이 되고 그림이 위(`order:-1; min-height:64px`).
 - 번호 `.lp-flow-no`: 28px 원, `var(--accent-fill)`/`var(--on-accent)`, 15px 800.
 - 그림 `.lp-flow-art`: `.lp-flow-say`(`max-width:13em; padding:6px 10px; border-radius: var(--r-lg) var(--r-lg) var(--r-xs) var(--r-lg); background:var(--tone-soft)`), `.lp-flow-bots`(캐릭터끼리 `margin-left:-6px`), `.lp-flow-window`(64×52px, `border-radius:var(--r-md); background:var(--tone-soft); box-shadow: inset 0 0 0 1px var(--tone-line)`, 머리줄 `color-mix(in srgb, var(--tone) 30%, var(--surface-1))`에 5px 점 3개, 가운데 체크 아이콘 24px `stroke-width:3`).
-- 점선 화살표: `.lp-flow-step:not(:last-child)::after`. 세로일 때 `left:50%; bottom:-22px; width:2px; height:16px`, `radial-gradient(circle at 50% 2px, var(--border-strong) 1.4px, transparent 1.8px) 50% 0 / 4px 6px repeat-y`. ≥980px 가로 `right:-30px; top:50%; width:24px; height:2px`, `… 0 50% / 6px 4px repeat-x`(`:1455-1468,1493-1506`). 화살촉은 없습니다(점만).
+- 차례: 1 → 2 → 3이 3.6초마다 넘어갑니다(`useTurn()`, 마우스를 올리면 그 단계에서 멈춤). 차례인 단계는 `data-on`이 붙어 번호가 1.18배가 되고 테두리가 `--tone-line`이 됩니다. ①은 말풍선이 다시 나오고, ②는 네 캐릭터가 0.55초 간격으로 일하고, ③은 체크가 찍히고 브로커가 웃습니다.
+- 점선 화살표: `.lp-flow-step:not(:last-child)::after`. 세로일 때 `left:50%; bottom:-22px; width:2px; height:16px`, `radial-gradient(circle at 50% 2px, var(--border-strong) 1.4px, transparent 1.8px) 50% 0 / 4px 6px repeat-y`. ≥980px 가로 `right:-30px; top:50%; width:24px; height:2px`, `… 0 50% / 6px 4px repeat-x`(`:1465-1478,1503-1516`). 화살촉은 없습니다(점만).
 - 아래: `.lp-outs`(`aria-label="단계마다 남는 것"`, 알약 `li`: `padding:8px 14px; border:0.5px solid var(--border); pill; var(--surface-1); 13.5px`, 안에 `code.badge.badge-mono`), `.lp-flow-note`(13.5px, `var(--text-3)`).
 - 접근성: 그림 묶음은 전부 `aria-hidden`.
 
@@ -370,16 +372,16 @@
 <p class="lp-flow-note lp-reveal">…</p>
 ```
 
-### 3.11 제작 사례 `#showcase` (`src/web/ui/Showcase.tsx`, `landing.css:1532-1710`)
+### 3.11 제작 사례 `#showcase` (`src/web/ui/Showcase.tsx`, `landing.css:1542-1720`)
 
-- 데이터: `GET /api/showcase`(30초마다 다시 읽음, `Landing.tsx:890-893`). 상태 4가지: 불러오는 중(골격 4개), 실패(`.lp-empty role="status"`), 0건(빈 상태), 목록.
+- 데이터: `GET /api/showcase`(30초마다 다시 읽음, `Landing.tsx:950-953`). 상태 4가지: 불러오는 중(골격 4개), 실패(`.lp-empty role="status"`), 0건(빈 상태), 목록.
 - 격자 `.lp-cases { gap:28px 20px }`: ≥640px 2열, ≥1100px 4열.
 - 카드 `.lp-case`(`<article>`):
   - 누르는 영역 `button.lp-case-media { padding:14px 0 0; cursor:zoom-in }`.
   - 꼬리표 `.lp-case-tag`: `position:absolute; top:0; left:14px; z-index:1; padding:3px 10px; pill; background: color-mix(in oklab, var(--term-yellow) 50%, var(--surface-1)); box-shadow:var(--shadow-1); 12px 700`, 글자는 "final 납품 화면" 또는 "<회차> 화면".
   - 브라우저 프레임 `.lp-case-frame`: `border:0.5px solid var(--border); border-radius:var(--r-xl); background:var(--surface-1); box-shadow:var(--lp-shadow)`. 머리줄 `.lp-case-bar`(`padding:10px 12px 8px`, 신호등 점 9px 3개 + `.lp-case-url.mono` 11px 말줄임). 화면 `.lp-case-desk { aspect-ratio:16/10; background:var(--surface-2) }`, img `object-fit:cover; object-position:top`; 데스크톱 캡처가 없으면 `[data-phone]`으로 `object-fit:contain`.
   - 확대 표시 `.lp-case-zoom`: `top:56px; right:12px; 32×32; border-radius:var(--r-card); background:var(--surface-pop); box-shadow:var(--shadow-1); opacity:0`.
-  - 상태: hover → 프레임 `translateY(-4px)` + `box-shadow: var(--lp-shadow), 0 18px 36px -18px color-mix(in srgb, var(--term-bg) 35%, transparent)`, 이미지 `scale(1.02)`(700ms), 확대 표시 보임. `:focus-visible` → 확대 표시만 보임(`:1631-1643`).
+  - 상태: hover → 프레임 `translateY(-4px)` + `box-shadow: var(--lp-shadow), 0 18px 36px -18px color-mix(in srgb, var(--term-bg) 35%, transparent)`, 이미지 `scale(1.02)`(700ms), 확대 표시 보임. `:focus-visible` → 확대 표시만 보임(`:1641-1653`).
   - 본문 `.lp-case-body`: 제목 `h3` + `.badge`("납품"은 `data-tone="ok"`, "제작 중"은 tone 없음), `.lp-case-meta`, `.lp-case-links`(`.lp-text-link` 1~2개; 미리보기 링크는 `target="_blank" rel="noopener noreferrer"`).
 - 골격 `.lp-case-skeleton`: `aspect-ratio:16/11; border-radius:var(--r-xl); background:var(--surface-2)`, 묶음에 `aria-busy="true"`.
 - 빈 상태 `.lp-empty`: `max-width:640px; padding:clamp(24px, 4vw, 40px); border:1.5px dashed var(--border-strong); border-radius:var(--lp-r-big); background:color-mix(in srgb, var(--surface-1) 60%, transparent); text-align:center; gap:12px`. 캐릭터 2명(pm, image, 72px, `aria-hidden`), `.lp-empty-title`, 문장, `lp-btn lp-btn-primary`(요청 가능하면 "첫 제작 요청하기", 아니면 "대시보드 열기").
@@ -404,7 +406,7 @@
 </article>
 ```
 
-### 3.12 전체 화면 스크린샷 뷰어 `dialog.lp-viewer` (`Showcase.tsx:54-138`, `landing.css:1899-1971`)
+### 3.12 전체 화면 스크린샷 뷰어 `dialog.lp-viewer` (`Showcase.tsx:54-138`, `landing.css:1909-1981`)
 
 - `width:min(1240px, calc(100vw - 32px)); height:calc(100dvh - 48px); padding:0; border:0.5px solid var(--border); border-radius:var(--r-xl); background:var(--surface-pop); box-shadow:var(--shadow-pop)`, 열리면 `flex column`. 배경막 `::backdrop { background: color-mix(in srgb, var(--term-bg) 62%, transparent) }`. ≤599px 전체 화면(`100vw × 100dvh`, 테두리·반경 0).
 - 머리 `.lp-viewer-head`(`padding:10px 12px 10px 20px; border-bottom:0.5px solid var(--separator)`): 제목 `h2.lp-viewer-title`, bundle의 `.segments`(`role="tablist" aria-label="화면 크기"`, `.segment role="tab" aria-selected`, 캡처가 없으면 `disabled`), bundle의 `.icon-btn`(`aria-label="닫기"`).
@@ -413,12 +415,12 @@
 - 동작: `showModal()`, 배경막(= dialog 자신)을 누르면 닫힘, 닫히면 항목 비움. 폭 ≤599px이거나 데스크톱 캡처가 없으면 휴대폰 캡처부터 엽니다(`Showcase.tsx:59-66,78-79`).
 - 접근성: `aria-labelledby="lp-viewer-title"`, Escape·포커스 가두기는 네이티브 `<dialog>`에 맡김. `role="tab"`에 대응하는 `tabpanel`·화살표 키 처리는 코드에 없습니다.
 
-### 3.13 지켜보기 `.lp-watch` (`Landing.tsx:669-743`, `landing.css:1712-1779`)
+### 3.13 지켜보기 `.lp-watch` (`Landing.tsx:729-803`, `landing.css:1722-1789`)
 
 - 항목 5개(터미널 미러 / 진행 단계와 스크린샷 / 응답 없음 감지 / 구조도 / 확인 후 작업 재개) + CTA 카드 1개(제작 스튜디오 → `/dashboard`).
 - `.lp-watch { gap:16px }`: ≥640px 2열, ≥980px 3열. `.lp-watch-item { grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto 1fr; gap:10px 14px; padding:18px 23px 22px; border:1px solid var(--border); border-radius:var(--lp-r-big); background:var(--surface-1); box-shadow:var(--lp-shadow) }`. 아이콘 `.lp-watch-icon { width:clamp(60px, 6vw, 76px); margin-left:-4px }`(HTML 속성 `width="72" height="72"`).
 - CTA 변형 `.lp-watch-cta`: `background: linear-gradient(125deg, #eef3ff, #e5f4ff); border-color:#c6dafe`, hover `border-color:var(--accent)`. 안쪽 `.lp-watch-cta-go`(14px 700, `var(--accent-text)`).
-- 상태(동작 허용 시): `.lp-watch-item:hover`와 `.lp-watch-cta:focus-visible`에서 아이콘 `translateY(-3px) rotate(-5deg)`, 0.32s `var(--ease-out)`(`:1761-1769`).
+- 상태(동작 허용 시): `.lp-watch-item:hover`와 `.lp-watch-cta:focus-visible`에서 아이콘 `translateY(-3px) rotate(-5deg)`, 0.32s `var(--ease-out)`(`:1771-1779`).
 - 아이콘: `src/web/ui/watch/*.svg` 6개(각 1.5~1.9KB, `viewBox="0 0 96 96"`, 그라디언트 색은 파일 안 hex, 파일마다 `<title>` 있음). `Landing.tsx:21-26`에서 URL로 import해 `<img alt="">`로 씁니다(장식 취급, `<title>`은 img로 쓰면 드러나지 않음).
 
 | 파일 | 쓰는 항목 |
@@ -442,7 +444,7 @@
 </ul>
 ```
 
-### 3.14 FAQ `.lp-faq` (`Landing.tsx:745-809`, `landing.css:1781-1828`)
+### 3.14 FAQ `.lp-faq` (`Landing.tsx:805-869`, `landing.css:1791-1838`)
 
 - 네이티브 `<details>`/`<summary>` 9개. `.lp-faq { gap:12px }`, ≥900px 2열(`align-items:start`).
 - `details { border:0.5px solid var(--border); border-radius:var(--r-xl); background:var(--surface-1); box-shadow:var(--shadow-1) }`, `summary { padding:18px 20px; gap:16px; 16px/1.5 700; list-style:none }`(웹킷 마커 숨김), 답 `p { padding:0 20px 20px }`.
@@ -454,7 +456,7 @@
 </div>
 ```
 
-### 3.15 마무리 띠 `.lp-close` (`Landing.tsx:811-863`, `landing.css:1830-1897`)
+### 3.15 마무리 띠 `.lp-close` (`Landing.tsx:871-923`, `landing.css:1840-1907`)
 
 - 구역 패딩 `clamp(24px, 4vw, 48px) 0 clamp(32px, 5vw, 56px)`. 띠 `.lp-close-band { grid; justify-items:center; gap:24px 32px; padding:clamp(28px, 4vw, 44px) clamp(20px, 4vw, 52px); overflow:hidden; border-radius:calc(var(--lp-r-big) + var(--r-md)); background:linear-gradient(120deg, var(--sky), var(--surface-2)); text-align:center }`. ≥1000px `grid-template-columns:auto minmax(0,1fr) auto; text-align:left`.
 - 무지개 `.lp-rainbow`(`studio/art/rainbow.webp`, `alt=""`): `position:absolute; bottom:-30px; right:-18px; width:128px; rotate:-12deg`(≥1000px `-39px / -24px / 150px`).
@@ -464,9 +466,9 @@
 
 ### 3.16 푸터 · fallback · noscript
 
-- `.lp-foot { padding:20px 0 40px; 13px; var(--text-2) }`. 왼쪽 `.lp-foot-brand`(브랜드 + ` v<버전>`(`.num`) + `.muted` 문장), 오른쪽 `<nav class="lp-foot-nav" aria-label="바닥글">` 링크 5개(대시보드, 구조도, 팀, 진행 방식, FAQ; hover `var(--text-1)`)(`Landing.tsx:865-887`, `landing.css:1973-2005`).
-- `.lp-fallback`(번들이 없을 때 남는 정적 마크업): `grid; gap:20px; justify-items:start; max-width:760px; margin:14vh auto; padding:0 var(--lp-gutter)`. 안에 `p.lp-brand`, `h1.lp-h1`, `p.lp-lead`, `a.lp-btn.lp-btn-primary`(`landing.html:25-33`, `landing.css:2006-2013`).
-- `.lp-noscript { padding:16px; text-align:center }`(`landing.html:35-40`, `landing.css:2014-2017`).
+- `.lp-foot { padding:20px 0 40px; 13px; var(--text-2) }`. 왼쪽 `.lp-foot-brand`(브랜드 + ` v<버전>`(`.num`) + `.muted` 문장), 오른쪽 `<nav class="lp-foot-nav" aria-label="바닥글">` 링크 5개(대시보드, 구조도, 팀, 진행 방식, FAQ; hover `var(--text-1)`)(`Landing.tsx:925-947`, `landing.css:1983-2015`).
+- `.lp-fallback`(번들이 없을 때 남는 정적 마크업): `grid; gap:20px; justify-items:start; max-width:760px; margin:14vh auto; padding:0 var(--lp-gutter)`. 안에 `p.lp-brand`, `h1.lp-h1`, `p.lp-lead`, `a.lp-btn.lp-btn-primary`(`landing.html:25-33`, `landing.css:2016-2023`).
+- `.lp-noscript { padding:16px; text-align:center }`(`landing.html:35-40`, `landing.css:2024-2027`).
 
 ## 4. 레이아웃 · 반응형
 
@@ -480,8 +482,8 @@
 | 한 줄 입력 | 808px | `:503` |
 | 하늘 장면 | 1820px | `:373` |
 | 칩 격자(≤740px) | 420px | `:698` |
-| 빈 상태 / fallback | 640px / 760px | `:1689,2010` |
-| 뷰어 / 뷰어 이미지 | `min(1240px, 100vw - 32px)` / 1440px(휴대폰 390px) | `:1901,1944,1951` |
+| 빈 상태 / fallback | 640px / 760px | `:1699,2020` |
+| 뷰어 / 뷰어 이미지 | `min(1240px, 100vw - 32px)` / 1440px(휴대폰 390px) | `:1911,1954,1961` |
 | 제작 사례 부제 | `46em` | `:1305` |
 
 ### 4.2 경계값 (모두 `landing.css`)
@@ -516,28 +518,31 @@
 
 ## 5. 모션
 
-### 5.1 keyframes (`landing.css:2148-2339`, 쓰는 곳은 `:2029-2147`)
+### 5.1 keyframes (`landing.css:2215-2483`, 쓰는 곳은 `:2039-2214`)
 
 | 이름 | 지속 | 이징·반복 | 대상·용도 | 쓰는 줄 |
 | --- | --- | --- | --- | --- |
-| `lp-drift` | 14s | ease-in-out, infinite alternate (줄구름은 delay -9s) | `.lp-sky .lp-cloud`, `.lp-wisp` 흘러가기 | 2034-2040 |
-| `lp-glide` | 6s | ease-in-out, infinite alternate | `.lp-plane img` | 2041-2043 |
-| `lp-rise` | 0.52s / 640ms | `var(--ease-out)`, both | 가상 브라우저의 그림·카피·견본·완료 배지 / 사례 카드(지연 `min(index, 6) * 70ms`, `Showcase.tsx:154`) | 2059-2064, 2077-2079 |
-| `lp-scan` | 2.2s | ease-in-out, both | `.lp-mock-scan::before` 스캔 줄 | 2065-2067 |
-| `lp-pulse` | 1.4s | ease-in-out, infinite alternate | `.lp-case-skeleton` | 2080-2082 |
-| `cast-float` | `--cycle` 3.8s | ease-in-out, infinite, delay `--phase` | `.cast .cast-float`(몸 전체 떠 있기) | 2094-2096 |
-| `cast-shadow` | 3.8s | 같음 | `.cast .hud-shadow` | 2097-2099 |
-| `cast-blink` | 5.4s | ease-in-out, infinite, delay `2.3 * --phase` | `.cast .hud-eyes` | 2100-2104 |
-| `cast-look` | 7s | ease-in-out, infinite, delay `3 * --phase` | `.cast .agent-gaze`(시선) | 2105-2107 |
-| `cast-wave` | 3.8s | ease-in-out, infinite, delay `--phase + 120ms` | `.cast .agent-free`(빈 손), `transform-origin:5px 9px` | 2108-2112 |
-| `cast-show` | 3.8s | ease-in-out, infinite, delay `--phase + 170ms` | `.cast .agent-grip`(소품 쥔 손) | 2113-2116 |
-| `cast-sway` / `cast-scribble` / `cast-scan` / `cast-lift` | 1.1s × 2회 | ease-in-out, delay 0 | `data-active`인 direction / first-screen / look / build-out의 소품 손 | 2117-2133 |
-| `cast-work` | 1.1s × 2회 | ease-in-out | `.cast[data-active] .hud-squash` | 2134-2136 |
-| `cast-cheer` | 2.8s | ease-in-out, infinite, delay `--cast-delay` | `.lp-cheer .hud-squash`(마무리 띠) | 2137-2139 |
-| `cast-hop` | 0.85s | `var(--ease-out)`, 1회 | `.lp-member:hover .hud-squash` | 2140-2142 |
+| `lp-drift` | 14s | ease-in-out, infinite alternate (줄구름은 delay -9s) | `.lp-sky .lp-cloud`, `.lp-wisp` 흘러가기 | 2044-2050 |
+| `lp-glide` | 6s | ease-in-out, infinite alternate | `.lp-plane img` | 2051-2053 |
+| `lp-rise` | 0.52s / 640ms | `var(--ease-out)`, both | 가상 브라우저의 그림·카피·견본·완료 배지 / 사례 카드(지연 `min(index, 6) * 70ms`, `Showcase.tsx:154`) | 2069-2074, 2087-2089 |
+| `lp-scan` | 2.2s | ease-in-out, both | `.lp-mock-scan::before` 스캔 줄 | 2075-2077 |
+| `lp-pulse` | 1.4s | ease-in-out, infinite alternate | `.lp-case-skeleton` | 2090-2092 |
+| `cast-float` | `--cycle` 3.8s | ease-in-out, infinite, delay `--phase` | `.cast .cast-float`(몸 전체 떠 있기) | 2104-2106 |
+| `cast-shadow` | 3.8s | 같음 | `.cast .hud-shadow` | 2107-2109 |
+| `cast-blink` | 5.4s | ease-in-out, infinite, delay `2.3 * --phase` | `.cast .hud-eyes` | 2110-2114 |
+| `cast-look` | 7s | ease-in-out, infinite, delay `3 * --phase` | `.cast .agent-gaze`(시선) | 2115-2117 |
+| `cast-wave` | 3.8s | ease-in-out, infinite, delay `--phase + 120ms` | `.cast .agent-free`(빈 손), `transform-origin:5px 9px` | 2118-2122 |
+| `cast-show` | 3.8s | ease-in-out, infinite, delay `--phase + 170ms` | `.cast .agent-grip`(소품 쥔 손) | 2123-2126 |
+| `cast-sway` / `cast-scribble` / `cast-scan` / `cast-lift` | 1.1s × 2회 | ease-in-out, delay 0 | `data-active`인 direction / first-screen / look / build-out의 소품 손 | 2127-2143 |
+| `cast-work` | 1.1s × 2회 | ease-in-out | `.cast[data-active] .hud-squash` | 2144-2146 |
+| `cast-cheer` | 2.8s | ease-in-out, infinite, delay `--cast-delay` | `.lp-cheer .hud-squash`(마무리 띠) | 2207-2209 |
+| `cast-chat`·`cast-tick`·`cast-signal`·`cast-snap`·`cast-guard` | 1.3~1.4s | ease-in-out, 2회 | 팀 카드에서 차례인 상담·브로커·PM·이미지·보안의 소품 쥔 손(SEO는 `cast-lift`) | `.cast[data-active][data-cast="…"] .agent-grip` |
+| `lp-made` | 2.8s | ease-in-out, both | `.lp-member-made` | 팀 |
+| `lp-read` | 1.5s | ease-in-out, infinite | `.lp-pipe[data-reading] .agent-gaze` | 히어로 |
+| `lp-say` / `lp-stamp` | 0.42s / 0.55s | 1회 | `.lp-flow-say` / `.lp-flow-window .icon` | 진행 방식 |
 
-- 위상: `.cast { --phase: calc(-1 * var(--cast-delay, 0s)); --cycle: 3.8s }`(`:2085-2088`). `--cast-delay`는 `Cast.tsx:69-71`이 `delay` prop으로 넣습니다(단계 줄 `i*0.53`, 스튜디오 `i*0.37`, 팀 `i*0.6`, 진행 `i*0.25`, 마무리 `i*0.18`, 빈 상태 `0.4`).
-- 캐릭터 자세 전환: `.cast .hud-lean, .hud-turn, .hud-arm { transition: transform 380ms cubic-bezier(0.23, 1.24, 0.42, 1) }`(`:2089-2093`).
+- 위상: `.cast { --phase: calc(-1 * var(--cast-delay, 0s)); --cycle: 3.8s }`(`:2095-2098`). `--cast-delay`는 `Cast.tsx:71-73`이 `delay` prop으로 넣습니다(단계 줄 `i*0.53`, 스튜디오 `i*0.37`, 팀 `i*0.6`, 진행 `i*0.25`, 마무리 `i*0.18`, 빈 상태 `0.4`).
+- 캐릭터 자세 전환: `.cast .hud-lean, .hud-turn, .hud-arm { transition: transform 380ms cubic-bezier(0.23, 1.24, 0.42, 1) }`(`:2099-2103`).
 
 ### 5.2 transition
 
@@ -557,31 +562,33 @@
 
 - landing.css의 `animation` 선언은 전부 `@media (prefers-reduced-motion: no-preference)` 안입니다(`:2029-2147`; 밖에 있는 것은 `animation-play-state: paused`뿐, `:888`). `html { scroll-behavior: smooth }`도 그 안(`:2030-2032`). keyframes 정의 자체는 블록 밖.
 - 블록 밖의 transition 5개(위 표)는 landing.css만으로는 남지만, 함께 불러오는 `bundle.css:817-822`의 `@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; animation: none !important } }`가 길이를 0으로 만듭니다. hover 때의 이동·확대 자체(`translateY(-4px)`, `scale(1.02)`)는 그대로 적용됩니다.
-- JS: `useMotion()`(`Landing.tsx:66-76`)이 `prefers-reduced-motion: reduce`를 듣고, false면 ① placeholder 순환 정지 ② 단계 줄이 끝난 상태(`stage = stages.length`, 전원 happy)로 고정(`:432`) ③ 스튜디오가 멈춘 채 시작(`paused = !motion`, `step = stages.length`)(`Studio.tsx:139,142,146`).
+- JS: `useMotion()`(`Landing.tsx:66-76`)이 `prefers-reduced-motion: reduce`를 듣고, false면 ① placeholder 순환 정지 ② 단계 줄이 끝난 상태(`stage = stages.length`, 전원 happy)로 고정(`:445`) ③ 스튜디오가 멈춘 채 시작(`paused = !motion`, `step = stages.length`)(`Studio.tsx:139,142,146`).
 - `.lp-reveal`은 동작 줄이기에서 숨기지 않습니다(숨김 규칙이 no-preference 안). IntersectionObserver가 없으면 전부 `data-in`을 붙입니다(`Landing.tsx:44-64`).
 
 ### 5.4 화면 밖 멈춤
 
 | 대상 | 방식 | 근거 |
 | --- | --- | --- |
-| 랜딩 캐릭터 전부 | 모듈 전역 IntersectionObserver 하나(`rootMargin:"120px"`)와 `watchers` Map. 화면 밖이면 SVG에 `data-off` → `.cast[data-off], .cast[data-off] * { animation-play-state: paused !important }` | `Cast.tsx:32-55,80`, `landing.css:2143-2146` |
-| 단계 줄 순환 | 같은 `useInView` + `document.hidden` 검사 | `Landing.tsx:422-431` |
+| 랜딩 캐릭터 전부 | 모듈 전역 IntersectionObserver 하나(`rootMargin:"120px"`)와 `watchers` Map. 화면 밖이면 SVG에 `data-off` → `.cast[data-off], .cast[data-off] * { animation-play-state: paused !important }` | `Cast.tsx:32-55,82`, `landing.css:2210-2213` |
+| 단계 줄 순환 | 같은 `useInView` + `document.hidden` 검사 | `Landing.tsx:437-445` |
 | 스튜디오 | 자체 IntersectionObserver(`threshold:[0, 0.35]`, 35% 이상 보일 때) + `visibilitychange` → `playing`이 false면 `.lp-cinema[data-paused]`, 영상 `pause()`, 단계 타이머 정지 | `Studio.tsx:152-206,253` |
 | 구역 등장 | `useReveal` IntersectionObserver(`rootMargin:"0px 0px -8% 0px"`), 한 번 보이면 `unobserve` | `Landing.tsx:44-64` |
-| 대시보드 제작 스튜디오 | `motion.tsx`의 `useShown(ref)`(IntersectionObserver + `visibilitychange`)와 `useReducedMotion()` → `.ws-scene`에 `hud-live` 또는 `hud-still` | `src/web/ui/motion.tsx:3-45`, `WorkStudio.tsx:218-219,233,308` |
+| 대시보드 제작 스튜디오 | `motion.tsx`의 `useShown(ref)`(IntersectionObserver + `visibilitychange`)와 `useReducedMotion()` → `.ws-scene`에 `hud-live` 또는 `hud-still` | `src/web/ui/motion.tsx:3-45`, `WorkStudio.tsx:323-324,346,452` |
 
-`motion.tsx`는 랜딩에서 쓰지 않습니다. import하는 곳은 `studio/WorkStudio.tsx:28`과 `chat/huddle/Huddle.tsx:19` 두 곳입니다.
+`motion.tsx`는 랜딩에서 쓰지 않습니다. import하는 곳은 `studio/WorkStudio.tsx:46`과 `chat/huddle/Huddle.tsx:19` 두 곳입니다.
 
 ### 5.5 주기
 
 | 무엇 | 주기 | 근거 |
 | --- | --- | --- |
-| 히어로 단계 줄 | 2600ms마다 다음 단계, 5칸 순환(4단계 + 전원 완료) | `Landing.tsx:427-429` |
+| 히어로 단계 줄 | 2600ms마다 다음 단계, 5칸 순환(4단계 + 전원 완료). 입력 중에는 멈춤 | `Landing.tsx:442-444` |
+| 팀 차례 | 2800ms마다 다음 사람, 6명 순환 | `Landing.tsx`의 `Team` |
+| 진행 방식 차례 | 3600ms마다 다음 단계, 3칸 순환 | `Landing.tsx`의 `Flow` |
 | 스튜디오 제작 과정 | 단계마다 2200ms, 완료 화면 3600ms 뒤 영상으로 | `Studio.tsx:192-206` |
 | 협업 영상 | 20초(탐색 `max=20`, "0:20") | `Studio.tsx:299,311` |
 | placeholder 예시 | 3600ms | `Landing.tsx:306` |
-| 제작 사례 다시 읽기 | 30000ms | `Landing.tsx:890-893` |
-| 대시보드 스튜디오 기록 재생 | 프레임마다 3000ms | `WorkStudio.tsx:239-246` |
+| 제작 사례 다시 읽기 | 30000ms | `Landing.tsx:950-953` |
+| 대시보드 스튜디오 기록 재생 | 프레임마다 3000ms 이상, 말풍선 두 줄을 다 읽을 만큼 | `WorkStudio.tsx:373-380` |
 
 ## 6. z-index · 그림자 · 반경
 

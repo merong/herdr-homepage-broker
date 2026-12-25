@@ -10,6 +10,15 @@ export const workRoles = [
   "security",
 ] as const;
 export type WorkRole = (typeof workRoles)[number];
+// One role's work at a milestone, written by the PM for the person who asked
+// for the site. Display only, like the roles themselves.
+export interface Activity {
+  role: WorkRole;
+  doing: string; // what is being worked on now
+  thought?: string; // the decision behind it, and why
+  done?: number; // countable work: 3 of 8 images
+  total?: number;
+}
 export type Status =
   | "queued"
   | "starting"
@@ -48,6 +57,9 @@ export const AGY_DEFAULTS: { model: AgyModel; mode: AgyMode } = {
   model: "gemini-4-neon-high",
   mode: "auto",
 };
+// Spending limits of the paid image API (all projects together). They count
+// only once an operator has registered a key (src/media/nanobanana.ts).
+export const IMAGE_DEFAULTS = { dailyUsd: 3, monthlyUsd: 10 };
 export const engineOf = (r: { engine?: Engine }): Engine =>
   r.engine ?? "claude";
 export interface Command {
@@ -104,6 +116,7 @@ export interface Task {
   attempt: number;
   assignment_id: string | null;
   active_roles?: WorkRole[];
+  activity?: Activity[];
   result?: string;
   updated_at?: string;
   event_ids: Record<string, string>;
@@ -257,7 +270,11 @@ export interface Config {
   autoStart?: boolean;
   stallAfterMinutes?: number;
   web?: { enabled: boolean; port: number };
-  agy?: { model: AgyModel; mode: AgyMode };
+  agy?: {
+    model: AgyModel;
+    mode: AgyMode;
+    images?: Partial<typeof IMAGE_DEFAULTS>;
+  };
 }
 export class Fault extends Error {
   constructor(

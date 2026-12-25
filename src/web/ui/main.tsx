@@ -11,7 +11,7 @@ import { Questions } from "./Questions";
 import { RequestRuns } from "./Runs";
 import { Compare } from "./Compare";
 import { PoolPage, PoolPanel } from "./Pool";
-import { Character } from "./agents/Character";
+import { Mascot, Welcome, type MascotState } from "./studio/Welcome";
 import { WorkStudio } from "./studio/WorkStudio";
 import { DesignCast, DesignKit } from "./DesignSystem";
 // Built by @tailwindcss/vite into ui/chat-kit.css (only dashboard.html links
@@ -22,6 +22,7 @@ const components: Record<string, ComponentType<any>> = {
   TerminalThumb,
   StageBar,
   WorkStudio,
+  Welcome,
   RunSummary,
   DetailSections,
   ShotStrip,
@@ -89,14 +90,23 @@ function end() {
 
 declare global {
   interface Window {
-    BrokerUI: { slot: typeof slot; begin: typeof begin; end: typeof end };
+    BrokerUI: {
+      slot: typeof slot;
+      begin: typeof begin;
+      end: typeof end;
+      mascot: typeof mascot;
+    };
   }
 }
-window.BrokerUI = { slot, begin, end };
 
-const mascot = document.getElementById("brand-mascot");
-if (mascot)
-  createRoot(mascot).render(createElement(Character, { role: "concept" }));
+// Static markup in the toolbar, so it has a root of its own and never moves.
+const brand = document.getElementById("brand-mascot");
+const face = brand && createRoot(brand);
+function mascot(state?: MascotState) {
+  face?.render(createElement(Mascot, { state }));
+}
+window.BrokerUI = { slot, begin, end, mascot };
+mascot();
 
 // The landing page (`/`) has no plain-JS shell: it mounts itself here. The
 // static fallback inside #landing stays only when this bundle fails to load.

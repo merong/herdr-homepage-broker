@@ -10,6 +10,21 @@ import {
 } from "lucide-react";
 import type { WorkRole } from "../../../contracts/types";
 import {
+  carries,
+  flight,
+  headline,
+  markOf,
+  momentOf,
+  MOMENT_MS,
+  poseOf,
+  sceneOf,
+  seatsOf,
+  type Mark,
+  type Moment,
+  type Scene,
+} from "../../scene";
+import { paceOf, slidesOf, type Pace } from "../../slides";
+import {
   currentWork,
   recordedWork,
   roleNames,
@@ -18,25 +33,21 @@ import {
 } from "../../work";
 import { Character } from "../agents/Character";
 import {
+  assetUrl,
   clock,
   shotUrl,
   statusNames,
   useEvents,
+  useNotes,
   useShots,
   type Shots,
 } from "../data";
+import { lineMs, linesOf, type Line } from "../../voice";
 import { useReducedMotion, useShown } from "../motion";
+import { Slides } from "./Slides";
 import { layer } from "./Studio";
+import { Bubble, useVoice, type Voice } from "./Voice";
 
-const actions: Record<WorkRole, string> = {
-  pm: "제작 순서를 정리하고 있어요",
-  designer: "디자인을 잡고 있어요",
-  developer: "화면을 구현하고 있어요",
-  image: "이미지를 만들고 있어요",
-  look: "화면을 검수하고 있어요",
-  seo: "검색 정보를 확인하고 있어요",
-  security: "보안을 점검하고 있어요",
-};
 const states: Record<string, string> = {
   ...statusNames,
   working: "작업 중",
@@ -46,137 +57,164 @@ const states: Record<string, string> = {
   stalled: "응답 없음",
   replay: "기록 재생",
 };
+// What a teammate without the floor is doing, for the seat's label.
+const resting: Record<string, string> = {
+  review_pending: "검토 대기",
+  paused: "쉬는 중",
+};
 
-function headline({ state, active, stage }: WorkFrame) {
-  if (state === "replay")
-    return [stage, active.map((r) => roleNames[r]).join(" · ")]
-      .filter(Boolean)
-      .join(" / ");
-  if (state === "working") {
-    if (active.length > 1)
-      return active.map((r) => roleNames[r]).join(" · ") + " 작업 중";
-    return active[0] === "developer" && stage === "첫 화면"
-      ? "첫 화면을 구현하고 있어요"
-      : actions[active[0]];
-  }
-  return (
-    (
-      {
-        review_pending: "검토할 준비가 됐어요",
-        waiting_input: "답변을 기다리고 있어요",
-        queued: "제작을 기다리고 있어요",
-        paused: "작업이 일시정지됐어요",
-        starting: "작업 공간을 준비하고 있어요",
-        offline: "마지막으로 받은 상태예요",
-        stalled: "터미널을 확인해 주세요",
-      } as Record<string, string>
-    )[state] ??
-    states[state] ??
-    state
-  );
-}
+const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
-// Keep the six positions stable as a report changes. During a screen check
-// the reviewer takes the seat of a role that isn't involved in this step.
-function cast(frame: WorkFrame): WorkRole[] {
-  const seats: WorkRole[] = [
-    "seo",
-    "image",
-    "pm",
-    "designer",
-    "developer",
-    "security",
-  ];
-  if (frame.active.includes("look")) {
-    const i = seats.findIndex((r, i) => i >= 3 && !frame.active.includes(r));
-    if (i < 0) seats.push("look");
-    else seats[i] = "look";
-  }
-  return seats;
-}
+// Three Zs that drift up from whoever is asleep.
+const Zs = () => (
+  <span className="ws-zs">
+    {[0, 1, 2].map((n) => (
+      <img key={n} src={layer("zzz")} alt="" style={vars({ "--n": n })} />
+    ))}
+  </span>
+);
+
+const CONFETTI = [
+  ["#ff8971", -80, 1],
+  ["#ecba1c", -42, 0.82],
+  ["#80b58b", -8, 1.1],
+  ["#86d1fe", 36, 0.86],
+  ["#c8b1e2", 78, 1],
+  ["#ffb547", -60, 0.56],
+  ["#458edb", -20, 0.64],
+  ["#ff7ab2", 22, 0.6],
+  ["#7adc88", 58, 0.58],
+] as const;
+const Confetti = () => (
+  <span className="ws-confetti">
+    {CONFETTI.map(([c, a, d], i) => (
+      <i
+        key={i}
+        data-shape={i % 3}
+        style={vars({ "--c": c, "--a": a + "deg", "--d": d, "--n": i })}
+      />
+    ))}
+  </span>
+);
 
 function Performer({
   role,
   index,
+  seats,
   frame,
+  moment,
+  voice,
 }: {
   role: WorkRole;
   index: number;
+  seats: WorkRole[];
   frame: WorkFrame;
+  moment: Moment | null;
+  voice: Voice;
 }) {
   const active = frame.active.includes(role);
   const asking = frame.attention.includes(role);
-  const done = frame.state === "review_pending";
-  const side = index < 3 ? 1 : -1;
+  const silent = frame.silent.includes(role);
+  const { nightcap, ...pose } = poseOf(role, seats, frame, moment);
+  // The mouth follows the words. The PM's own talk stands in without any.
+  const { line, talking } = voice;
+  const speaking = line.role === role;
+  if (line.role) pose.talk = speaking && talking;
+  if (speaking && line.kind === "think" && active) pose.mood = "curious";
   const label = roleNames[role];
   const status = active
     ? frame.state === "replay"
       ? "작업 기록"
       : "작업 중"
-    : asking
-      ? "확인 필요"
-      : done
-        ? "검토 대기"
-        : "대기";
-  const style = {
-    "--hud-blink": 3.3 + index * 0.23 + "s",
-    "--hud-blink-at": -index * 0.92 + "s",
-    "--hud-breath-at": -index * 0.74 + "s",
-    "--beat": -index * 0.32 + "s",
-  } as CSSProperties;
+    : silent
+      ? "응답 없음"
+      : asking
+        ? "확인 필요"
+        : (resting[frame.state] ?? "대기");
+  const prop = active && carries[role];
   return (
     <div
       className="ws-seat"
       data-worker={role}
       data-active={active || undefined}
-      data-attention={asking || undefined}
-      style={style}
+      data-speaking={speaking || undefined}
+      data-attention={silent ? "silent" : asking ? "ask" : undefined}
+      style={vars({
+        "--hud-blink": 3.3 + index * 0.23 + "s",
+        "--hud-blink-at": -index * 0.92 + "s",
+        "--hud-breath-at": -index * 0.74 + "s",
+        "--beat": -index * 0.32 + "s",
+        "--i": index,
+        "--to": flight(index, seats.length),
+      })}
       role="img"
       aria-label={label + " · " + status}
       title={label + " · " + status}
     >
       <div className="ws-puppet">
-        <Character
-          role={role}
-          look={done ? 0 : side * (active ? 28 : 13)}
-          lean={active ? side * 5 : 0}
-          mood={
-            asking ? "curious" : done ? "happy" : active ? "focus" : "normal"
-          }
-          arms={asking ? "talk" : active ? "work" : done ? "cheer" : "rest"}
-          talk={active && role === "pm"}
-          emote={asking ? "ques" : undefined}
-        />
+        <Character role={role} nightcap={nightcap} {...pose} />
+        {/* One sleeper at a time: whoever went quiet, or the PM of a paused run. */}
+        {(silent || nightcap) && pose.mood === "sleep" && <Zs />}
       </div>
+      {prop && (
+        <span className="ws-carry" key={prop}>
+          <img src={layer(prop)} alt="" />
+        </span>
+      )}
       <span className="ws-name">{label}</span>
     </div>
   );
 }
 
-// Use the actual viewport capture from this run. A replay must not show
-// a later screenshot than the milestone being replayed.
+// Until this run has a screenshot, the page shows what the stage makes:
+// colours and type, then the first screen, then the sections below it.
+function Draft({ step }: { step: string }) {
+  const kind = ["direction", "first-screen", "build-out"].includes(step)
+    ? step
+    : "plan";
+  return (
+    <div className="ws-draft" data-step={kind}>
+      {kind === "direction" ? (
+        <>
+          <b>가</b>
+          <i />
+          <i />
+          <i />
+          <i />
+        </>
+      ) : (
+        <>
+          <i />
+          <b />
+          <i />
+          <i />
+          <i />
+          {kind === "build-out" && <i />}
+        </>
+      )}
+    </div>
+  );
+}
+
+// The actual captures and images of this run. A replay must not show anything
+// made after the milestone being replayed.
 function WorkPage({
   frame,
+  moment,
   project,
   shots,
+  pace,
+  moving,
 }: {
   frame: WorkFrame;
+  moment: Moment | null;
   project: WorkProject;
   shots: Shots | null;
+  pace: Pace;
+  moving: boolean;
 }) {
-  const at = frame.state === "replay" ? frame.report?.at : undefined;
-  const file =
-    shots?.run_id === project.run_id
-      ? shots.rounds
-          .flatMap((r) => r.files)
-          .filter(
-            (f) =>
-              !f.full && f.viewport === "desktop" && (!at || f.mtime <= at),
-          )
-          .at(-1)
-      : undefined;
-  const src = file && shotUrl(project.project_id, file);
-  const [missing, setMissing] = useState("");
+  const replay = frame.state === "replay";
+  const scene = sceneOf(frame);
   return (
     <div className="ws-page" aria-hidden="true">
       <div className="ws-pane">
@@ -185,26 +223,93 @@ function WorkPage({
           <i />
           <i />
         </div>
-        {src && missing !== src ? (
-          <img src={src} alt="" onError={() => setMissing(src)} />
-        ) : (
-          <div className="ws-draft">
-            <i />
-            <b />
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
-        {frame.active.includes("look") && <div className="ws-scan" />}
+        <Slides
+          key={project.run_id + replay}
+          slides={
+            shots?.run_id === project.run_id
+              ? slidesOf(shots, replay ? frame.report?.at : undefined)
+              : null
+          }
+          pace={pace}
+          moving={moving}
+          url={(s) =>
+            (s.kind === "page" ? shotUrl : assetUrl)(project.project_id, s)
+          }
+          scan={frame.active.includes("look")}
+          draft={
+            <Draft
+              step={scene === "wait" || scene === "open" ? "" : frame.step}
+            />
+          }
+        />
       </div>
       {frame.state === "review_pending" && (
         <span className="ws-check">
           <Check className="icon" />
         </span>
       )}
+      {scene === "wait" && !frame.attention.length && (
+        <img className="ws-glass" src={layer("hourglass")} alt="" />
+      )}
+      {frame.attention.length > frame.silent.length && (
+        <img className="ws-bell" src={layer("bell")} alt="" />
+      )}
+      {scene === "rain" && (
+        <span className="ws-rain">
+          <img src={layer("rain")} alt="" />
+          {[0, 1, 2].map((n) => (
+            <img
+              key={n}
+              src={layer("drop")}
+              alt=""
+              style={vars({ "--n": n })}
+            />
+          ))}
+        </span>
+      )}
+      {moment === "report" && (
+        <img className="ws-note" src={layer("note")} alt="" />
+      )}
+      {(moment === "ready" || moment === "step") && <Confetti />}
     </div>
   );
+}
+
+// The change between two snapshots of one run, for as long as it takes to
+// show it once. The clock starts when the studio is on screen, so a run that
+// finished behind another tab still gets its cheer.
+function useMoment(p: WorkProject, unavailable: boolean, shown: boolean) {
+  const last = useRef<Mark | null>(null);
+  const [news, setNews] = useState<{ kind: Moment; stage: string } | null>(
+    null,
+  );
+  const key = JSON.stringify(markOf(p));
+  useEffect(() => {
+    if (unavailable) return;
+    const mark: Mark = JSON.parse(key);
+    const kind = momentOf(last.current, mark);
+    last.current = mark;
+    if (kind) setNews({ kind, stage: mark.stage });
+  }, [key, unavailable]);
+  useEffect(() => {
+    if (!news || !shown) return;
+    const t = setTimeout(() => setNews(null), MOMENT_MS[news.kind]);
+    return () => clearTimeout(t);
+  }, [news, shown]);
+  return unavailable ? null : news;
+}
+
+// A scene's opening (the pop-in, the ripple, the stamp) plays once. The shell
+// re-inserts this element whenever any project changes, which restarts every
+// CSS animation, so an opening that has been seen is switched off here.
+function useOpening(scene: Scene, shown: boolean) {
+  const [seen, setSeen] = useState<Scene | null>(null);
+  useEffect(() => {
+    if (!shown || seen === scene) return;
+    const t = setTimeout(() => setSeen(scene), 2800);
+    return () => clearTimeout(t);
+  }, [scene, seen, shown]);
+  return seen !== scene;
 }
 
 export function WorkStudio({
@@ -219,18 +324,47 @@ export function WorkStudio({
   const reduced = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
-  const { data: shots } = useShots(
-    p.project_id,
-    p.revision,
-    p.status === "review_pending" ? 0 : 20000,
-  );
   // Shared with StageBar and Timeline. Live movement needs only the snapshot.
   const { data } = useEvents(p.project_id, p.revision);
   const frames = recordedWork(p, data?.events ?? []);
   const replay = cursor !== null && !!frames[cursor];
   const frame = replay ? frames[cursor] : currentWork(p, unavailable);
-  const crew = cast(frame);
-  const moving = shown && !paused && !reduced && frame.active.length > 0;
+  // Images and captures land without a report of their own: look more often
+  // while a role that makes them is at work.
+  const making = frame.active.some((r) => r === "image" || r === "look");
+  const { data: shots } = useShots(
+    p.project_id,
+    p.revision,
+    p.status === "review_pending" ? 0 : making ? 8000 : 20000,
+  );
+  const { data: written } = useNotes(
+    p.project_id,
+    p.revision,
+    p.status === "review_pending" ? 0 : making ? 8000 : 20000,
+  );
+  const scene = sceneOf(frame);
+  const news = useMoment(p, unavailable, shown);
+  // A replay shows the past; today's news waits outside it.
+  const moment = replay ? null : (news?.kind ?? null);
+  const opening = useOpening(scene, shown);
+  const seats = seatsOf(frame);
+  const moving = shown && !paused && !reduced && scene !== "still";
+  const line = headline(p, frame, moment, news?.stage);
+  // What is being cheered or announced is said alone.
+  const lines: Line[] = moment
+    ? [{ role: null, kind: "say", text: line }]
+    : linesOf(
+        p,
+        frame,
+        written?.run_id === p.run_id ? written.notes : [],
+        line,
+      );
+  const voice = useVoice(lines, moving);
+  // A replayed milestone stays until its words are read.
+  const stay = Math.max(
+    3000,
+    lines.reduce((ms, l) => ms + lineMs(l), 0),
+  );
   const native = p.orchestration?.mode === "claude-native";
   const play = (n: number | null) => {
     setCursor(n);
@@ -240,10 +374,10 @@ export function WorkStudio({
     if (cursor === null || !replay || paused || !shown) return;
     const t = setTimeout(
       () => setCursor(cursor + 1 < frames.length ? cursor + 1 : null),
-      3000,
+      stay,
     );
     return () => clearTimeout(t);
-  }, [cursor, frames.length, paused, replay, shown]);
+  }, [cursor, frames.length, paused, replay, shown, stay]);
 
   const toggle = (stop: string, start: string) => (
     <button
@@ -267,6 +401,9 @@ export function WorkStudio({
       className="ws"
       aria-label={p.project_id + " 제작 스튜디오"}
       data-state={frame.state}
+      data-scene={scene}
+      data-opening={opening || undefined}
+      data-moment={moment ?? undefined}
     >
       <div className="ws-head">
         <h3>
@@ -293,15 +430,22 @@ export function WorkStudio({
                 <Square className="icon icon-sm" />
               </button>
             </>
-          ) : frames.length ? (
-            <button className="ws-action" type="button" onClick={() => play(0)}>
-              <History className="icon icon-sm" />
-              작업 다시 보기
-            </button>
           ) : (
-            frame.active.length > 0 &&
-            !reduced &&
-            toggle("캐릭터 동작 멈춤", "캐릭터 동작 재생")
+            <>
+              {frames.length > 0 && (
+                <button
+                  className="ws-action"
+                  type="button"
+                  onClick={() => play(0)}
+                >
+                  <History className="icon icon-sm" />
+                  작업 다시 보기
+                </button>
+              )}
+              {scene !== "still" &&
+                !reduced &&
+                toggle("동작 멈춤", "동작 재생")}
+            </>
           )}
         </div>
       </div>
@@ -310,16 +454,43 @@ export function WorkStudio({
         <img className="ws-wisp" src={layer("wisp")} alt="" />
         <img className="ws-star" src={layer("star")} alt="" />
         <img className="ws-plane" src={layer("plane")} alt="" />
-        <div className="ws-line" key={frame.state + frame.active.join("-")}>
-          {headline(frame)}
-        </div>
+        <img className="ws-moon" src={layer("moon")} alt="" />
+        <p className="ws-said">
+          {lines
+            .map((l) => (l.role ? roleNames[l.role] + ": " : "") + l.text)
+            .join(" / ")}
+        </p>
+        <Bubble voice={voice} seats={seats} typing={moving} />
         <div className="ws-cast">
-          {crew.slice(0, 3).map((role, i) => (
-            <Performer key={role} role={role} frame={frame} index={i} />
+          {seats.slice(0, 3).map((role, i) => (
+            <Performer
+              key={role}
+              role={role}
+              seats={seats}
+              frame={frame}
+              moment={moment}
+              voice={voice}
+              index={i}
+            />
           ))}
-          <WorkPage project={p} frame={frame} shots={shots} />
-          {crew.slice(3).map((role, i) => (
-            <Performer key={role} role={role} frame={frame} index={i + 3} />
+          <WorkPage
+            project={p}
+            frame={frame}
+            moment={moment}
+            shots={shots}
+            pace={paceOf(scene, reduced, paused || !shown)}
+            moving={moving}
+          />
+          {seats.slice(3).map((role, i) => (
+            <Performer
+              key={role}
+              role={role}
+              seats={seats}
+              frame={frame}
+              moment={moment}
+              voice={voice}
+              index={i + 3}
+            />
           ))}
         </div>
       </div>

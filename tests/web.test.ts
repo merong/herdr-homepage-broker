@@ -375,6 +375,14 @@ test(
       r.tasks[0].result = "히어로 생성 요청 접수 · job-123";
       r.tasks[0].updated_at = new Date().toISOString();
       r.tasks[0].active_roles = ["developer", "image"];
+      r.tasks[0].activity = [
+        {
+          role: "image",
+          doing: "메뉴 사진을 만들고 있어요",
+          done: 2,
+          total: 8,
+        },
+      ];
       r.media.push({
         task_id: r.tasks[0].task_id,
         status: "running",
@@ -414,6 +422,14 @@ test(
       assert.deepEqual(currentWork(data.projects[0]).active, [
         "image",
         "developer",
+      ]);
+      assert.deepEqual(data.projects[0].tasks[0].activity, [
+        {
+          role: "image",
+          doing: "메뉴 사진을 만들고 있어요",
+          done: 2,
+          total: 8,
+        },
       ]);
       assert.equal(data.projects[0].execution_requested, true);
       assert.deepEqual(
@@ -646,6 +662,9 @@ test("W11 events.jsonl records commit differences and pages newest first", async
     await f.b.save(p);
     r.tasks[0].result = "방향 확정";
     r.tasks[0].active_roles = ["designer"];
+    r.tasks[0].activity = [
+      { role: "designer", doing: "첫 화면 구조를 정하고 있어요" },
+    ];
     r.tasks[0].updated_at = new Date().toISOString();
     r.questions.push({
       request_id: "q1",
@@ -685,6 +704,10 @@ test("W11 events.jsonl records commit differences and pages newest first", async
     );
     assert.equal(page.next_before, 5);
     assert.deepEqual(page.events[1].active_roles, ["designer"]);
+    assert.equal(
+      page.events[1].activity[0].doing,
+      "첫 화면 구조를 정하고 있어요",
+    );
     const snapshot = await (await fetch(f.url + "/api/status")).json();
     const frames = recordedWork(
       { ...snapshot.projects[0], status: "review_pending" },
@@ -694,6 +717,7 @@ test("W11 events.jsonl records commit differences and pages newest first", async
       frames.map((x) => x.active),
       [["designer"]],
     );
+    assert.deepEqual(frames[0].activity, page.events[1].activity);
     const rest = await (
       await fetch(
         f.url +
@@ -718,6 +742,132 @@ test("W11 events.jsonl records commit differences and pages newest first", async
     assert.equal(
       (await readEvents(p.directory, { run_id: r.run_id })).events.length,
       7,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test("W26 the run's own files become short studio lines, and nothing else does", async () => {
+  const f = await setup();
+  try {
+    await request(brokerSocket(f.config), f.submit("company"));
+    const p = f.b.store.state.projects.company,
+      r = current(p),
+      dir = path.join(p.directory, ".herdr/runs", r.run_id);
+    const notes = async () => {
+      const res = await fetch(f.url + "/api/projects/company/notes");
+      assert.equal(res.status, 200);
+      return res.json();
+    };
+    assert.deepEqual(await notes(), {
+      project_id: "company",
+      run_id: r.run_id,
+      notes: [],
+    });
+
+    // Only names, sizes and times of pictures are read, never their bytes.
+    const PNG = Buffer.from("89504e470d0a1a0a", "hex");
+    const put = async (name: string, text: string | Buffer, minute: number) => {
+      const file = path.join(dir, name);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, text);
+      const at = new Date(Date.UTC(2026, 11, 22, 1, minute));
+      await fs.utimes(file, at, at);
+    };
+    await put(
+      "reports/direction.md",
+      "# 방향\n- 고객: 동네 주민, 근처 직장인 / 해야 할 행동: 방문\n- 대표 장면(가장 큰 면적): 갓 구운 빵 진열대\n합계: 3장\n",
+      1,
+    );
+    await put("assets/hero.png", PNG, 2);
+    await put("assets/oven.png", PNG, 3);
+    await put("assets/oven-v2.png", PNG, 4);
+    await put(
+      "assets/media-receipts.json",
+      JSON.stringify({
+        items: [
+          { file: "assets/hero.png", purpose: "히어로 배경: 넓은 사진" },
+          { file: "assets/oven.png", purpose: "Oven close-up" },
+          { file: "assets/oven-v2.png", purpose: "오븐에서 꺼내는 순간" },
+          { file: 7, purpose: null },
+        ],
+      }),
+      5,
+    );
+    await put("reports/look/1/desktop.png", PNG, 6);
+    await put("reports/look/1/issues.json", '{"issue_count": 2}', 6);
+    await put(
+      "reports/look/1/verdict.md",
+      "구조: B형\n고친 것: 요일표가 두 줄로 끊겨 요일만 남김 (css/style.css)\n",
+      6,
+    );
+    await put("reports/look/final/desktop.png", PNG, 8);
+    await put("reports/look/final/issues.json", "{broken", 8);
+    await put("reports/seo.md", '- title "망원동 빵집 | 오전 8시"\n', 9);
+    await put(
+      "reports/security.md",
+      "# 보안\n## 확인한 항목\n- 비밀값: 없음\n- 외부 요청(폰트): 없음\n## 결과\n- 높음: 0\n",
+      10,
+    );
+    const { notes: lines } = await notes();
+    assert.deepEqual(
+      lines.map((n: any) => [n.role, n.kind, n.text, n.done, n.total]),
+      [
+        ["pm", "think", "고객은 동네 주민, 근처 직장인", undefined, undefined],
+        [
+          "designer",
+          "think",
+          "대표 장면: 갓 구운 빵 진열대",
+          undefined,
+          undefined,
+        ],
+        ["image", "say", "히어로 배경", 1, 3],
+        // The English purpose gives no line, and a second try is no new picture.
+        ["image", "say", "오븐에서 꺼내는 순간", 2, 3],
+        [
+          "look",
+          "say",
+          "1회차 화면 확인 · 자동 점검 문제 2건",
+          undefined,
+          undefined,
+        ],
+        [
+          "look",
+          "think",
+          "요일표가 두 줄로 끊겨 요일만 남김",
+          undefined,
+          undefined,
+        ],
+        [
+          "seo",
+          "say",
+          "검색 제목은 망원동 빵집 | 오전 8시",
+          undefined,
+          undefined,
+        ],
+        ["security", "say", "비밀값 · 외부 요청 점검", undefined, undefined],
+      ],
+    );
+
+    // A link out of the run folder is not followed.
+    const outside = path.join(f.root, "outside.md");
+    await fs.writeFile(outside, '- title "밖에 있는 비밀 문서"\n');
+    await fs.rm(path.join(dir, "reports/seo.md"));
+    await fs.symlink(outside, path.join(dir, "reports/seo.md"));
+    assert.doesNotMatch(JSON.stringify(await notes()), /비밀 문서/);
+
+    const at = f.url + "/api/projects/";
+    assert.equal((await httpRequest(at + "missing/notes")).status, 404);
+    assert.equal((await httpRequest(at + "company/notes/x")).status, 404);
+    assert.equal(
+      (await httpRequest(at + "company/notes", { Host: "evil.example" }))
+        .status,
+      403,
+    );
+    assert.notEqual(
+      (await httpRequest(at + "company/notes", {}, "POST")).status,
+      200,
     );
   } finally {
     await f.close();
@@ -1027,7 +1177,21 @@ test("W17 landing at /, dashboard at /dashboard, drawn characters and legacy has
         "heart",
         "star",
         "rainbow",
+        // What the roles make, and what each state of a run brings.
+        "note",
+        "swatch",
+        "photo",
+        "brick",
+        "tag",
+        "lock",
+        "bell",
+        "hourglass",
+        "moon",
+        "zzz",
+        "rain",
+        "drop",
       ].map((part) => `studio/art/${part}`),
+      "agents/art/nightcap",
     ];
     for (const part of artwork) {
       const file = await fs.readFile(`src/web/ui/${part}.webp`);

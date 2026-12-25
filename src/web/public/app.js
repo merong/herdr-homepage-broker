@@ -339,8 +339,24 @@ function render() {
       ?.focus({ preventScroll: true });
 }
 
+// The toolbar's mascot: asleep without a connection, asking while a project
+// waits for the user, lively while one is being made.
+function renderMascot() {
+  const ps = snapshot?.projects ?? [];
+  window.BrokerUI?.mascot(
+    offline
+      ? "off"
+      : ps.some((p) => p.stall || openQuestions(p).length)
+        ? "ask"
+        : ps.some((p) => groupOf(p) === "active")
+          ? "busy"
+          : "calm",
+  );
+}
+
 function renderToolbar() {
   const waiting = snapshot.projects.filter((p) => openQuestions(p).length);
+  renderMascot();
   $("attn-open").hidden = !waiting.length;
   $("attn-count").textContent = waiting.length;
   $("attn-open").onclick = () =>
@@ -707,6 +723,7 @@ function renderOverview() {
   const max = maxParallel();
   if (!ps.length) {
     const empty = el("div", "empty-state");
+    if (window.BrokerUI) empty.append(slot("welcome", "Welcome", {}));
     empty.append(
       el("p", "display", "첫 번째 홈페이지를 기다립니다"),
       el(
@@ -1273,6 +1290,7 @@ function acceptSnapshot(data, via) {
 function markOffline() {
   const changed = !offline;
   offline = true;
+  renderMascot();
   if (changed) render();
   document
     .querySelectorAll("[data-execution-control]")

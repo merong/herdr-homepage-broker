@@ -27,7 +27,7 @@ import studioIcon from "./watch/studio.svg";
 import { layer, Studio, stages, type Site } from "./studio/Studio";
 import { useJson } from "./data";
 import { Showcase, type ShowcaseData } from "./Showcase";
-import { CAST, Character, Spark, useInView, type CastId } from "./Cast";
+import { CAST, Character, Spark, useTurn, type CastId } from "./Cast";
 
 interface Health {
   version: string;
@@ -417,25 +417,39 @@ function Ask(props: {
 }
 
 // A single speech bubble travels along the row of four PM stages.
-function Pipeline({ motion }: { motion: boolean }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const seen = useInView(ref);
-  const [tick, setTick] = useState(0);
-  const [hover, setHover] = useState<number | null>(null);
+// Someone is writing in the box below (or an example just filled it in), until
+// a moment after the last change.
+function useWriting(text: string) {
+  const [on, setOn] = useState(false);
+  const last = useRef(text);
   useEffect(() => {
-    if (!motion || !seen || hover !== null) return;
-    const t = setInterval(() => {
-      if (!document.hidden) setTick((n) => (n + 1) % (stages.length + 1));
-    }, 2600);
-    return () => clearInterval(t);
-  }, [motion, seen, hover]);
-  const stage = hover ?? (motion ? tick : stages.length);
+    if (text === last.current) return;
+    last.current = text;
+    setOn(true);
+    const t = setTimeout(() => setOn(false), 1800);
+    return () => clearTimeout(t);
+  }, [text]);
+  return on;
+}
+
+function Pipeline({ motion, text }: { motion: boolean; text: string }) {
+  const ref = useRef<HTMLOListElement>(null);
+  const writing = useWriting(text);
+  const { turn, hold } = useTurn(
+    ref,
+    stages.length + 1,
+    2600,
+    motion && !writing,
+  );
+  // While the reader writes, the four stop work and read along.
+  const stage = writing ? -1 : (turn ?? stages.length);
   return (
     <ol
       ref={ref}
       className="lp-pipe lp-pipe-stages"
       aria-label="Claude PM의 작업 단계"
-      onMouseLeave={() => setHover(null)}
+      data-reading={writing || undefined}
+      onMouseLeave={() => hold(null)}
     >
       {stages.map(({ id, doing }, i) => {
         const active = i === stage;
@@ -445,7 +459,7 @@ function Pipeline({ motion }: { motion: boolean }) {
             className="lp-pipe-stage"
             data-state={active ? "doing" : stage > i ? "done" : "wait"}
             data-tone={CAST[id].tone}
-            onMouseEnter={() => setHover(i)}
+            onMouseEnter={() => hold(i)}
           >
             <span className="lp-sr">{CAST[id].name}</span>
             <span className="lp-pipe-bubble" aria-hidden>
@@ -454,6 +468,7 @@ function Pipeline({ motion }: { motion: boolean }) {
             <Character
               id={id}
               active={active}
+              look={writing ? (1.5 - i) * 14 : undefined}
               mood={stage === stages.length ? "happy" : undefined}
               delay={i * 0.53}
             />
@@ -502,7 +517,7 @@ function Hero(props: {
           아이디어를 한 줄로 적어 주세요.{" "}
           <span>AI 에이전트 팀이 기획부터 제작까지 함께해요.</span>
         </p>
-        <Pipeline motion={props.motion} />
+        <Pipeline motion={props.motion} text={props.text} />
         <Ask
           text={props.text}
           setText={props.setText}
@@ -548,21 +563,42 @@ function Head(props: { id: string; title: string; children?: ReactNode }) {
   );
 }
 
-function Team() {
+// What each member hands over, from the same props as the dashboard studio.
+const made: Record<string, string> = {
+  concept: "note",
+  broker: "hourglass",
+  pm: "brick",
+  image: "photo",
+  seo: "tag",
+  security: "lock",
+};
+function Team({ motion }: { motion: boolean }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const { turn, hold } = useTurn(ref, crew.length, 2800, motion);
   return (
     <section id="team" className="lp-section" aria-labelledby="lp-team-title">
       <div className="lp-wrap">
         <Head id="lp-team-title" title="에이전트 팀을 소개합니다">
           상담부터 최종 점검까지, 여섯 역할이 한 팀으로 움직입니다.
         </Head>
-        <ul className="lp-team">
+        <ul ref={ref} className="lp-team" onMouseLeave={() => hold(null)}>
           {crew.map((c, i) => (
             <li
               key={c.id}
               className="lp-member lp-reveal"
               data-tone={CAST[c.id].tone}
+              onMouseEnter={() => hold(i)}
             >
-              <Character id={c.id} delay={i * 0.6} />
+              <span className="lp-member-art">
+                <Character id={c.id} delay={i * 0.6} active={turn === i} />
+                {turn === i && (
+                  <img
+                    className="lp-member-made"
+                    src={layer(made[c.id])}
+                    alt=""
+                  />
+                )}
+              </span>
               <div className="lp-member-copy">
                 <p className="lp-member-role">{c.role}</p>
                 <h3 className="lp-h3">{CAST[c.id].name}</h3>
@@ -586,7 +622,13 @@ const outputs: { task: string; out: string }[] = [
   },
 ];
 
-function Flow() {
+function Flow({ motion }: { motion: boolean }) {
+  const ref = useRef<HTMLOListElement>(null);
+  const { turn, hold } = useTurn(ref, 3, 3600, motion);
+  const step = (i: number) => ({
+    "data-on": turn === i || undefined,
+    onMouseEnter: () => hold(i),
+  });
   return (
     <section
       id="flow"
@@ -597,8 +639,12 @@ function Flow() {
         <Head id="lp-flow-title" title="어떻게 진행되나요?">
           한 줄을 적고 나면 나머지는 팀이 차례로 이어 갑니다.
         </Head>
-        <ol className="lp-flow">
-          <li className="lp-flow-step lp-reveal" data-tone="violet">
+        <ol ref={ref} className="lp-flow" onMouseLeave={() => hold(null)}>
+          <li
+            className="lp-flow-step lp-reveal"
+            data-tone="violet"
+            {...step(0)}
+          >
             <p className="lp-flow-title">
               <span className="lp-flow-no num">1</span>한 줄 적기
             </p>
@@ -610,10 +656,14 @@ function Flow() {
               <span className="lp-flow-say">
                 "동네 빵집 홈페이지 만들어 줘"
               </span>
-              <Character id="concept" />
+              <Character id="concept" active={turn === 0} look={-16} />
             </span>
           </li>
-          <li className="lp-flow-step lp-flow-wide lp-reveal" data-tone="coral">
+          <li
+            className="lp-flow-step lp-flow-wide lp-reveal"
+            data-tone="coral"
+            {...step(1)}
+          >
             <p className="lp-flow-title">
               <span className="lp-flow-no num">2</span>PM이 단계를 끝냅니다
             </p>
@@ -624,11 +674,16 @@ function Flow() {
             </p>
             <span className="lp-flow-art lp-flow-bots" aria-hidden>
               {stages.map((s, i) => (
-                <Character key={s.id} id={s.id} delay={i * 0.25} />
+                <Character
+                  key={s.id}
+                  id={s.id}
+                  delay={i * 0.25}
+                  active={turn === 1}
+                />
               ))}
             </span>
           </li>
-          <li className="lp-flow-step lp-reveal" data-tone="sage">
+          <li className="lp-flow-step lp-reveal" data-tone="sage" {...step(2)}>
             <p className="lp-flow-title">
               <span className="lp-flow-no num">3</span>검토 대기
             </p>
@@ -645,7 +700,12 @@ function Flow() {
                 </span>
                 <Check className="icon" />
               </span>
-              <Character id="broker" />
+              <Character
+                id="broker"
+                active={turn === 2}
+                mood={turn === 2 ? "happy" : undefined}
+                look={-16}
+              />
             </span>
           </li>
         </ol>
@@ -936,8 +996,8 @@ export function Landing() {
           motion={motion}
         />
         <LiveLine data={showcase.data} error={showcase.error} />
-        <Team />
-        <Flow />
+        <Team motion={motion} />
+        <Flow motion={motion} />
         <Showcase
           data={showcase.data}
           error={showcase.error}
